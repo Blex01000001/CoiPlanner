@@ -757,13 +757,37 @@ public class RealGameDataTests
     }
 
     [Fact]
-    public void RecipeCost_Microchip_IsNoLongerExternal_AndTracesToSiliconWafer()
+    public void RecipeCost_Microchip_TracesThroughCrystallizerToPolysilicon()
     {
         var calculator = new RecipeCostCalculator(Data);
 
         Assert.False(calculator.IsExternal("microchip"));
         var route = Assert.Single(calculator.Calculate("microchip").Routes);
-        Assert.Contains(route.RawInputs, a => a.ProductId == "silicon_wafer");
-        Assert.True(calculator.IsExternal("silicon_wafer"));
+        Assert.False(calculator.IsExternal("silicon_wafer"));   // 結晶器產出
+        Assert.DoesNotContain(route.RawInputs, a => a.ProductId == "silicon_wafer");
+        // 12 微晶片 ← 6 矽晶圓 ← 12 多晶矽：每個微晶片 1 多晶矽
+        Assert.Equal(1, route.RawInputs.Single(a => a.ProductId == "polysilicon").Quantity, 6);
+    }
+
+    [Fact]
+    public void Crystallizer_MatchesUserData()
+    {
+        var m = Data.Machines.Single(x => x.Id == "crystallizer");
+        Assert.Equal((8, 500, "維修II", 2.8, 4), (m.Workers, m.PowerUseKw, m.MaintenanceType, m.MaintenancePerMinute, m.ComputingTf));
+        Assert.Equal(["crystallize_silicon_wafer", "crystallize_sapphire_wafer"], m.RecipeIds);
+
+        AssertRecipe("crystallize_silicon_wafer", new() { ["polysilicon"] = 24, ["water"] = 4 }, new() { ["silicon_wafer"] = 12 });
+        AssertRecipe("crystallize_sapphire_wafer", new() { ["alumina"] = 8 }, new() { ["sapphire_wafer"] = 8 });
+        Assert.Equal("多晶矽", Data.Products.Single(p => p.Id == "polysilicon").Name);
+    }
+
+    [Fact]
+    public void LensPolisher_MatchesUserData()
+    {
+        var m = Data.Machines.Single(x => x.Id == "lens_polisher");
+        Assert.Equal((6, 200, "維修III", 0.94, 4), (m.Workers, m.PowerUseKw, m.MaintenanceType, m.MaintenancePerMinute, m.ComputingTf));
+        Assert.Equal(["polish_optical_lens"], m.RecipeIds);
+
+        AssertRecipe("polish_optical_lens", new() { ["sapphire_wafer"] = 2, ["diamond_paste"] = 2, ["ethanol"] = 2 }, new() { ["optical_lens"] = 2 });
     }
 }
