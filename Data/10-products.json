@@ -149,6 +149,18 @@
     { "id": "sugar", "name": "糖", "unit": "單位", "kind": "loose", "color": "#36557f" },
     { "id": "corn_mash", "name": "玉米泥", "unit": "單位", "kind": "loose", "color": "#df8de0" },
     { "id": "titanium_chloride", "name": "氯化鈦", "unit": "單位", "kind": "fluid", "color": "#47937c" },
-    { "id": "titanium_chloride_pure", "name": "氯化鈦(純)", "unit": "單位", "kind": "fluid", "color": "#32287c" }
+    { "id": "titanium_chloride_pure", "name": "氯化鈦(純)", "unit": "單位", "kind": "fluid", "color": "#32287c" },
+    { "id": "silicon_wafer", "name": "矽晶圓", "unit": "單位", "kind": "unit", "color": "#f875c2" },
+    { "id": "wafer_1a", "name": "晶圓(階段 1A)", "unit": "單位", "kind": "unit", "color": "#c9b96d" },
+    { "id": "wafer_1b", "name": "晶圓(階段 1B)", "unit": "單位", "kind": "unit", "color": "#560d97" },
+    { "id": "wafer_1c", "name": "晶圓(階段 1C)", "unit": "單位", "kind": "unit", "color": "#30cf56" },
+    { "id": "wafer_2a", "name": "晶圓(階段 2A)", "unit": "單位", "kind": "unit", "color": "#ce8c8f" },
+    { "id": "wafer_2b", "name": "晶圓(階段 2B)", "unit": "單位", "kind": "unit", "color": "#154bb3" },
+    { "id": "wafer_2c", "name": "晶圓(階段 2C)", "unit": "單位", "kind": "unit", "color": "#d6a9d2" },
+    { "id": "wafer_3a", "name": "晶圓(階段 3A)", "unit": "單位", "kind": "unit", "color": "#2909ac" },
+    { "id": "wafer_3b", "name": "晶圓(階段 3B)", "unit": "單位", "kind": "unit", "color": "#118ec9" },
+    { "id": "wafer_3c", "name": "晶圓(階段 3C)", "unit": "單位", "kind": "unit", "color": "#613173" },
+    { "id": "wafer_4a", "name": "晶圓(階段 4A)", "unit": "單位", "kind": "unit", "color": "#1be475" },
+    { "id": "wafer_4b", "name": "晶圓(階段 4B)", "unit": "單位", "kind": "unit", "color": "#dc8d7e" }
   ]
 }

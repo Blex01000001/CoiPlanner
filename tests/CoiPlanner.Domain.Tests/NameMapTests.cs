@@ -114,6 +114,7 @@ public class NameMapTests
             Assert.False(name.Contains("蒸氣"), $"{type} {id}「{name}」要用「蒸汽」");
             Assert.False(Regex.IsMatch(name, @"[\u4e00-\u9fff)](I{1,3}|IV)(?![A-Za-z])"), $"{type} {id}「{name}」羅馬數字前要有一個空格");
             Assert.False(name.Contains('（') || name.Contains('）'), $"{type} {id}「{name}」括號要用半形");
+            Assert.False(name.Contains(" ("), $"{type} {id}「{name}」括號前不加空格");
         }
     }
 }

@@ -724,4 +724,46 @@ public class RealGameDataTests
         // 使用者確認：有機肥料配方產出肥料 I 45（不是肥料 II）
         AssertRecipe("make_fertilizer_organic", new() { ["fertilizer_organic"] = 30, ["ammonia"] = 12, ["oxygen"] = 18 }, new() { ["fertilizer_1"] = 45 });
     }
+
+    [Fact]
+    public void MicrochipMachine_StatsMatchUserData()
+    {
+        var m = Data.Machines.Single(x => x.Id == "microchip_machine");
+        Assert.Equal((4, 200, "維修II", 2.8, 4), (m.Workers, m.PowerUseKw, m.MaintenanceType, m.MaintenancePerMinute, m.ComputingTf));
+        Assert.Equal(12, m.RecipeIds.Count);
+    }
+
+    [Theory]
+    [InlineData("process_wafer_1a", "silicon_wafer", "acid", "water", "wafer_1a", 6)]
+    [InlineData("process_wafer_1b", "wafer_1a", "copper_plate", "plastic_pellets", "wafer_1b", 6)]
+    [InlineData("process_wafer_1c", "wafer_1b", "gold", null, "wafer_1c", 6)]
+    [InlineData("process_wafer_2a", "wafer_1c", "acid", "water", "wafer_2a", 6)]
+    [InlineData("process_wafer_2b", "wafer_2a", "copper_plate", "plastic_pellets", "wafer_2b", 6)]
+    [InlineData("process_wafer_2c", "wafer_2b", "gold", null, "wafer_2c", 6)]
+    [InlineData("process_wafer_3a", "wafer_2c", "acid", "water", "wafer_3a", 6)]
+    [InlineData("process_wafer_3b", "wafer_3a", "copper_plate", "plastic_pellets", "wafer_3b", 6)]
+    [InlineData("process_wafer_3c", "wafer_3b", "gold", null, "wafer_3c", 6)]
+    [InlineData("process_wafer_4a", "wafer_3c", "acid", "water", "wafer_4a", 6)]
+    [InlineData("process_wafer_4b", "wafer_4a", "copper_plate", "plastic_pellets", "wafer_4b", 6)]
+    [InlineData("make_microchip", "wafer_4b", "gold", null, "microchip", 12)]
+    public void MicrochipMachine_Steps_MatchUserData(string recipeId, string wafer, string extra1, string? extra2, string output, double outputQuantity)
+    {
+        // 使用者資料：每一步吃 6 片上一階段的晶圓，另加 酸 2＋水 2、銅板 2＋塑膠粒 2，或黃金 2
+        var inputs = new Dictionary<string, double> { [wafer] = 6, [extra1] = 2 };
+        if (extra2 is not null)
+            inputs[extra2] = 2;
+        AssertRecipe(recipeId, inputs, new() { [output] = outputQuantity });
+        Assert.Contains(recipeId, Data.Machines.Single(m => m.Id == "microchip_machine").RecipeIds);
+    }
+
+    [Fact]
+    public void RecipeCost_Microchip_IsNoLongerExternal_AndTracesToSiliconWafer()
+    {
+        var calculator = new RecipeCostCalculator(Data);
+
+        Assert.False(calculator.IsExternal("microchip"));
+        var route = Assert.Single(calculator.Calculate("microchip").Routes);
+        Assert.Contains(route.RawInputs, a => a.ProductId == "silicon_wafer");
+        Assert.True(calculator.IsExternal("silicon_wafer"));
+    }
 }

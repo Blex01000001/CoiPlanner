@@ -1,0 +1,93 @@
+// 電子：微晶片機（晶圓分 12 個製程步驟，最後產出微晶片）。機器與它們的配方
+// 數值由使用者提供，皆為每分鐘量：配方一律以 60 秒為一個週期，quantity 即每分鐘數量。
+{
+  "machines": [
+    { "id": "microchip_machine", "name": "微晶片機", "category": "加工", "powerUseKw": 200, "workers": 4, "maintenanceType": "維修II", "maintenancePerMinute": 2.8, "computingTf": 4, "recipeIds": [ "process_wafer_1a", "process_wafer_1b", "process_wafer_1c", "process_wafer_2a", "process_wafer_2b", "process_wafer_2c", "process_wafer_3a", "process_wafer_3b", "process_wafer_3c", "process_wafer_4a", "process_wafer_4b", "make_microchip" ] }
+  ],
+  "recipes": [
+    {
+      "id": "process_wafer_1a",
+      "name": "晶圓製程(階段 1A)",
+      "inputs": [ { "productId": "silicon_wafer", "quantity": 6 }, { "productId": "acid", "quantity": 2 }, { "productId": "water", "quantity": 2 } ],
+      "outputs": [ { "productId": "wafer_1a", "quantity": 6 } ],
+      "cycleSeconds": 60
+    },
+    {
+      "id": "process_wafer_1b",
+      "name": "晶圓製程(階段 1B)",
+      "inputs": [ { "productId": "wafer_1a", "quantity": 6 }, { "productId": "copper_plate", "quantity": 2 }, { "productId": "plastic_pellets", "quantity": 2 } ],
+      "outputs": [ { "productId": "wafer_1b", "quantity": 6 } ],
+      "cycleSeconds": 60
+    },
+    {
+      "id": "process_wafer_1c",
+      "name": "晶圓製程(階段 1C)",
+      "inputs": [ { "productId": "wafer_1b", "quantity": 6 }, { "productId": "gold", "quantity": 2 } ],
+      "outputs": [ { "productId": "wafer_1c", "quantity": 6 } ],
+      "cycleSeconds": 60
+    },
+    {
+      "id": "process_wafer_2a",
+      "name": "晶圓製程(階段 2A)",
+      "inputs": [ { "productId": "wafer_1c", "quantity": 6 }, { "productId": "acid", "quantity": 2 }, { "productId": "water", "quantity": 2 } ],
+      "outputs": [ { "productId": "wafer_2a", "quantity": 6 } ],
+      "cycleSeconds": 60
+    },
+    {
+      "id": "process_wafer_2b",
+      "name": "晶圓製程(階段 2B)",
+      "inputs": [ { "productId": "wafer_2a", "quantity": 6 }, { "productId": "copper_plate", "quantity": 2 }, { "productId": "plastic_pellets", "quantity": 2 } ],
+      "outputs": [ { "productId": "wafer_2b", "quantity": 6 } ],
+      "cycleSeconds": 60
+    },
+    {
+      "id": "process_wafer_2c",
+      "name": "晶圓製程(階段 2C)",
+      "inputs": [ { "productId": "wafer_2b", "quantity": 6 }, { "productId": "gold", "quantity": 2 } ],
+      "outputs": [ { "productId": "wafer_2c", "quantity": 6 } ],
+      "cycleSeconds": 60
+    },
+    {
+      "id": "process_wafer_3a",
+      "name": "晶圓製程(階段 3A)",
+      "inputs": [ { "productId": "wafer_2c", "quantity": 6 }, { "productId": "acid", "quantity": 2 }, { "productId": "water", "quantity": 2 } ],
+      "outputs": [ { "productId": "wafer_3a", "quantity": 6 } ],
+      "cycleSeconds": 60
+    },
+    {
+      "id": "process_wafer_3b",
+      "name": "晶圓製程(階段 3B)",
+      "inputs": [ { "productId": "wafer_3a", "quantity": 6 }, { "productId": "copper_plate", "quantity": 2 }, { "productId": "plastic_pellets", "quantity": 2 } ],
+      "outputs": [ { "productId": "wafer_3b", "quantity": 6 } ],
+      "cycleSeconds": 60
+    },
+    {
+      "id": "process_wafer_3c",
+      "name": "晶圓製程(階段 3C)",
+      "inputs": [ { "productId": "wafer_3b", "quantity": 6 }, { "productId": "gold", "quantity": 2 } ],
+      "outputs": [ { "productId": "wafer_3c", "quantity": 6 } ],
+      "cycleSeconds": 60
+    },
+    {
+      "id": "process_wafer_4a",
+      "name": "晶圓製程(階段 4A)",
+      "inputs": [ { "productId": "wafer_3c", "quantity": 6 }, { "productId": "acid", "quantity": 2 }, { "productId": "water", "quantity": 2 } ],
+      "outputs": [ { "productId": "wafer_4a", "quantity": 6 } ],
+      "cycleSeconds": 60
+    },
+    {
+      "id": "process_wafer_4b",
+      "name": "晶圓製程(階段 4B)",
+      "inputs": [ { "productId": "wafer_4a", "quantity": 6 }, { "productId": "copper_plate", "quantity": 2 }, { "productId": "plastic_pellets", "quantity": 2 } ],
+      "outputs": [ { "productId": "wafer_4b", "quantity": 6 } ],
+      "cycleSeconds": 60
+    },
+    {
+      "id": "make_microchip",
+      "name": "製造微晶片",
+      "inputs": [ { "productId": "wafer_4b", "quantity": 6 }, { "productId": "gold", "quantity": 2 } ],
+      "outputs": [ { "productId": "microchip", "quantity": 12 } ],
+      "cycleSeconds": 60
+    }
+  ]
+}
