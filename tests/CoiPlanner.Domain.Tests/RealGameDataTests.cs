@@ -386,8 +386,9 @@ public class RealGameDataTests
 
         Assert.NotEmpty(report.Routes);
         Assert.All(report.Routes, r => Assert.True(double.IsFinite(r.WeightedCost) && r.WeightedCost > 0));
-        // 肉等沒有配方產出的物品視為外部輸入
-        Assert.True(new RecipeCostCalculator(Data).IsExternal("meat"));
+        // 肉由食品加工機處理整雞產出；整雞沒有配方產出，視為外部輸入
+        Assert.False(new RecipeCostCalculator(Data).IsExternal("meat"));
+        Assert.True(new RecipeCostCalculator(Data).IsExternal("chicken_carcass"));
     }
 
     [Fact]
@@ -518,8 +519,10 @@ public class RealGameDataTests
         Assert.False(calculator.IsExternal("animal_feed"));
         Assert.False(calculator.IsExternal("compost"));
         Assert.False(calculator.IsExternal("dirt"));
-        Assert.Equal(4, calculator.Calculate("animal_feed").Routes.Count);
+        Assert.Equal(9, calculator.Calculate("animal_feed").Routes.Count);   // 含食品加工機（豆腐）與磨坊（4 個配方）的副產品
         Assert.True(calculator.IsExternal("soybean"));
+        Assert.True(calculator.IsExternal("wheat"));
+        Assert.True(calculator.IsExternal("canola"));
     }
 
     [Fact]
@@ -698,8 +701,9 @@ public class RealGameDataTests
 
         Assert.False(calculator.IsExternal("ethanol"));
         Assert.False(calculator.IsExternal("antibiotics"));
-        Assert.True(calculator.IsExternal("corn_mash"));
-        Assert.True(calculator.IsExternal("sugar"));
+        Assert.False(calculator.IsExternal("corn_mash"));   // 磨坊：研磨玉米
+        Assert.True(calculator.IsExternal("corn"));
+        Assert.False(calculator.IsExternal("sugar"));   // 食品加工機：甘蔗製糖
     }
 
     [Fact]
@@ -811,5 +815,34 @@ public class RealGameDataTests
 
         AssertRecipe("polymerize_naphtha", new() { ["naphtha"] = 12, ["chlorine"] = 8 }, new() { ["plastic_pellets"] = 36, ["exhaust"] = 24 });
         AssertRecipe("polymerize_ethanol", new() { ["ethanol"] = 12, ["chlorine"] = 8 }, new() { ["plastic_pellets"] = 36, ["exhaust"] = 24 });
+    }
+
+    [Fact]
+    public void FoodProcessor_MatchesUserData()
+    {
+        var m = Data.Machines.Single(x => x.Id == "food_processor");
+        Assert.Equal((8, 100, "維修I", 1.9), (m.Workers, m.PowerUseKw, m.MaintenanceType, m.MaintenancePerMinute));
+        Assert.Equal(["make_tofu", "process_chicken", "mince_chicken", "make_sausage", "make_snack_potato", "make_snack_corn", "make_sugar"], m.RecipeIds);
+
+        AssertRecipe("make_tofu", new() { ["soybean"] = 9, ["water"] = 6, ["sulfur"] = 1.5, ["lime"] = 1.5 }, new() { ["tofu"] = 12, ["animal_feed"] = 4.5 });
+        AssertRecipe("process_chicken", new() { ["chicken_carcass"] = 30, ["water"] = 9, ["salt"] = 3 }, new() { ["meat"] = 15, ["minced_meat"] = 6 });
+        AssertRecipe("mince_chicken", new() { ["chicken_carcass"] = 30 }, new() { ["minced_meat"] = 27 });
+        AssertRecipe("make_sausage", new() { ["minced_meat"] = 24, ["flour"] = 6, ["salt"] = 9 }, new() { ["sausage"] = 24 });
+        AssertRecipe("make_snack_potato", new() { ["potato"] = 24, ["salt"] = 6, ["edible_oil"] = 3, ["plastic_pellets"] = 3 }, new() { ["snack"] = 18, ["biomass"] = 3 });
+        AssertRecipe("make_snack_corn", new() { ["corn"] = 24, ["salt"] = 6, ["edible_oil"] = 3, ["plastic_pellets"] = 3 }, new() { ["snack"] = 24, ["biomass"] = 3 });
+        AssertRecipe("make_sugar", new() { ["sugarcane"] = 15, ["water"] = 3 }, new() { ["sugar"] = 12, ["biomass"] = 6 });
+    }
+
+    [Fact]
+    public void Mill_MatchesUserData()
+    {
+        var m = Data.Machines.Single(x => x.Id == "mill");
+        Assert.Equal((5, 120, "維修I", 0.94), (m.Workers, m.PowerUseKw, m.MaintenanceType, m.MaintenancePerMinute));
+        Assert.Equal(["mill_wheat", "mill_soybean", "mill_canola", "mill_corn"], m.RecipeIds);
+
+        AssertRecipe("mill_wheat", new() { ["wheat"] = 16 }, new() { ["flour"] = 16, ["animal_feed"] = 2 });
+        AssertRecipe("mill_soybean", new() { ["soybean"] = 16 }, new() { ["edible_oil"] = 6, ["animal_feed"] = 8 });
+        AssertRecipe("mill_canola", new() { ["canola"] = 16 }, new() { ["edible_oil"] = 12, ["animal_feed"] = 4 });
+        AssertRecipe("mill_corn", new() { ["corn"] = 12, ["water"] = 3 }, new() { ["corn_mash"] = 9, ["animal_feed"] = 3 });
     }
 }
