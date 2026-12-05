@@ -1,8 +1,9 @@
-// 農業與有機：厭氧消化器。機器與它們的配方
+// 農業與有機：厭氧消化器、食品加工機。機器與它們的配方
 // 數值由使用者提供，皆為每分鐘量：配方一律以 60 秒為一個週期，quantity 即每分鐘數量。
 {
   "machines": [
-    { "id": "anaerobic_digester", "name": "厭氧消化器", "category": "加工", "powerUseKw": 50, "workers": 4, "maintenanceType": "維修I", "maintenancePerMinute": 0.47, "recipeIds": [ "digest_sludge", "digest_potato", "digest_vegetables", "digest_fruit", "digest_poppy", "digest_wheat", "digest_corn", "digest_soybean", "digest_sugarcane", "digest_minced_meat", "digest_eggs" ] }
+    { "id": "anaerobic_digester", "name": "厭氧消化器", "category": "加工", "powerUseKw": 50, "workers": 4, "maintenanceType": "維修I", "maintenancePerMinute": 0.47, "recipeIds": [ "digest_sludge", "digest_potato", "digest_vegetables", "digest_fruit", "digest_poppy", "digest_wheat", "digest_corn", "digest_soybean", "digest_sugarcane", "digest_minced_meat", "digest_eggs" ] },
+    { "id": "food_processor", "name": "食品加工機", "category": "加工", "powerUseKw": 100, "workers": 8, "maintenanceType": "維修I", "maintenancePerMinute": 1.9, "recipeIds": [ "make_tofu", "process_chicken", "mince_chicken", "make_sausage", "make_snack_potato", "make_snack_corn", "make_sugar" ] }
   ],
   "recipes": [
     {
@@ -82,6 +83,55 @@
       "name": "消化雞蛋",
       "inputs": [ { "productId": "eggs", "quantity": 12 } ],
       "outputs": [ { "productId": "fuel_gas", "quantity": 12 }, { "productId": "compost", "quantity": 1 } ],
+      "cycleSeconds": 60
+    },
+    {
+      "id": "make_tofu",
+      "name": "製作豆腐",
+      "inputs": [ { "productId": "soybean", "quantity": 9 }, { "productId": "water", "quantity": 6 }, { "productId": "sulfur", "quantity": 1.5 }, { "productId": "lime", "quantity": 1.5 } ],
+      "outputs": [ { "productId": "tofu", "quantity": 12 }, { "productId": "animal_feed", "quantity": 4.5 } ],
+      "cycleSeconds": 60
+    },
+    {
+      "id": "process_chicken",
+      "name": "處理整雞",
+      "inputs": [ { "productId": "chicken_carcass", "quantity": 30 }, { "productId": "water", "quantity": 9 }, { "productId": "salt", "quantity": 3 } ],
+      "outputs": [ { "productId": "meat", "quantity": 15 }, { "productId": "minced_meat", "quantity": 6 } ],
+      "cycleSeconds": 60
+    },
+    {
+      "id": "mince_chicken",
+      "name": "整雞製碎肉",
+      "inputs": [ { "productId": "chicken_carcass", "quantity": 30 } ],
+      "outputs": [ { "productId": "minced_meat", "quantity": 27 } ],
+      "cycleSeconds": 60
+    },
+    {
+      "id": "make_sausage",
+      "name": "製作香腸",
+      "inputs": [ { "productId": "minced_meat", "quantity": 24 }, { "productId": "flour", "quantity": 6 }, { "productId": "salt", "quantity": 9 } ],
+      "outputs": [ { "productId": "sausage", "quantity": 24 } ],
+      "cycleSeconds": 60
+    },
+    {
+      "id": "make_snack_potato",
+      "name": "製作零食(馬鈴薯)",
+      "inputs": [ { "productId": "potato", "quantity": 24 }, { "productId": "salt", "quantity": 6 }, { "productId": "edible_oil", "quantity": 3 }, { "productId": "plastic_pellets", "quantity": 3 } ],
+      "outputs": [ { "productId": "snack", "quantity": 18 }, { "productId": "biomass", "quantity": 3 } ],
+      "cycleSeconds": 60
+    },
+    {
+      "id": "make_snack_corn",
+      "name": "製作零食(玉米)",
+      "inputs": [ { "productId": "corn", "quantity": 24 }, { "productId": "salt", "quantity": 6 }, { "productId": "edible_oil", "quantity": 3 }, { "productId": "plastic_pellets", "quantity": 3 } ],
+      "outputs": [ { "productId": "snack", "quantity": 24 }, { "productId": "biomass", "quantity": 3 } ],
+      "cycleSeconds": 60
+    },
+    {
+      "id": "make_sugar",
+      "name": "甘蔗製糖",
+      "inputs": [ { "productId": "sugarcane", "quantity": 15 }, { "productId": "water", "quantity": 3 } ],
+      "outputs": [ { "productId": "sugar", "quantity": 12 }, { "productId": "biomass", "quantity": 6 } ],
       "cycleSeconds": 60
     }
   ]

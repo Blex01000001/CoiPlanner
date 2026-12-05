@@ -166,6 +166,10 @@
     { "id": "diamond_paste", "name": "鑽石研磨膏", "unit": "單位", "kind": "unit", "color": "#6bb89a" },
     { "id": "optical_lens", "name": "光學鏡片", "unit": "單位", "kind": "unit", "color": "#eeae90" },
     { "id": "gold_concentrate", "name": "金精礦", "unit": "單位", "kind": "loose", "color": "#2236dd" },
-    { "id": "gold_scrap", "name": "金廢料", "unit": "單位", "kind": "loose", "color": "#a4d783" }
+    { "id": "gold_scrap", "name": "金廢料", "unit": "單位", "kind": "loose", "color": "#a4d783" },
+    { "id": "chicken_carcass", "name": "整雞", "unit": "單位", "kind": "unit", "color": "#51e4b6" },
+    { "id": "flour", "name": "麵粉", "unit": "單位", "kind": "loose", "color": "#7c4928" },
+    { "id": "sausage", "name": "香腸", "unit": "單位", "kind": "unit", "color": "#240df2" },
+    { "id": "snack", "name": "零食", "unit": "單位", "kind": "unit", "color": "#8be575" }
   ]
 }
