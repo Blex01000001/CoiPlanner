@@ -519,8 +519,10 @@ public class RealGameDataTests
         Assert.False(calculator.IsExternal("animal_feed"));
         Assert.False(calculator.IsExternal("compost"));
         Assert.False(calculator.IsExternal("dirt"));
-        Assert.Equal(5, calculator.Calculate("animal_feed").Routes.Count);   // 含食品加工機製作豆腐的副產品
+        Assert.Equal(9, calculator.Calculate("animal_feed").Routes.Count);   // 含食品加工機（豆腐）與磨坊（4 個配方）的副產品
         Assert.True(calculator.IsExternal("soybean"));
+        Assert.True(calculator.IsExternal("wheat"));
+        Assert.True(calculator.IsExternal("canola"));
     }
 
     [Fact]
@@ -699,7 +701,8 @@ public class RealGameDataTests
 
         Assert.False(calculator.IsExternal("ethanol"));
         Assert.False(calculator.IsExternal("antibiotics"));
-        Assert.True(calculator.IsExternal("corn_mash"));
+        Assert.False(calculator.IsExternal("corn_mash"));   // 磨坊：研磨玉米
+        Assert.True(calculator.IsExternal("corn"));
         Assert.False(calculator.IsExternal("sugar"));   // 食品加工機：甘蔗製糖
     }
 
@@ -828,5 +831,18 @@ public class RealGameDataTests
         AssertRecipe("make_snack_potato", new() { ["potato"] = 24, ["salt"] = 6, ["edible_oil"] = 3, ["plastic_pellets"] = 3 }, new() { ["snack"] = 18, ["biomass"] = 3 });
         AssertRecipe("make_snack_corn", new() { ["corn"] = 24, ["salt"] = 6, ["edible_oil"] = 3, ["plastic_pellets"] = 3 }, new() { ["snack"] = 24, ["biomass"] = 3 });
         AssertRecipe("make_sugar", new() { ["sugarcane"] = 15, ["water"] = 3 }, new() { ["sugar"] = 12, ["biomass"] = 6 });
+    }
+
+    [Fact]
+    public void Mill_MatchesUserData()
+    {
+        var m = Data.Machines.Single(x => x.Id == "mill");
+        Assert.Equal((5, 120, "維修I", 0.94), (m.Workers, m.PowerUseKw, m.MaintenanceType, m.MaintenancePerMinute));
+        Assert.Equal(["mill_wheat", "mill_soybean", "mill_canola", "mill_corn"], m.RecipeIds);
+
+        AssertRecipe("mill_wheat", new() { ["wheat"] = 16 }, new() { ["flour"] = 16, ["animal_feed"] = 2 });
+        AssertRecipe("mill_soybean", new() { ["soybean"] = 16 }, new() { ["edible_oil"] = 6, ["animal_feed"] = 8 });
+        AssertRecipe("mill_canola", new() { ["canola"] = 16 }, new() { ["edible_oil"] = 12, ["animal_feed"] = 4 });
+        AssertRecipe("mill_corn", new() { ["corn"] = 12, ["water"] = 3 }, new() { ["corn_mash"] = 9, ["animal_feed"] = 3 });
     }
 }

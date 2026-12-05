@@ -170,6 +170,7 @@
     { "id": "chicken_carcass", "name": "整雞", "unit": "單位", "kind": "unit", "color": "#51e4b6" },
     { "id": "flour", "name": "麵粉", "unit": "單位", "kind": "loose", "color": "#7c4928" },
     { "id": "sausage", "name": "香腸", "unit": "單位", "kind": "unit", "color": "#240df2" },
-    { "id": "snack", "name": "零食", "unit": "單位", "kind": "unit", "color": "#8be575" }
+    { "id": "snack", "name": "零食", "unit": "單位", "kind": "unit", "color": "#8be575" },
+    { "id": "canola", "name": "油菜", "unit": "單位", "kind": "loose", "color": "#8130cf" }
   ]
 }
