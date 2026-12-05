@@ -1,4 +1,4 @@
-// 冶金：粉碎、高爐、轉爐、鑄造、銅電解。機器與它們的配方
+// 冶金：粉碎、高爐、轉爐、鑄造、銅電解、金爐。機器與它們的配方
 // 數值由使用者提供，皆為每分鐘量：配方一律以 60 秒為一個週期，quantity 即每分鐘數量。
 {
   "machines": [
@@ -7,7 +7,8 @@
     { "id": "oxygen_furnace_2", "name": "氧氣轉爐 II", "category": "冶金", "recipeIds": [ "make_steel" ] },
     { "id": "cooled_caster_2", "name": "水冷鑄造機 II", "category": "冶金", "recipeIds": [ "cast_steel_plate" ] },
     { "id": "metal_caster_2", "name": "金屬鑄造機 II", "category": "冶金", "workers": 2, "recipeIds": [ "cast_iron_plate", "cast_impure_copper", "cast_aluminium" ] },
-    { "id": "copper_electrolyzer", "name": "銅電解槽", "category": "冶金", "powerUseKw": 400, "workers": 5, "maintenanceType": "維修I", "maintenancePerMinute": 1.9, "recipeIds": [ "electrolyze_copper_acid", "electrolyze_copper_water" ] }
+    { "id": "copper_electrolyzer", "name": "銅電解槽", "category": "冶金", "powerUseKw": 400, "workers": 5, "maintenanceType": "維修I", "maintenancePerMinute": 1.9, "recipeIds": [ "electrolyze_copper_acid", "electrolyze_copper_water" ] },
+    { "id": "gold_furnace", "name": "金爐", "category": "冶金", "powerUseKw": 800, "workers": 6, "maintenanceType": "維修I", "maintenancePerMinute": 0.94, "recipeIds": [ "smelt_gold_concentrate", "smelt_gold_scrap" ] }
   ],
   "recipes": [
     {
@@ -204,6 +205,21 @@
       "inputs": [ { "productId": "impure_copper", "quantity": 24 }, { "productId": "water", "quantity": 6 } ],
       "outputs": [ { "productId": "copper_plate", "quantity": 19.5 } ],
       "cycleSeconds": 60
+    },
+    {
+      "id": "smelt_gold_concentrate",
+      "name": "熔煉金精礦",
+      "inputs": [ { "productId": "gold_concentrate", "quantity": 18 }, { "productId": "sand", "quantity": 3 } ],
+      "outputs": [ { "productId": "gold", "quantity": 9 }, { "productId": "exhaust", "quantity": 12 } ],
+      "cycleSeconds": 60
+    },
+    {
+      "id": "smelt_gold_scrap",
+      "name": "熔煉金廢料",
+      "inputs": [ { "productId": "gold_scrap", "quantity": 9 } ],
+      "outputs": [ { "productId": "gold", "quantity": 9 } ],
+      "cycleSeconds": 60,
+      "powerMultiplier": 0.6
     }
   ]
 }
