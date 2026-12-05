@@ -790,4 +790,26 @@ public class RealGameDataTests
 
         AssertRecipe("polish_optical_lens", new() { ["sapphire_wafer"] = 2, ["diamond_paste"] = 2, ["ethanol"] = 2 }, new() { ["optical_lens"] = 2 });
     }
+
+    [Fact]
+    public void GoldFurnace_MatchesUserData()
+    {
+        var m = Data.Machines.Single(x => x.Id == "gold_furnace");
+        Assert.Equal((6, 800, "維修I", 0.94), (m.Workers, m.PowerUseKw, m.MaintenanceType, m.MaintenancePerMinute));
+        Assert.Equal(["smelt_gold_concentrate", "smelt_gold_scrap"], m.RecipeIds);
+
+        AssertRecipe("smelt_gold_concentrate", new() { ["gold_concentrate"] = 18, ["sand"] = 3 }, new() { ["gold"] = 9, ["exhaust"] = 12 });
+        AssertRecipe("smelt_gold_scrap", new() { ["gold_scrap"] = 9 }, new() { ["gold"] = 9 }, powerMultiplier: 0.6);
+    }
+
+    [Fact]
+    public void PolymerizationPlant_MatchesUserData()
+    {
+        var m = Data.Machines.Single(x => x.Id == "polymerization_plant");
+        Assert.Equal((12, 400, "維修I", 2.8), (m.Workers, m.PowerUseKw, m.MaintenanceType, m.MaintenancePerMinute));
+        Assert.Equal(["polymerize_naphtha", "polymerize_ethanol"], m.RecipeIds);
+
+        AssertRecipe("polymerize_naphtha", new() { ["naphtha"] = 12, ["chlorine"] = 8 }, new() { ["plastic_pellets"] = 36, ["exhaust"] = 24 });
+        AssertRecipe("polymerize_ethanol", new() { ["ethanol"] = 12, ["chlorine"] = 8 }, new() { ["plastic_pellets"] = 36, ["exhaust"] = 24 });
+    }
 }
