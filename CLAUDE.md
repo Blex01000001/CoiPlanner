@@ -55,7 +55,7 @@ node tests/e2e/smoke.cjs                  # 瀏覽器冒煙測試，約 2 分鐘
 - **運輸方式**：`id`、`name`、`kind`、`tiersPerMinute`（各等級每分鐘吞吐量）。
 
 ## 常見任務
-1. **新增／刪除機器、配方、物品**：只改 `Data/*.json`。新物品加在 `10-products.json`；新機器連同它的配方放進對應產業的檔案（配方緊接在所屬機器的檔案裡，不跨檔放；找不到合適的檔案就新增一個，檔名用「數字-英文.json」）。**使用者貼的資料出現不確定的名稱時，先查 `NAMES.md`**（別名要換成正式名稱，不要新增物品；沒列在表裡又有疑義就停下來問，確認後把結果加進表）。名稱要符合 `NAMES.md` 第 3 節的寫法規則（污、蒸汽、羅馬數字前加空格、括號前不加空格，測試會檢查）。配方一律 `cycleSeconds: 60`，`quantity` 即每分鐘量；新物品必須有 `kind`（且該型態要有運輸方式）與 `color`（新物品可以先不寫，寫完後跑 `node scripts/assign-colors.cjs` 自動補上不重複的顏色；背景統計值如空氣污染改設 `"background": true`，不要 `kind`，不能連線也沒有資源來源節點，只出現在物料平衡面板）（`#rrggbb`，連線與節點的顏色，不與其他物品重複）。`RealGameDataTests` 會檢查每個配方都有機器執行、每個物品都出現在配方中；新增重要配方時可補抽查值。刪除的機器在舊存檔中會於載入時略過並提示（`ReportDropped`）；`tests/e2e/fixtures/` 用到的話一起改。
+1. **新增／刪除機器、配方、物品**：只改 `Data/*.json`。新物品加在 `10-products.json`；新機器連同它的配方放進對應產業的檔案（配方緊接在所屬機器的檔案裡，不跨檔放；找不到合適的檔案就新增一個，檔名用「數字-英文.json」）。**使用者貼的資料出現不確定的名稱時，先查 `NAMES.md`**（別名要換成正式名稱，不要新增物品；沒列在表裡又有疑義就停下來問，確認後把結果加進表）。名稱要符合 `NAMES.md` 第 3 節的寫法規則（污、蒸汽、羅馬數字前加空格、括號前不加空格，測試會檢查）。配方一律 `cycleSeconds: 60`，`quantity` 即每分鐘量；新物品必須有 `kind`（且該型態要有運輸方式）與 `color`（新物品可以先不寫，寫完後跑 `node scripts/assign-colors.cjs` 自動補上不重複的顏色；背景統計值如空氣污染改設 `"background": true`，不要 `kind`，不能連線也沒有資源來源節點，只出現在物料平衡面板）（`#rrggbb`，連線與節點的顏色，不與其他物品重複）。`RealGameDataTests` 會檢查每個配方都有機器執行、每個物品都出現在配方中；每台新機器補一個測試，用 `AssertRecipe(id, 輸入, 輸出, powerMultiplier:)` 寫入使用者給的原始數字。新配方產出原本沒人生產的物品時，配方成本的測試（`IsExternal`、配方數）會跟著失敗，屬預期變化：改成檢查新狀態並在註解寫原因，不可刪除測試。刪除的機器在舊存檔中會於載入時略過並提示（`ReportDropped`）；`tests/e2e/fixtures/` 用到的話一起改。
 2. **規劃檔加欄位**：`ProductionPlan.cs`（給預設值，舊檔才能載入）→ `graphEditor/plan.js` 的 `snapshot()` 與 `load()` → `ProductionPlanSerializerTests` 補往返測試。
 3. **新增規劃檢查**：`PlanCalculator`；問題要帶 `NodeId` 或 `EdgeIndex`，畫布才會標紅。補 `PlanCalculatorTests`。
 4. **改模擬行為**：`ProductionSimulator`／`SimulationSettings`，補 `ProductionSimulatorTests`；畫面只改 `graphEditor/status.js` 的 `applySimulation`、`statusOf`。
@@ -127,4 +127,5 @@ node tests/e2e/smoke.cjs                  # 瀏覽器冒煙測試，約 2 分鐘
 3. **建議改善方向或功能**：之後可以考慮的改進或新功能，或是可以提高CLAUDE CODE效率的建議（沒有就省略）
 
 ## 分支
+- GitHub 只能用 `gh api` REST（GitHub MCP 與 GraphQL、`gh pr` 都不能用）。使用者說「開PR合併」時：`gh api repos/Blex01000001/CoiPlanner/pulls -f base=feature/domain-model -f head=<工作分支> -f title=… -f body=…` 建立，再 `gh api -X PUT repos/Blex01000001/CoiPlanner/pulls/<n>/merge -f merge_method=merge` 合併。
 - 只推送到指定的工作分支；合併到 `feature/domain-model`（預設分支）要等使用者明確要求。`feature/domain-model` 有新 commit（例如使用者在 GitHub 上直接修改）時，先合併進工作分支再推送，不可 force push。回覆用繁體中文。
