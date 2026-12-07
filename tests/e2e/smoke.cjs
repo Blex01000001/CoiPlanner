@@ -79,6 +79,18 @@ async function main() {
             assert(!(await page.locator("#blazor-error-ui").isVisible()), "出現 Blazor 錯誤列");
         });
 
+        await step("資料瀏覽：機器分頁的搜尋框可依名稱篩選", async () => {
+            await page.goto(`${BASE}/data`);
+            await page.waitForSelector(".mud-tab");
+            await page.locator(".mud-tab", { hasText: "機器" }).click();
+            const rows = page.locator(".mud-tabs-panels tbody tr:visible");
+            const total = await rows.count();
+            await page.getByPlaceholder("搜尋機器名稱").fill("海水");
+            await page.waitForFunction(n => document.querySelectorAll(".mud-tabs-panels tbody tr").length < n, total);
+            const names = await rows.allInnerTexts();
+            assert(names.length > 0 && names.every(t => t.includes("海水")), `篩選結果：${names.length} 筆`);
+        });
+
         await step("產線規劃：開頁時面板收起，用按鈕匯入", async () => {
             await openPlanner();
             assert((await page.locator(".planner-side:not(.d-none)").count()) === 0, "面板預設應收起");
