@@ -21,6 +21,9 @@ public static class StorageKeys
     /// <summary>機器關聯圖：使用者加入圖裡的機器，以及各自選用的配方（機器 id → 配方 id 清單）。</summary>
     public const string GraphMachines = "coiplanner.graphMachines";
 
+    /// <summary>機器關聯圖：加入的倉庫（倉庫 id → 物品 id）。</summary>
+    public const string GraphWarehouses = "coiplanner.graphWarehouses";
+
     /// <summary>機器關聯圖：隱藏連線的物品 id 清單（沒有存過就用預設清單）。</summary>
     public const string GraphHidden = "coiplanner.graphHidden";
 }

@@ -24,6 +24,9 @@ public partial class MachineRelations : IAsyncDisposable
     // 使用者加入圖裡的機器：機器 id → 選用的配方 id（剛加入時是空的）
     private Dictionary<string, HashSet<string>> _machines = new();
     private MudBlazor.MudAutocomplete<Machine>? _picker;
+    private MudBlazor.MudAutocomplete<Product>? _warehousePicker;
+    // 倉庫：只存一種物品，可以重複加入（id 為 warehouse-編號）
+    private List<MachineGraphWarehouse> _warehouses = [];
     private bool _loaded;
     private HashSet<string> _hidden = new(MachineGraphBuilder.DefaultHiddenProductIds);
     private string? _selectedMachineId;
@@ -55,6 +58,10 @@ public partial class MachineRelations : IAsyncDisposable
         _machines = saved
             .Where(kv => knownMachines.ContainsKey(kv.Key))
             .ToDictionary(kv => kv.Key, kv => kv.Value.Where(knownMachines[kv.Key].CanRun).ToHashSet());
+        var warehouses = await Storage.GetJsonAsync(StorageKeys.GraphWarehouses, new Dictionary<string, string>());
+        _warehouses = warehouses
+            .Where(kv => kv.Key.StartsWith(WarehousePrefix) && int.TryParse(kv.Key[WarehousePrefix.Length..], out _) && _products.TryGetValue(kv.Value, out var p) && !p.Background)
+            .Select(kv => new MachineGraphWarehouse(kv.Key, kv.Value)).ToList();
         var hidden = await Storage.GetJsonAsync<string[]?>(StorageKeys.GraphHidden, null);
         if (hidden is not null)
             _hidden = hidden.Where(_products.ContainsKey).ToHashSet();
@@ -79,7 +86,7 @@ public partial class MachineRelations : IAsyncDisposable
     private void Rebuild() =>
         _graph = MachineGraphBuilder.Build(Data,
             _machines.ToDictionary(kv => kv.Key, kv => (IReadOnlySet<string>)kv.Value), _hidden,
-            _machines.Keys.ToHashSet());
+            _machines.Keys.ToHashSet(), _warehouses);
 
     private async Task ApplyAsync()
     {
@@ -112,6 +119,31 @@ public partial class MachineRelations : IAsyncDisposable
         await SelectInViewAsync();
     }
 
+    private const string WarehousePrefix = "warehouse-";
+
+    private Task<IEnumerable<Product>> SearchProducts(string? text, CancellationToken ct) =>
+        Task.FromResult<IEnumerable<Product>>(LinkableProducts
+            .Where(p => string.IsNullOrWhiteSpace(text) || p.Name.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase) || p.Id.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase))
+            .OrderBy(p => p.Name, StringComparer.Ordinal));
+
+    private async Task OnWarehousePicked(Product? product)
+    {
+        if (product is null)
+            return;
+        // 編號取目前最大的下一個，移除後也不會和還在的倉庫重複
+        var next = _warehouses.Select(w => int.Parse(w.Id[WarehousePrefix.Length..])).DefaultIfEmpty(0).Max() + 1;
+        _warehouses.Add(new MachineGraphWarehouse($"{WarehousePrefix}{next}", product.Id));
+        if (_warehousePicker is not null)
+            await _warehousePicker.ClearAsync();
+        await StoreAsync();
+    }
+
+    private async Task RemoveWarehouseAsync(MachineGraphWarehouse warehouse)
+    {
+        _warehouses.Remove(warehouse);
+        await StoreAsync();
+    }
+
     private async Task RemoveMachineAsync(Machine machine)
     {
         _machines.Remove(machine.Id);
@@ -123,6 +155,7 @@ public partial class MachineRelations : IAsyncDisposable
     private async Task ClearAllAsync()
     {
         _machines.Clear();
+        _warehouses.Clear();
         _selectedMachineId = null;
         await StoreAsync();
     }
@@ -155,6 +188,7 @@ public partial class MachineRelations : IAsyncDisposable
     private async Task StoreAsync()
     {
         await Storage.SetJsonAsync(StorageKeys.GraphMachines, _machines.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray()));
+        await Storage.SetJsonAsync(StorageKeys.GraphWarehouses, _warehouses.ToDictionary(w => w.Id, w => w.ProductId));
         await ApplyAsync();
     }
 

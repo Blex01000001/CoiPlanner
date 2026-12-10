@@ -16,7 +16,7 @@
         機器 @_graph.Nodes.Count 台，關聯 @_graph.Edges.Count 條。
         滑過機器看它的關聯，點機器選配方，拖動機器或空白處，滾輪縮放。
     </MudText>
-    @if (_machines.Count == 0 && _loaded)
+    @if (_machines.Count + _warehouses.Count == 0 && _loaded)
     {
         <MudText Typo="Typo.h6" Class="graph-empty mud-text-secondary">從右側「加入機器」選擇要規劃的機器</MudText>
     }
@@ -30,12 +30,24 @@
             </ItemTemplate>
         </MudAutocomplete>
 
-        <MudText Typo="Typo.subtitle2" Class="mt-3">已加入的機器（@_machines.Count）</MudText>
-        @if (_machines.Count > 0)
+        <MudAutocomplete T="Product" @ref="_warehousePicker" Label="加入倉庫（選要存的物品）" Placeholder="輸入物品名稱搜尋" ValueChanged="OnWarehousePicked"
+                         SearchFunc="SearchProducts" ToStringFunc="p => p?.Name" Dense="true" Clearable="true" CoerceText="false" CoerceValue="false"
+                         MaxItems="60" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-2" aria-label="加入倉庫" />
+
+        <MudText Typo="Typo.subtitle2" Class="mt-3">已加入的機器（@(_machines.Count + _warehouses.Count)）</MudText>
+        @if (_machines.Count + _warehouses.Count > 0)
         {
             <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="ClearAllAsync">全部清除</MudButton>
         }
         <div class="graph-machine-list">
+            @foreach (var warehouse in _warehouses)
+            {
+                var w = warehouse;
+                <div class="graph-machine-row">
+                    <span class="graph-machine-name pa-1">倉庫：@_products[w.ProductId].Name</span>
+                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" title="移除" aria-label="@($"移除倉庫 {w.Id}")" OnClick="() => RemoveWarehouseAsync(w)" />
+                </div>
+            }
             @foreach (var machine in AddedMachines)
             {
                 var m = machine;

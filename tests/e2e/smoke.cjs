@@ -92,7 +92,7 @@ async function main() {
         });
 
         await step("機器關聯圖：左側按鈕進入，一開始是空的；加入機器、勾配方後出現連線，可移除、清除，重新整理後仍記得", async () => {
-            await page.evaluate(() => localStorage.removeItem("coiplanner.graphMachines"));
+            await page.evaluate(() => { localStorage.removeItem("coiplanner.graphMachines"); localStorage.removeItem("coiplanner.graphWarehouses"); });
             await page.goto(`${BASE}/`);
             await page.click('.app-nav [aria-label="機器關聯圖"]');
             await page.waitForSelector('canvas.graph-canvas[data-ready="1"]');
@@ -116,6 +116,12 @@ async function main() {
             await page.waitForFunction(() => +document.querySelector("canvas.graph-canvas").dataset.edges >= 1);
             assertEqual(await count("nodes"), 2, "加入兩台後的機器數");
 
+            // 倉庫：海水泵 → 倉庫(海水) → 熱脫鹽器，原本的直接連線改成經過倉庫（3 個節點、2 條邊）
+            await page.getByLabel("加入倉庫").fill("海水");
+            await page.locator(".mud-popover-open .mud-list-item", { hasText: "海水" }).first().click();
+            await page.waitForFunction(() => +document.querySelector("canvas.graph-canvas").dataset.nodes === 3);
+            assertEqual(await count("edges"), 2, "加入倉庫後的連線數");
+
             const painted = await canvas.evaluate(c => {
                 const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
                 let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] !== 0) n++;
@@ -129,12 +135,12 @@ async function main() {
 
             await page.reload();
             await page.waitForSelector('canvas.graph-canvas[data-ready="1"]');
-            await page.waitForFunction(() => +document.querySelector("canvas.graph-canvas").dataset.nodes === 2);
-            assert(await count("edges") >= 1, "重新整理後連線不見了");
+            await page.waitForFunction(() => +document.querySelector("canvas.graph-canvas").dataset.nodes === 3);
+            assertEqual(await count("edges"), 2, "重新整理後的連線數");
 
             await page.click('button[aria-label="移除海水泵"]');
-            await page.waitForFunction(() => +document.querySelector("canvas.graph-canvas").dataset.nodes === 1);
-            assertEqual(await count("edges"), 0, "移除其中一台後的連線數");
+            await page.waitForFunction(() => +document.querySelector("canvas.graph-canvas").dataset.nodes === 2);
+            assertEqual(await count("edges"), 1, "移除海水泵後的連線數（只剩倉庫→熱脫鹽器）");
             await page.click('.graph-side button:has-text("全部清除")');
             await page.waitForFunction(() => +document.querySelector("canvas.graph-canvas").dataset.nodes === 0);
 

@@ -93,4 +93,49 @@ public class MachineGraphBuilderTests
         Assert.Empty(graph.Nodes);
         Assert.Empty(graph.Edges);
     }
+
+    [Fact]
+    public void Warehouse_SitsBetweenProducersAndConsumers_AndReplacesDirectEdges()
+    {
+        var graph = MachineGraphBuilder.Build(Sample, warehouses: [new MachineGraphWarehouse("warehouse-1", "beta_ingot")]);
+
+        var node = Assert.Single(graph.Nodes, n => n.MachineId == "warehouse-1");
+        Assert.Equal("倉庫(Beta Ingot)", node.Name);
+        Assert.Equal("倉庫", node.Category);
+        var keys = Keys(graph);
+        Assert.Contains("demo_furnace>warehouse-1:beta_ingot", keys);
+        Assert.Contains("warehouse-1>demo_press:beta_ingot", keys);
+        Assert.DoesNotContain("demo_furnace>demo_press:beta_ingot", keys);   // 改成經過倉庫
+        Assert.Contains("demo_drill>demo_furnace:alpha_ore", keys);           // 其他物品不受影響
+    }
+
+    [Fact]
+    public void Warehouses_OfTheSameProduct_CanBeAddedRepeatedly()
+    {
+        var graph = MachineGraphBuilder.Build(Sample,
+            warehouses: [new MachineGraphWarehouse("warehouse-1", "beta_ingot"), new MachineGraphWarehouse("warehouse-2", "beta_ingot")]);
+
+        Assert.Equal(2, graph.Nodes.Count(n => n.Category == "倉庫"));
+        Assert.Equal(2, Keys(graph).Count(k => k.StartsWith("demo_furnace>warehouse-")));
+    }
+
+    [Fact]
+    public void Warehouse_IgnoresHiddenProducts_ButOnlyUsesIncludedMachinesAndSelectedRecipes()
+    {
+        var hidden = new HashSet<string> { "beta_ingot" };
+        var included = new HashSet<string> { "demo_furnace" };   // 壓床沒加入，所以只有「熔爐→倉庫」
+        var graph = MachineGraphBuilder.Build(Sample, hiddenProductIds: hidden, includedMachineIds: included,
+            warehouses: [new MachineGraphWarehouse("warehouse-1", "beta_ingot")]);
+
+        Assert.Equal(["demo_furnace>warehouse-1:beta_ingot"], Keys(graph));
+    }
+
+    [Fact]
+    public void Warehouse_WithBackgroundOrUnknownProduct_IsIgnored()
+    {
+        var graph = MachineGraphBuilder.Build(Sample, includedMachineIds: new HashSet<string>(),
+            warehouses: [new MachineGraphWarehouse("w1", "smog"), new MachineGraphWarehouse("w2", "nope")]);
+
+        Assert.Empty(graph.Nodes);
+    }
 }
