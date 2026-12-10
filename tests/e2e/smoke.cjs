@@ -91,50 +91,64 @@ async function main() {
             assert(names.length > 0 && names.every(t => t.includes("海水")), `篩選結果：${names.length} 筆`);
         });
 
-        await step("機器關聯圖：左側按鈕進入；畫出機器與關聯，滑過機器不出錯，離開再回來仍可畫", async () => {
+        await step("機器關聯圖：左側按鈕進入，一開始是空的；加入機器、勾配方後出現連線，可移除、清除，重新整理後仍記得", async () => {
+            await page.evaluate(() => { localStorage.removeItem("coiplanner.graphMachines"); localStorage.removeItem("coiplanner.graphWarehouses"); });
             await page.goto(`${BASE}/`);
             await page.click('.app-nav [aria-label="機器關聯圖"]');
             await page.waitForSelector('canvas.graph-canvas[data-ready="1"]');
             assertEqual(new URL(page.url()).pathname, "/graph", "機器關聯圖的網址");
             assertEqual(await page.title(), "機器關聯圖 - CoiPlanner", "機器關聯圖的頁籤標題");
-            const info = await page.locator("canvas.graph-canvas").evaluate(c => ({ nodes: +c.dataset.nodes, edges: +c.dataset.edges }));
-            assert(info.nodes > 10 && info.edges > 10, `節點 ${info.nodes}、邊 ${info.edges}`);
-            const painted = async () => page.locator("canvas.graph-canvas").evaluate(c => {
+            const canvas = page.locator("canvas.graph-canvas");
+            const count = async name => +(await canvas.getAttribute(`data-${name}`));
+            assertEqual(await count("nodes"), 0, "一開始的機器數");
+            assert(await page.locator(".graph-empty").isVisible(), "沒有空白提示");
+
+            const add = async name => {
+                await page.getByLabel("加入機器").fill(name);
+                await page.locator(".mud-popover-open .mud-list-item", { hasText: name }).first().click();
+            };
+            await add("海水泵");
+            await page.waitForFunction(() => +document.querySelector("canvas.graph-canvas").dataset.nodes === 1);
+            assertEqual(await count("edges"), 0, "剛加入、還沒勾配方時的連線數");
+            await page.click('.graph-recipes button:has-text("全選")');
+            await add("熱脫鹽器");
+            await page.click('.graph-recipes button:has-text("全選")');
+            await page.waitForFunction(() => +document.querySelector("canvas.graph-canvas").dataset.edges >= 1);
+            assertEqual(await count("nodes"), 2, "加入兩台後的機器數");
+
+            // 倉庫：海水泵 → 倉庫(海水) → 熱脫鹽器，原本的直接連線改成經過倉庫（3 個節點、2 條邊）
+            await page.getByLabel("加入倉庫").fill("海水");
+            await page.locator(".mud-popover-open .mud-list-item", { hasText: "海水" }).first().click();
+            await page.waitForFunction(() => +document.querySelector("canvas.graph-canvas").dataset.nodes === 3);
+            assertEqual(await count("edges"), 2, "加入倉庫後的連線數");
+
+            const painted = await canvas.evaluate(c => {
                 const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
                 let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] !== 0) n++;
                 return n;
             });
-            assert(await painted() > 1000, "畫布是空的");
+            assert(painted > 1000, "畫布是空的");
             await page.screenshot({ path: path.join(OUTPUT, "graph.png") });
-            const box = await page.locator("canvas.graph-canvas").boundingBox();
-            await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+            const pos = await canvas.evaluate(c => c.graphView.locate("海水泵"));
+            await page.mouse.move(pos.x, pos.y);
             await page.mouse.wheel(0, -200);
-            await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2 + 20); await page.mouse.up();
+
+            await page.reload();
+            await page.waitForSelector('canvas.graph-canvas[data-ready="1"]');
+            await page.waitForFunction(() => +document.querySelector("canvas.graph-canvas").dataset.nodes === 3);
+            assertEqual(await count("edges"), 2, "重新整理後的連線數");
+
+            await page.click('button[aria-label="移除海水泵"]');
+            await page.waitForFunction(() => +document.querySelector("canvas.graph-canvas").dataset.nodes === 2);
+            assertEqual(await count("edges"), 1, "移除海水泵後的連線數（只剩倉庫→熱脫鹽器）");
+            await page.click('.graph-side button:has-text("全部清除")');
+            await page.waitForFunction(() => +document.querySelector("canvas.graph-canvas").dataset.nodes === 0);
+
+            await page.click('.graph-side button:has-text("隱藏連線的物品")');
+            await page.click('.graph-side button:has-text("還原預設")');
             await page.click('.app-nav [aria-label="資料瀏覽"]');
             await page.click('.app-nav [aria-label="機器關聯圖"]');
             await page.waitForSelector('canvas.graph-canvas[data-ready="1"]');
-            assert(!(await page.locator("#blazor-error-ui").isVisible()), "出現 Blazor 錯誤列");
-        });
-
-        await step("機器關聯圖：點機器選配方，全不選後連線變少，重新整理後仍記得；隱藏物品可還原預設", async () => {
-            await page.evaluate(() => localStorage.removeItem("coiplanner.graphRecipes"));
-            await page.goto(`${BASE}/graph`);
-            await page.waitForSelector('canvas.graph-canvas[data-ready="1"]');
-            const canvas = page.locator("canvas.graph-canvas");
-            const edges = async () => +(await canvas.getAttribute("data-edges"));
-            const before = await edges();
-            const pos = await canvas.evaluate(c => c.graphView.locate("化工廠"));
-            await page.mouse.click(pos.x, pos.y);
-            await page.waitForSelector('.graph-side :text("化工廠")');
-            await page.click('.graph-side button:has-text("全不選")');
-            await page.waitForFunction(b => +document.querySelector("canvas.graph-canvas").dataset.edges < b, before);
-            const after = await edges();
-            await page.reload();
-            await page.waitForSelector('canvas.graph-canvas[data-ready="1"]');
-            assertEqual(await edges(), after, "重新整理後的連線數");
-            await page.click('.graph-side button:has-text("隱藏連線的物品")');
-            await page.click('.graph-side button:has-text("還原預設")');
-            await page.evaluate(() => localStorage.removeItem("coiplanner.graphRecipes"));
             assert(!(await page.locator("#blazor-error-ui").isVisible()), "出現 Blazor 錯誤列");
         });
 

@@ -6,7 +6,8 @@
 @inject BrowserStorage Storage
 @* 機器關聯圖（整頁滿版）：一種機器一個圓形卡片，機器之間有原料／成品關係就連線，連線互相吸引，供規劃布局時參考。
    關聯由 MachineGraphBuilder 計算；力導向佈局與繪製在 wwwroot/js/machineGraph.js（固定亂數種子，每次開啟的初始布局相同）。
-   每台機器選用哪些配方、哪些物品不畫連線，由右側面板設定，存在瀏覽器（BrowserStorage，不屬於規劃檔）。 *@
+   圖一開始是空的：使用者從右側面板加入要規劃的機器、勾選每台機器要算哪些配方（剛加入時都不勾），並可勾選不畫連線的物品；
+   只有加入的機器、勾選的配方會參與連線。這些設定存在瀏覽器（BrowserStorage，不屬於規劃檔）。 *@
 <PageTitle>機器關聯圖 - CoiPlanner</PageTitle>
 
 <div class="graph-page">
@@ -15,30 +16,63 @@
         機器 @_graph.Nodes.Count 台，關聯 @_graph.Edges.Count 條。
         滑過機器看它的關聯，點機器選配方，拖動機器或空白處，滾輪縮放。
     </MudText>
+    @if (_machines.Count + _warehouses.Count == 0 && _loaded)
+    {
+        <MudText Typo="Typo.h6" Class="graph-empty mud-text-secondary">從右側「加入機器」選擇要規劃的機器</MudText>
+    }
 
     <MudPaper Class="graph-side pa-3" Elevation="4">
-        @if (SelectedMachine is { } machine)
+        <MudAutocomplete T="Machine" @ref="_picker" Label="加入機器" Placeholder="輸入機器名稱搜尋" ValueChanged="OnMachinePicked"
+                         SearchFunc="SearchMachines" ToStringFunc="m => m?.Name" Dense="true" Clearable="true" CoerceText="false" CoerceValue="false"
+                         MaxItems="60" Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="加入機器">
+            <ItemTemplate Context="m">
+                @m.Name <MudText Typo="Typo.caption" Inline="true" Class="mud-text-secondary">（@m.Category）</MudText>
+            </ItemTemplate>
+        </MudAutocomplete>
+
+        <MudAutocomplete T="Product" @ref="_warehousePicker" Label="加入倉庫（選要存的物品）" Placeholder="輸入物品名稱搜尋" ValueChanged="OnWarehousePicked"
+                         SearchFunc="SearchProducts" ToStringFunc="p => p?.Name" Dense="true" Clearable="true" CoerceText="false" CoerceValue="false"
+                         MaxItems="60" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-2" aria-label="加入倉庫" />
+
+        <MudText Typo="Typo.subtitle2" Class="mt-3">已加入的機器（@(_machines.Count + _warehouses.Count)）</MudText>
+        @if (_machines.Count + _warehouses.Count > 0)
         {
-            <MudText Typo="Typo.subtitle1">@machine.Name</MudText>
-            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary mb-1">
-                @machine.Category・只有勾選的配方會產生連線
-            </MudText>
-            <div>
-                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => SetAllRecipes(machine, true)">全選</MudButton>
-                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => SetAllRecipes(machine, false)">全不選</MudButton>
-            </div>
-            @foreach (var id in machine.RecipeIds)
+            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="ClearAllAsync">全部清除</MudButton>
+        }
+        <div class="graph-machine-list">
+            @foreach (var warehouse in _warehouses)
             {
-                var recipeId = id;
-                var recipe = _recipes[recipeId];
-                <MudCheckBox T="bool" Value="IsRecipeSelected(machine, recipeId)" ValueChanged="v => OnRecipeToggled(machine, recipeId, v)"
-                             Dense="true" Size="Size.Small" Label="@RecipeLabel(recipe)" />
+                var w = warehouse;
+                <div class="graph-machine-row">
+                    <span class="graph-machine-name pa-1">倉庫：@_products[w.ProductId].Name</span>
+                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" title="移除" aria-label="@($"移除倉庫 {w.Id}")" OnClick="() => RemoveWarehouseAsync(w)" />
+                </div>
             }
-        }
-        else
-        {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">點一台機器，選擇要算哪些配方。</MudText>
-        }
+            @foreach (var machine in AddedMachines)
+            {
+                var m = machine;
+                var selected = m.Id == _selectedMachineId;
+                <div class="graph-machine-row @(selected ? "graph-machine-selected" : null)">
+                    <MudButton Variant="Variant.Text" Size="Size.Small" Class="graph-machine-name" OnClick="() => SelectAsync(m.Id)">
+                        @m.Name <span class="mud-text-secondary ml-1">@m.Category</span>
+                    </MudButton>
+                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" title="移除" aria-label="@($"移除{m.Name}")" OnClick="() => RemoveMachineAsync(m)" />
+                </div>
+                @if (selected)
+                {
+                    <div class="graph-recipes">
+                        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => SetAllRecipes(m, true)">全選</MudButton>
+                        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => SetAllRecipes(m, false)">全不選</MudButton>
+                        @foreach (var id in m.RecipeIds)
+                        {
+                            var recipeId = id;
+                            <MudCheckBox T="bool" Value="IsRecipeSelected(m, recipeId)" ValueChanged="v => OnRecipeToggled(m, recipeId, v)"
+                                         Dense="true" Size="Size.Small" Label="@RecipeLabel(_recipes[recipeId])" />
+                        }
+                    </div>
+                }
+            }
+        </div>
 
         <MudDivider Class="my-2" />
         <MudButton Variant="Variant.Text" Size="Size.Small"

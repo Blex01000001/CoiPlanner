@@ -90,6 +90,7 @@ class MachineGraphView {
             return {
                 id: d.id, name: d.name, category: d.category, color: this.categoryColor.get(d.category),
                 x: old ? old.x : Math.cos(angle) * radius, y: old ? old.y : Math.sin(angle) * radius, vx: 0, vy: 0, fixed: false,
+                fresh: previous.size > 0 && !old,
                 lines: wrapName(d.name),
             };
         });
@@ -97,6 +98,7 @@ class MachineGraphView {
         this.edges = data.edges
             .filter(e => index.has(e.from) && index.has(e.to))
             .map(e => ({ a: index.get(e.from), b: index.get(e.to), productId: e.productId, productName: e.productName, color: e.color ?? "#9aa0a6" }));
+        this.placeFreshNodes(rng);
 
         // 同一對機器之間的多條邊分開成弧線；彈簧只算一次（邊越多拉得越緊一點）
         const pairs = new Map();
@@ -114,13 +116,42 @@ class MachineGraphView {
         for (const e of this.edges) { this.neighbors[e.a].add(e.b); this.neighbors[e.b].add(e.a); }
     }
 
-    /** 換資料（勾選配方、隱藏物品後）：節點留在原位，連線改變後重新慢慢調整。 */
+    /** 新加入的節點：放在已有相鄰機器的中間（沒有相鄰的就放在整體中心附近），再加一點固定的偏移。 */
+    placeFreshNodes(rng) {
+        const placed = this.nodes.filter(n => !n.fresh);
+        const centre = placed.length === 0 ? { x: 0, y: 0 }
+            : { x: placed.reduce((s, n) => s + n.x, 0) / placed.length, y: placed.reduce((s, n) => s + n.y, 0) / placed.length };
+        this.nodes.forEach((node, i) => {
+            if (!node.fresh) return;
+            const around = this.edges
+                .filter(e => e.a === i || e.b === i)
+                .map(e => this.nodes[e.a === i ? e.b : e.a])
+                .filter(o => !o.fresh);
+            const base = around.length === 0 ? centre
+                : { x: around.reduce((s, o) => s + o.x, 0) / around.length, y: around.reduce((s, o) => s + o.y, 0) / around.length };
+            node.x = base.x + (rng() - 0.5) * 160;
+            node.y = base.y + (rng() - 0.5) * 160;
+        });
+        for (const node of this.nodes) delete node.fresh;
+    }
+
+    /**
+     * 換資料（加入／移除機器、勾選配方、隱藏物品後）：原有節點留在原位。
+     * 機器數量變了就先排好並重新對齊視角（新機器才看得到）；只是連線改變就慢慢調整，不動視角。
+     */
     update(data) {
+        const previousCount = this.nodes.length;
         this.build(data, new Map(this.nodes.map(n => [n.id, n])));
         this.hover = null;
         if (this.selectedId !== null && !this.nodes.some(n => n.id === this.selectedId)) this.selectedId = null;
+        this.canvas.dataset.nodes = String(this.nodes.length);
         this.canvas.dataset.edges = String(this.edges.length);
-        this.reheat(0.4);
+        if (this.nodes.length !== previousCount) {
+            for (let i = 0; i < 150; i++) this.step(0.6 - i / 150 * 0.5);
+            this.fitView();
+        } else {
+            this.reheat(0.4);
+        }
         this.draw();
     }
 
