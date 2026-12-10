@@ -14,6 +14,16 @@ namespace CoiPlanner.Domain.Services;
 /// </summary>
 public static class MachineGraphBuilder
 {
+    /// <summary>
+    /// 預設隱藏連線的物品（到處都在用，連起來會變成一團）：水、各種蒸汽、廢氣、廢料。
+    /// 「電」不是物品（耗電是機器的屬性），圖上本來就沒有電的連線。清單是使用者確認的，增減前先問。
+    /// </summary>
+    public static IReadOnlySet<string> DefaultHiddenProductIds { get; } = new HashSet<string>
+    {
+        "water", "steam_high", "steam_ultra_high", "low_steam", "spent_gas", "exhaust",
+        "iron_scrap", "copper_scrap", "gold_scrap",
+    };
+
     public static MachineGraph Build(
         GameData data,
         IReadOnlyDictionary<string, IReadOnlySet<string>>? selectedRecipes = null,

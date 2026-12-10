@@ -1,0 +1,16 @@
+@page "/graph"
+@using CoiPlanner.Domain.Models
+@using CoiPlanner.Domain.Services
+@inject GameData Data
+@inject IJSRuntime JS
+@* 機器關聯圖（整頁滿版）：一種機器一個圓形卡片，機器之間有原料／成品關係就連線，連線互相吸引，供規劃布局時參考。
+   關聯由 MachineGraphBuilder 計算；力導向佈局與繪製在 wwwroot/js/machineGraph.js（固定亂數種子，每次開啟的初始布局相同）。 *@
+<PageTitle>機器關聯圖 - CoiPlanner</PageTitle>
+
+<div class="graph-page">
+    <canvas @ref="_canvas" class="graph-canvas" aria-label="機器關聯圖"></canvas>
+    <MudText Typo="Typo.caption" Class="graph-caption mud-text-secondary" id="graph-caption">
+        機器 @_graph.Nodes.Count 台，關聯 @_graph.Edges.Count 條（已隱藏連線：@HiddenNames）。
+        滑過機器看它的關聯，拖動機器或空白處，滾輪縮放。
+    </MudText>
+</div>

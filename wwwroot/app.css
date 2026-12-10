@@ -306,3 +306,31 @@ h1:focus {
     .link-popup-close:hover {
         background: #4a4a4a;
     }
+
+/* 機器關聯圖：整頁滿版的畫布，說明文字浮在左上（換頁按鈕的右邊） */
+.graph-page {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+    background: var(--mud-palette-background, #fff);
+    color: var(--mud-palette-text-primary, #212121);
+}
+
+.graph-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+}
+
+.graph-caption {
+    position: absolute;
+    top: 12px;
+    left: 68px;
+    right: 12px;
+    pointer-events: none;
+}

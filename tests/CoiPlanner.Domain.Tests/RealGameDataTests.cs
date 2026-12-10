@@ -845,4 +845,17 @@ public class RealGameDataTests
         AssertRecipe("mill_canola", new() { ["canola"] = 16 }, new() { ["edible_oil"] = 12, ["animal_feed"] = 4 });
         AssertRecipe("mill_corn", new() { ["corn"] = 12, ["water"] = 3 }, new() { ["corn_mash"] = 9, ["animal_feed"] = 3 });
     }
+
+    [Fact]
+    public void MachineGraph_DefaultHiddenProductsExist_AndCreateNoEdges()
+    {
+        var ids = Data.Products.Select(p => p.Id).ToHashSet();
+        Assert.All(MachineGraphBuilder.DefaultHiddenProductIds, id => Assert.Contains(id, ids));
+
+        var graph = MachineGraphBuilder.Build(Data, hiddenProductIds: MachineGraphBuilder.DefaultHiddenProductIds);
+        Assert.Equal(Data.Machines.Count, graph.Nodes.Count);
+        Assert.NotEmpty(graph.Edges);
+        Assert.DoesNotContain(graph.Edges, e => MachineGraphBuilder.DefaultHiddenProductIds.Contains(e.ProductId));
+        Assert.All(graph.Edges, e => Assert.Contains(e.ProductId, ids));
+    }
 }
