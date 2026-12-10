@@ -1,0 +1,70 @@
+using CoiPlanner.Domain.Models;
+
+namespace CoiPlanner.Domain.Services;
+
+/// <summary>
+/// 由遊戲資料建出機器關聯圖（供布局參考，不涉及數量與速率）。
+/// <list type="bullet">
+/// <item>機器 A 選用的配方產出物品 P，機器 B 選用的配方需要 P，就有一條 A→B（物品 P）的邊。</item>
+/// <item>每台機器選用哪些配方由使用者決定（<c>selectedRecipes</c>：機器 id → 配方 id 集合）；沒列在裡面的機器視為全部配方都選用，
+/// 集合是空的就表示不選任何配方（節點仍在，但沒有邊）。</item>
+/// <item>隱藏的物品（<c>hiddenProductIds</c>，例如水、蒸汽）不產生邊；背景統計值（如空氣污染）本來就不能連線，一律不產生邊。</item>
+/// <item>機器自己產出自己需要的物品（自我循環）不產生邊。邊與節點的順序固定（依資料順序、物品 id），結果可重現。</item>
+/// </list>
+/// </summary>
+public static class MachineGraphBuilder
+{
+    /// <summary>
+    /// 預設隱藏連線的物品（到處都在用，連起來會變成一團）：水、各種蒸汽、廢氣、廢料。
+    /// 「電」不是物品（耗電是機器的屬性），圖上本來就沒有電的連線。清單是使用者確認的，增減前先問。
+    /// </summary>
+    public static IReadOnlySet<string> DefaultHiddenProductIds { get; } = new HashSet<string>
+    {
+        "water", "steam_high", "steam_ultra_high", "low_steam", "spent_gas", "exhaust",
+        "iron_scrap", "copper_scrap", "gold_scrap",
+    };
+
+    public static MachineGraph Build(
+        GameData data,
+        IReadOnlyDictionary<string, IReadOnlySet<string>>? selectedRecipes = null,
+        IReadOnlySet<string>? hiddenProductIds = null)
+    {
+        var recipes = data.Recipes.ToDictionary(r => r.Id);
+        var background = data.Products.Where(p => p.Background).Select(p => p.Id).ToHashSet();
+
+        // 每種物品由哪些機器產出、被哪些機器需要（只算選用的配方）
+        var producers = new Dictionary<string, List<string>>();
+        var consumers = new Dictionary<string, List<string>>();
+        foreach (var machine in data.Machines)
+        {
+            foreach (var recipeId in machine.RecipeIds)
+            {
+                if (!IsSelected(selectedRecipes, machine.Id, recipeId) || !recipes.TryGetValue(recipeId, out var recipe)) continue;
+                foreach (var o in recipe.Outputs) Add(producers, o.ProductId, machine.Id);
+                foreach (var i in recipe.Inputs) Add(consumers, i.ProductId, machine.Id);
+            }
+        }
+
+        var edges = new List<MachineGraphEdge>();
+        foreach (var productId in producers.Keys.OrderBy(id => id, StringComparer.Ordinal))
+        {
+            if (background.Contains(productId) || hiddenProductIds?.Contains(productId) == true) continue;
+            if (!consumers.TryGetValue(productId, out var to)) continue;
+            foreach (var from in producers[productId])
+                foreach (var target in to)
+                    if (from != target) edges.Add(new MachineGraphEdge(from, target, productId));
+        }
+
+        var nodes = data.Machines.Select(m => new MachineGraphNode(m.Id, m.Name, m.Category)).ToList();
+        return new MachineGraph(nodes, edges);
+    }
+
+    private static bool IsSelected(IReadOnlyDictionary<string, IReadOnlySet<string>>? selected, string machineId, string recipeId) =>
+        selected is null || !selected.TryGetValue(machineId, out var set) || set.Contains(recipeId);
+
+    private static void Add(Dictionary<string, List<string>> map, string productId, string machineId)
+    {
+        if (!map.TryGetValue(productId, out var list)) map[productId] = list = [];
+        if (!list.Contains(machineId)) list.Add(machineId);
+    }
+}

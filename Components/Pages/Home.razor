@@ -60,7 +60,12 @@
     </MudTabPanel>
 
     <MudTabPanel Text="@($"機器 ({Data.Machines.Count})")">
-        <MudTable Items="Data.Machines" Dense="true" Hover="true" Elevation="0">
+        <MudTable Items="Data.Machines" Dense="true" Hover="true" Elevation="0" Filter="MachineMatches">
+            <ToolBarContent>
+                <MudTextField @bind-Value="_machineSearch" Placeholder="搜尋機器名稱" Immediate="true" Clearable="true"
+                              Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                              Variant="Variant.Outlined" Margin="Margin.Dense" />
+            </ToolBarContent>
             <HeaderContent>
                 <MudTh>名稱</MudTh>
                 <MudTh>可執行配方</MudTh>
@@ -127,6 +132,13 @@
         _products = Data.Products.ToDictionary(p => p.Id);
         _recipes = Data.Recipes.ToDictionary(r => r.Id);
     }
+
+    private string _machineSearch = "";
+
+    private bool MachineMatches(Machine m) =>
+        string.IsNullOrWhiteSpace(_machineSearch)
+        || m.Name.Contains(_machineSearch.Trim(), StringComparison.OrdinalIgnoreCase)
+        || m.Id.Contains(_machineSearch.Trim(), StringComparison.OrdinalIgnoreCase);
 
     private string RecipeName(string id) => _recipes.TryGetValue(id, out var r) ? r.Name : id;
 

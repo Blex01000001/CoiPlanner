@@ -1,0 +1,409 @@
+// 機器關聯圖（/graph 頁）：一種機器一個圓形卡片，有原料／成品關係的機器連線，連線像彈簧互相吸引（力導向佈局）。
+// 只負責畫面：節點與邊由 C#（MachineGraphBuilder）算好傳進來，這裡不做任何遊戲數字的計算。
+// - 亂數種子固定、開頁時先同步跑完佈局，所以每次開啟的布局都相同；拖動節點時會重新加熱、其他節點跟著動。
+// - 滑過節點：只突顯它的連線與相鄰機器，並在連線上標出物品名稱。滾輪縮放、拖動空白處平移。
+const SEED = 20240607;
+const RADIUS = 36;
+const REST_LENGTH = 170;     // 連線的自然長度（世界座標）
+const SPRING = 0.04;         // 連線吸引力
+const REPULSION = 16000;      // 節點互斥
+const GRAVITY = 0.012;       // 往中心靠，避免沒有連線的節點飄走
+const DECAY = 0.6;           // 速度衰減
+const SETTLE_STEPS = 400;    // 開頁時預先跑的步數
+const MIN_ALPHA = 0.003;
+
+export function createGraph(canvas, data, dotnetRef) {
+    return new MachineGraphView(canvas, data, dotnetRef);
+}
+
+function mulberry32(seed) {
+    let a = seed;
+    return () => {
+        a |= 0; a = a + 0x6D2B79F5 | 0;
+        let t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+}
+
+class MachineGraphView {
+    constructor(canvas, data, dotnetRef) {
+        this.dotnetRef = dotnetRef;
+        this.selectedId = null;
+        this.canvas = canvas;
+        this.ctx = canvas.getContext("2d");
+        this.view = { x: 0, y: 0, k: 1 };
+        this.alpha = 0;
+        this.raf = 0;
+        this.hover = null;
+        this.drag = null;
+        this.build(data);
+        this.fitCanvas();
+        for (let i = 0; i < SETTLE_STEPS; i++) this.step(1 - i / SETTLE_STEPS * 0.9);
+        this.fitView();
+        this.draw();
+        canvas.dataset.nodes = String(this.nodes.length);
+        canvas.dataset.edges = String(this.edges.length);
+        canvas.dataset.ready = "1";
+        canvas.graphView = this;   // 冒煙測試用：找出機器在畫面上的位置
+
+        this.onResize = () => { this.fitCanvas(); this.draw(); };
+        this.resizeObserver = new ResizeObserver(this.onResize);
+        this.resizeObserver.observe(canvas);
+        this.onDown = e => this.pointerDown(e);
+        this.onMove = e => this.pointerMove(e);
+        this.onUp = e => this.pointerUp(e);
+        this.onLeave = () => { if (!this.drag && this.hover) { this.hover = null; this.draw(); } };
+        this.onWheel = e => this.wheel(e);
+        canvas.addEventListener("pointerdown", this.onDown);
+        canvas.addEventListener("pointermove", this.onMove);
+        canvas.addEventListener("pointerup", this.onUp);
+        canvas.addEventListener("pointercancel", this.onUp);
+        canvas.addEventListener("pointerleave", this.onLeave);
+        canvas.addEventListener("wheel", this.onWheel, { passive: false });
+    }
+
+    dispose() {
+        cancelAnimationFrame(this.raf);
+        this.resizeObserver.disconnect();
+        const c = this.canvas;
+        c.removeEventListener("pointerdown", this.onDown);
+        c.removeEventListener("pointermove", this.onMove);
+        c.removeEventListener("pointerup", this.onUp);
+        c.removeEventListener("pointercancel", this.onUp);
+        c.removeEventListener("pointerleave", this.onLeave);
+        c.removeEventListener("wheel", this.onWheel);
+        delete c.graphView;
+    }
+
+    // ---- 資料 ----
+
+    build(data, previous = new Map()) {
+        const rng = mulberry32(SEED);
+        const categories = [...new Set(data.nodes.map(n => n.category))];
+        this.categoryColor = new Map(categories.map((c, i) => [c, `hsl(${Math.round(i * 137.5) % 360} 55% 40%)`]));
+        const n = data.nodes.length;
+        this.nodes = data.nodes.map((d, i) => {
+            const angle = i / n * Math.PI * 2;
+            const radius = 120 + rng() * 260;
+            const old = previous.get(d.id);   // 更新資料時沿用原本的位置，布局不會跳掉
+            return {
+                id: d.id, name: d.name, category: d.category, color: this.categoryColor.get(d.category),
+                x: old ? old.x : Math.cos(angle) * radius, y: old ? old.y : Math.sin(angle) * radius, vx: 0, vy: 0, fixed: false,
+                lines: wrapName(d.name),
+            };
+        });
+        const index = new Map(this.nodes.map((nd, i) => [nd.id, i]));
+        this.edges = data.edges
+            .filter(e => index.has(e.from) && index.has(e.to))
+            .map(e => ({ a: index.get(e.from), b: index.get(e.to), productId: e.productId, productName: e.productName, color: e.color ?? "#9aa0a6" }));
+
+        // 同一對機器之間的多條邊分開成弧線；彈簧只算一次（邊越多拉得越緊一點）
+        const pairs = new Map();
+        for (const e of this.edges) {
+            const key = Math.min(e.a, e.b) + "|" + Math.max(e.a, e.b);
+            if (!pairs.has(key)) pairs.set(key, []);
+            pairs.get(key).push(e);
+        }
+        this.springs = [];
+        for (const list of pairs.values()) {
+            list.forEach((e, i) => { e.curve = i - (list.length - 1) / 2; });
+            this.springs.push({ a: Math.min(list[0].a, list[0].b), b: Math.max(list[0].a, list[0].b), weight: 1 + Math.log2(list.length) });
+        }
+        this.neighbors = this.nodes.map(() => new Set());
+        for (const e of this.edges) { this.neighbors[e.a].add(e.b); this.neighbors[e.b].add(e.a); }
+    }
+
+    /** 換資料（勾選配方、隱藏物品後）：節點留在原位，連線改變後重新慢慢調整。 */
+    update(data) {
+        this.build(data, new Map(this.nodes.map(n => [n.id, n])));
+        this.hover = null;
+        if (this.selectedId !== null && !this.nodes.some(n => n.id === this.selectedId)) this.selectedId = null;
+        this.canvas.dataset.edges = String(this.edges.length);
+        this.reheat(0.4);
+        this.draw();
+    }
+
+    /** 機器（依名稱）目前在頁面上的座標，測試用。 */
+    locate(name) {
+        const n = this.nodes.find(x => x.name === name);
+        if (!n) return null;
+        const r = this.canvas.getBoundingClientRect();
+        return { x: r.left + this.view.x + n.x * this.view.k, y: r.top + this.view.y + n.y * this.view.k };
+    }
+
+    /** 由 C# 設定選取的機器（null＝取消）。 */
+    select(id) {
+        this.selectedId = id;
+        this.draw();
+    }
+
+    // ---- 力導向佈局 ----
+
+    step(alpha) {
+        const nodes = this.nodes;
+        for (let i = 0; i < nodes.length; i++) {
+            const p = nodes[i];
+            for (let j = i + 1; j < nodes.length; j++) {
+                const q = nodes[j];
+                let dx = q.x - p.x, dy = q.y - p.y;
+                let d2 = dx * dx + dy * dy;
+                if (d2 < 1) { dx = (i - j) * 0.5 || 0.5; dy = 0.5; d2 = dx * dx + dy * dy; }
+                const d = Math.sqrt(d2);
+                let f = REPULSION / d2 * alpha;
+                const minDist = RADIUS * 2 + 10;      // 卡片不可重疊
+                if (d < minDist) f += (minDist - d) * 0.3;
+                const fx = dx / d * f, fy = dy / d * f;
+                p.vx -= fx; p.vy -= fy; q.vx += fx; q.vy += fy;
+            }
+        }
+        for (const s of this.springs) {
+            const p = nodes[s.a], q = nodes[s.b];
+            const dx = q.x - p.x, dy = q.y - p.y;
+            const d = Math.sqrt(dx * dx + dy * dy) || 1;
+            const f = (d - REST_LENGTH) * SPRING * s.weight * alpha;
+            const fx = dx / d * f, fy = dy / d * f;
+            p.vx += fx; p.vy += fy; q.vx -= fx; q.vy -= fy;
+        }
+        for (const p of nodes) {
+            p.vx -= p.x * GRAVITY * alpha;
+            p.vy -= p.y * GRAVITY * alpha;
+            if (p.fixed) { p.vx = p.vy = 0; continue; }
+            p.vx *= DECAY; p.vy *= DECAY;
+            p.x += p.vx; p.y += p.vy;
+        }
+    }
+
+    reheat(alpha) {
+        this.alpha = Math.max(this.alpha, alpha);
+        if (!this.raf) this.raf = requestAnimationFrame(() => this.tick());
+    }
+
+    tick() {
+        this.raf = 0;
+        this.step(this.alpha);
+        this.alpha *= 0.985;
+        this.draw();
+        if (this.alpha > MIN_ALPHA || this.drag) this.raf = requestAnimationFrame(() => this.tick());
+    }
+
+    // ---- 畫布尺寸與視角 ----
+
+    fitCanvas() {
+        const c = this.canvas;
+        const dpr = window.devicePixelRatio || 1;
+        this.width = c.clientWidth;
+        this.height = c.clientHeight;
+        c.width = Math.max(1, Math.round(this.width * dpr));
+        c.height = Math.max(1, Math.round(this.height * dpr));
+        this.dpr = dpr;
+    }
+
+    fitView() {
+        if (this.nodes.length === 0 || !this.width) return;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const n of this.nodes) {
+            minX = Math.min(minX, n.x - RADIUS); maxX = Math.max(maxX, n.x + RADIUS);
+            minY = Math.min(minY, n.y - RADIUS); maxY = Math.max(maxY, n.y + RADIUS);
+        }
+        const pad = 60, top = 56;
+        const k = Math.min((this.width - pad * 2) / (maxX - minX), (this.height - pad - top) / (maxY - minY), 1.5);
+        this.view = { k, x: this.width / 2 - (minX + maxX) / 2 * k, y: top + (this.height - top - pad / 2) / 2 - (minY + maxY) / 2 * k };
+    }
+
+    toWorld(e) {
+        const r = this.canvas.getBoundingClientRect();
+        return { x: (e.clientX - r.left - this.view.x) / this.view.k, y: (e.clientY - r.top - this.view.y) / this.view.k };
+    }
+
+    nodeAt(w) {
+        for (let i = this.nodes.length - 1; i >= 0; i--) {
+            const n = this.nodes[i];
+            if ((n.x - w.x) ** 2 + (n.y - w.y) ** 2 <= RADIUS * RADIUS) return i;
+        }
+        return null;
+    }
+
+    // ---- 操作 ----
+
+    pointerDown(e) {
+        const hit = this.nodeAt(this.toWorld(e));
+        this.canvas.setPointerCapture(e.pointerId);
+        this.downAt = { x: e.clientX, y: e.clientY, hit };
+        if (hit !== null) {
+            this.drag = { type: "node", index: hit };
+            this.nodes[hit].fixed = true;
+            this.hover = hit;
+            this.reheat(0.3);
+        } else {
+            this.drag = { type: "pan", sx: e.clientX, sy: e.clientY, vx: this.view.x, vy: this.view.y };
+        }
+        this.canvas.style.cursor = "grabbing";
+    }
+
+    pointerMove(e) {
+        if (this.drag?.type === "node") {
+            const n = this.nodes[this.drag.index], w = this.toWorld(e);
+            n.x = w.x; n.y = w.y;
+            this.reheat(0.3);
+        } else if (this.drag?.type === "pan") {
+            this.view.x = this.drag.vx + e.clientX - this.drag.sx;
+            this.view.y = this.drag.vy + e.clientY - this.drag.sy;
+            this.draw();
+        } else {
+            const hit = this.nodeAt(this.toWorld(e));
+            if (hit !== this.hover) { this.hover = hit; this.canvas.style.cursor = hit === null ? "grab" : "pointer"; this.draw(); }
+        }
+    }
+
+    pointerUp(e) {
+        if (this.drag?.type === "node") this.nodes[this.drag.index].fixed = false;
+        // 幾乎沒移動就是點擊：點機器＝選取，點空白＝取消選取
+        if (e.type === "pointerup" && this.downAt && Math.hypot(e.clientX - this.downAt.x, e.clientY - this.downAt.y) < 4) {
+            const id = this.downAt.hit === null ? null : this.nodes[this.downAt.hit].id;
+            this.selectedId = id;
+            this.dotnetRef?.invokeMethodAsync("OnNodeSelected", id);
+            this.draw();
+        }
+        this.downAt = null;
+        this.drag = null;
+        this.canvas.style.cursor = this.hover === null ? "grab" : "pointer";
+    }
+
+    wheel(e) {
+        e.preventDefault();
+        const r = this.canvas.getBoundingClientRect();
+        const mx = e.clientX - r.left, my = e.clientY - r.top;
+        const k = Math.min(4, Math.max(0.15, this.view.k * Math.exp(-e.deltaY * 0.0015)));
+        this.view.x = mx - (mx - this.view.x) * k / this.view.k;
+        this.view.y = my - (my - this.view.y) * k / this.view.k;
+        this.view.k = k;
+        this.draw();
+    }
+
+    // ---- 繪製 ----
+
+    draw() {
+        const { ctx, view, nodes, edges } = this;
+        const textColor = getComputedStyle(this.canvas).color;
+        ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        ctx.clearRect(0, 0, this.width, this.height);
+        ctx.save();
+        ctx.translate(view.x, view.y);
+        ctx.scale(view.k, view.k);
+
+        const focus = this.hover;
+        const near = focus === null ? null : this.neighbors[focus];
+        const isLit = i => focus === null || i === focus || near.has(i);
+
+        for (const e of edges) {
+            const lit = focus === null || e.a === focus || e.b === focus;
+            ctx.globalAlpha = lit ? (focus === null ? 0.55 : 1) : 0.06;
+            this.drawEdge(e, lit && focus !== null, textColor);
+        }
+        for (let i = 0; i < nodes.length; i++) {
+            ctx.globalAlpha = isLit(i) ? 1 : 0.15;
+            this.drawNode(nodes[i], i === focus, nodes[i].id === this.selectedId);
+        }
+        ctx.restore();
+        ctx.globalAlpha = 1;
+        this.drawLegend(textColor);
+    }
+
+    // 邊畫成二次曲線（同一對機器的多條邊錯開），箭頭在消費者那一端的圓周上
+    drawEdge(e, label, textColor) {
+        const ctx = this.ctx, A = this.nodes[e.a], B = this.nodes[e.b];
+        const lo = e.a < e.b ? A : B, hi = e.a < e.b ? B : A;
+        const dx = hi.x - lo.x, dy = hi.y - lo.y, d = Math.hypot(dx, dy) || 1;
+        const off = (e.curve ?? 0) * 26;
+        const cx = (A.x + B.x) / 2 - dy / d * off * 2, cy = (A.y + B.y) / 2 + dx / d * off * 2;
+        ctx.strokeStyle = e.color; ctx.fillStyle = e.color;
+        ctx.lineWidth = label ? 2.5 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(A.x, A.y);
+        ctx.quadraticCurveTo(cx, cy, B.x, B.y);
+        ctx.stroke();
+
+        const tx = B.x - cx, ty = B.y - cy, tl = Math.hypot(tx, ty) || 1;
+        const ux = tx / tl, uy = ty / tl;
+        const px = B.x - ux * RADIUS, py = B.y - uy * RADIUS;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px - ux * 11 - uy * 5, py - uy * 11 + ux * 5);
+        ctx.lineTo(px - ux * 11 + uy * 5, py - uy * 11 - ux * 5);
+        ctx.closePath();
+        ctx.fill();
+
+        if (label) {
+            const mx = (A.x + B.x) / 4 + cx / 2, my = (A.y + B.y) / 4 + cy / 2;
+            ctx.font = "12px sans-serif";
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            const w = ctx.measureText(e.productName).width + 8;
+            ctx.save();
+            ctx.globalAlpha = 0.9;
+            ctx.fillStyle = "rgba(255,255,255,0.92)";
+            ctx.fillRect(mx - w / 2, my - 9, w, 18);
+            ctx.restore();
+            ctx.fillStyle = "#222";
+            ctx.fillText(e.productName, mx, my);
+        }
+    }
+
+    drawNode(n, active, selected) {
+        const ctx = this.ctx;
+        if (selected) {
+            ctx.beginPath();
+            ctx.arc(n.x, n.y, RADIUS + 6, 0, Math.PI * 2);
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = "#ffb300";
+            ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, RADIUS, 0, Math.PI * 2);
+        ctx.fillStyle = n.color;
+        ctx.fill();
+        ctx.lineWidth = active ? 4 : 2;
+        ctx.strokeStyle = active ? "#ffffff" : "rgba(255,255,255,0.55)";
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        const size = n.lines.length >= 3 ? 11 : 13;
+        ctx.font = `${size}px sans-serif`;
+        const lh = size + 2;
+        n.lines.forEach((line, i) => ctx.fillText(line, n.x, n.y + (i - (n.lines.length - 1) / 2) * lh));
+    }
+
+    // 圖例（畫面座標）：分類顏色，左下角
+    drawLegend(textColor) {
+        const ctx = this.ctx;
+        ctx.font = "12px sans-serif";
+        ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        let y = this.height - 14;
+        for (const [category, color] of [...this.categoryColor].reverse()) {
+            ctx.fillStyle = color;
+            ctx.beginPath(); ctx.arc(80, y, 6, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = textColor;
+            ctx.fillText(category, 94, y);
+            y -= 20;
+        }
+    }
+}
+
+// 圓裡的名稱：先依空白分段（羅馬數字等不拆開），短的相鄰段落併成一行；每行最多 5 個字、最多 3 行（超過的用 … 結尾）
+function wrapName(name) {
+    const parts = [];
+    for (const word of name.split(" ").filter(Boolean)) {
+        const chars = [...word];
+        for (let i = 0; i < chars.length; i += 5) parts.push(chars.slice(i, i + 5).join(""));
+    }
+    const lines = [];
+    for (const part of parts) {
+        const last = lines.length - 1;
+        if (last >= 0 && [...lines[last]].length + [...part].length <= 3) lines[last] += part;
+        else lines.push(part);
+    }
+    if (lines.length <= 3) return lines;
+    const kept = lines.slice(0, 3);
+    kept[2] = [...kept[2]].slice(0, -1).join("") + "…";
+    return kept;
+}

@@ -15,6 +15,8 @@
                        Color="@ButtonColor(NavPage.Data)" Class="@ButtonClass(NavPage.Data)" Href="@($"{Navigation.BaseUri}data")" title="資料瀏覽" aria-label="資料瀏覽" />
         <MudIconButton Icon="@Icons.Material.Filled.Calculate" Variant="Variant.Filled" Size="Size.Small"
                        Color="@ButtonColor(NavPage.Cost)" Class="@ButtonClass(NavPage.Cost)" Href="@($"{Navigation.BaseUri}cost")" title="配方成本" aria-label="配方成本" />
+        <MudIconButton Icon="@Icons.Material.Filled.Hub" Variant="Variant.Filled" Size="Size.Small"
+                       Color="@ButtonColor(NavPage.Graph)" Class="@ButtonClass(NavPage.Graph)" Href="@($"{Navigation.BaseUri}graph")" title="機器關聯圖" aria-label="機器關聯圖" />
     </div>
     <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="app-content py-4">
         @Body
@@ -28,13 +30,14 @@
 </div>
 
 @code {
-    private enum NavPage { Planner, Data, Cost }
+    private enum NavPage { Planner, Data, Cost, Graph }
 
-    // 產線規劃是起始頁（/ 與 /planner）；其餘依路徑：/data 資料瀏覽、/cost 配方成本
+    // 產線規劃是起始頁（/ 與 /planner）；其餘依路徑：/data 資料瀏覽、/cost 配方成本、/graph 機器關聯圖
     private NavPage Current => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/') switch
     {
         "data" => NavPage.Data,
         "cost" => NavPage.Cost,
+        "graph" => NavPage.Graph,
         _ => NavPage.Planner,
     };
 

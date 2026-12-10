@@ -1,0 +1,60 @@
+@page "/graph"
+@using CoiPlanner.Domain.Models
+@using CoiPlanner.Domain.Services
+@inject GameData Data
+@inject IJSRuntime JS
+@inject BrowserStorage Storage
+@* 機器關聯圖（整頁滿版）：一種機器一個圓形卡片，機器之間有原料／成品關係就連線，連線互相吸引，供規劃布局時參考。
+   關聯由 MachineGraphBuilder 計算；力導向佈局與繪製在 wwwroot/js/machineGraph.js（固定亂數種子，每次開啟的初始布局相同）。
+   每台機器選用哪些配方、哪些物品不畫連線，由右側面板設定，存在瀏覽器（BrowserStorage，不屬於規劃檔）。 *@
+<PageTitle>機器關聯圖 - CoiPlanner</PageTitle>
+
+<div class="graph-page">
+    <canvas @ref="_canvas" class="graph-canvas" aria-label="機器關聯圖"></canvas>
+    <MudText Typo="Typo.caption" Class="graph-caption mud-text-secondary" id="graph-caption">
+        機器 @_graph.Nodes.Count 台，關聯 @_graph.Edges.Count 條。
+        滑過機器看它的關聯，點機器選配方，拖動機器或空白處，滾輪縮放。
+    </MudText>
+
+    <MudPaper Class="graph-side pa-3" Elevation="4">
+        @if (SelectedMachine is { } machine)
+        {
+            <MudText Typo="Typo.subtitle1">@machine.Name</MudText>
+            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary mb-1">
+                @machine.Category・只有勾選的配方會產生連線
+            </MudText>
+            <div>
+                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => SetAllRecipes(machine, true)">全選</MudButton>
+                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => SetAllRecipes(machine, false)">全不選</MudButton>
+            </div>
+            @foreach (var id in machine.RecipeIds)
+            {
+                var recipeId = id;
+                var recipe = _recipes[recipeId];
+                <MudCheckBox T="bool" Value="IsRecipeSelected(machine, recipeId)" ValueChanged="v => OnRecipeToggled(machine, recipeId, v)"
+                             Dense="true" Size="Size.Small" Label="@RecipeLabel(recipe)" />
+            }
+        }
+        else
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">點一台機器，選擇要算哪些配方。</MudText>
+        }
+
+        <MudDivider Class="my-2" />
+        <MudButton Variant="Variant.Text" Size="Size.Small"
+                   StartIcon="@(_showHidden ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
+                   OnClick="() => _showHidden = !_showHidden">隱藏連線的物品（@_hidden.Count）</MudButton>
+        <MudCollapse Expanded="_showHidden">
+            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary mb-1">勾選的物品不畫連線（水、蒸汽這類到處都在用的物品）。</MudText>
+            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="ResetHiddenAsync">還原預設</MudButton>
+            <div class="graph-hidden-list">
+                @foreach (var product in LinkableProducts)
+                {
+                    var productId = product.Id;
+                    <MudCheckBox T="bool" Value="_hidden.Contains(productId)" ValueChanged="v => OnHiddenToggled(productId, v)"
+                                 Dense="true" Size="Size.Small" Label="@product.Name" />
+                }
+            </div>
+        </MudCollapse>
+    </MudPaper>
+</div>

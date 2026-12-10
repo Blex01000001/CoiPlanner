@@ -10,6 +10,7 @@ Blazor WebAssembly 獨立版（.NET 8，靜態網站、沒有伺服器，程式�
 | `Domain/Models/` | 領域模型。`ProductionPlan.cs`＝規劃檔格式；`Simulation.cs`＝模擬參數與狀態 | 加欄位 |
 | `Domain/Services/PlanCalculator.cs` | 規劃檢查（問題清單）、額定速率、連線運輸上限；**不算實際流量** | 新增檢查規則 |
 | `Domain/Services/RecipeCostCalculator.cs` | 配方成本比較：選一個物品，列出能產出它的每個配方，展開到原料，算每 1 單位的原料（加權）、副產品，以及維持 1 單位/分的耗電、工人、維修。原料權重與指定的中間物品做法由使用者設定（存在瀏覽器 `coiplanner.costWeights`、`coiplanner.costRecipes`，不屬於規劃檔） | 成本規則 |
+| `Domain/Services/MachineGraphBuilder.cs` | 機器關聯圖：機器為節點，A 選用的配方產出、B 選用的配方需要某物品就連一條邊（不算自己連自己、背景統計值、隱藏的物品）。`DefaultHiddenProductIds`（水、蒸汽、廢氣、廢料）是使用者確認的清單，增減前先問 | 關聯規則 |
 | `Domain/Services/ProductionSimulator.cs` | 逐步模擬：實際流量、稼動率、狀態、物料平衡 | 模擬行為 |
 | `Domain/Services/GameDataLoader.cs` | 載入與跨檔驗證遊戲資料 | 新資料欄位的驗證 |
 | `Domain/Services/ProductionPlanSerializer.cs`、`JsonDefaults.cs` | 規劃 JSON（camelCase、允許註解與尾逗號） | 很少改 |
@@ -18,7 +19,8 @@ Blazor WebAssembly 獨立版（.NET 8，靜態網站、沒有伺服器，程式�
 | `wwwroot/js/graphEditor.js`（入口）、`wwwroot/js/graphEditor/` | litegraph 包裝，拆成 ES 模組（模組表與覆寫清單在入口檔開頭）：`nodes.js` 節點類型、`plan.js` 存檔／載入、`status.js` 狀態與顏色、`colors.js` 物品顏色（連線、插槽、節點）、`stock.js` 暫存長條、`flow.js` 連線外觀、`viewport.js` 格線與 fit view、`menus.js` 選單與其動作、`linkPopup.js` 拖出連線放在空白處的跳窗（列出可接的節點、點選後新增並連線）、`editor.js` 核心與對 litegraph 的覆寫、`shared.js` 共用 | 畫布外觀與互動 |
 | `Components/Pages/Home.razor` | 資料瀏覽（物品、配方、機器、運輸），路徑 `/data` | 顯示新資料欄位 |
 | `Components/Pages/Cost.razor` | 配方成本頁（`/cost`，整頁滿版）：選物品、原料權重、指定中間物品做法、比較表；狀態都在這個頁面，選擇的物品、權重與指定的做法存瀏覽器 | 成本表的外觀與欄位 |
-| `Components/Layout/MainLayout.razor` | 無 App Bar，左側三顆浮動換頁按鈕（產線規劃、資料瀏覽、配方成本）。起始頁 `/` 是產線規劃（`/planner` 也可），資料瀏覽是 `/data`，配方成本是 `/cost` | 很少改 |
+| `Components/Pages/MachineRelations.razor`、`.razor.cs` | 機器關聯圖頁（`/graph`，整頁滿版）：右側面板選每台機器要算哪些配方、勾選不畫連線的物品；存瀏覽器 `coiplanner.graphRecipes`、`coiplanner.graphHidden`（不屬於規劃檔）。圖由 `wwwroot/js/machineGraph.js` 畫（圓形卡片、力導向佈局，亂數種子固定所以布局可重現；只管畫面，關聯由 C# 算好傳入） | 圖的外觀與面板 |
+| `Components/Layout/MainLayout.razor` | 無 App Bar，左側四顆浮動換頁按鈕（產線規劃、資料瀏覽、配方成本、機器關聯圖）。起始頁 `/` 是產線規劃（`/planner` 也可），資料瀏覽是 `/data`，配方成本是 `/cost`，機器關聯圖是 `/graph` | 很少改 |
 | `wwwroot/index.html`、`favicon.svg`／`favicon.png`／`apple-touch-icon.png` | 網頁骨架：`<head>`、CSS、啟動 Blazor 的 script、頁籤圖示（PNG 由 SVG 產生） | 新增 CSS |
 | `Program.cs` | WebAssembly 啟動、DI、提示訊息位置、載入遊戲資料 | 很少改 |
 | `Services/BrowserStorage.cs` | 瀏覽器 `localStorage` 的讀寫（`BrowserStorage`），鍵名集中在 `StorageKeys`；讀 JSON 壞掉時回傳預設值 | 新增要記住的設定時 |
@@ -55,7 +57,7 @@ node tests/e2e/smoke.cjs                  # 瀏覽器冒煙測試，約 2 分鐘
 - **運輸方式**：`id`、`name`、`kind`、`tiersPerMinute`（各等級每分鐘吞吐量）。
 
 ## 常見任務
-1. **新增／刪除機器、配方、物品**：只改 `Data/*.json`。新物品加在 `10-products.json`；新機器連同它的配方放進對應產業的檔案（配方緊接在所屬機器的檔案裡，不跨檔放；找不到合適的檔案就新增一個，檔名用「數字-英文.json」）。**使用者貼的資料出現不確定的名稱時，先查 `NAMES.md`**（別名要換成正式名稱，不要新增物品；沒列在表裡又有疑義就停下來問，確認後把結果加進表）。名稱要符合 `NAMES.md` 第 3 節的寫法規則（污、蒸汽、羅馬數字前加空格、括號前不加空格，測試會檢查）。配方一律 `cycleSeconds: 60`，`quantity` 即每分鐘量；新物品必須有 `kind`（且該型態要有運輸方式）與 `color`（新物品可以先不寫，寫完後跑 `node scripts/assign-colors.cjs` 自動補上不重複的顏色；背景統計值如空氣污染改設 `"background": true`，不要 `kind`，不能連線也沒有資源來源節點，只出現在物料平衡面板）（`#rrggbb`，連線與節點的顏色，不與其他物品重複）。`RealGameDataTests` 會檢查每個配方都有機器執行、每個物品都出現在配方中；新增重要配方時可補抽查值。刪除的機器在舊存檔中會於載入時略過並提示（`ReportDropped`）；`tests/e2e/fixtures/` 用到的話一起改。
+1. **新增／刪除機器、配方、物品**：只改 `Data/*.json`。新物品加在 `10-products.json`；新機器連同它的配方放進對應產業的檔案（配方緊接在所屬機器的檔案裡，不跨檔放；找不到合適的檔案就新增一個，檔名用「數字-英文.json」）。**使用者貼的資料出現不確定的名稱時，先查 `NAMES.md`**（別名要換成正式名稱，不要新增物品；沒列在表裡又有疑義就停下來問，確認後把結果加進表）。名稱要符合 `NAMES.md` 第 3 節的寫法規則（污、蒸汽、羅馬數字前加空格、括號前不加空格，測試會檢查）。配方一律 `cycleSeconds: 60`，`quantity` 即每分鐘量；新物品必須有 `kind`（且該型態要有運輸方式）與 `color`（新物品可以先不寫，寫完後跑 `node scripts/assign-colors.cjs` 自動補上不重複的顏色；背景統計值如空氣污染改設 `"background": true`，不要 `kind`，不能連線也沒有資源來源節點，只出現在物料平衡面板）（`#rrggbb`，連線與節點的顏色，不與其他物品重複）。`RealGameDataTests` 會檢查每個配方都有機器執行、每個物品都出現在配方中；每台新機器補一個測試，用 `AssertRecipe(id, 輸入, 輸出, powerMultiplier:)` 寫入使用者給的原始數字。新配方產出原本沒人生產的物品時，配方成本的測試（`IsExternal`、配方數）會跟著失敗，屬預期變化：改成檢查新狀態並在註解寫原因，不可刪除測試。刪除的機器在舊存檔中會於載入時略過並提示（`ReportDropped`）；`tests/e2e/fixtures/` 用到的話一起改。
 2. **規劃檔加欄位**：`ProductionPlan.cs`（給預設值，舊檔才能載入）→ `graphEditor/plan.js` 的 `snapshot()` 與 `load()` → `ProductionPlanSerializerTests` 補往返測試。
 3. **新增規劃檢查**：`PlanCalculator`；問題要帶 `NodeId` 或 `EdgeIndex`，畫布才會標紅。補 `PlanCalculatorTests`。
 4. **改模擬行為**：`ProductionSimulator`／`SimulationSettings`，補 `ProductionSimulatorTests`；畫面只改 `graphEditor/status.js` 的 `applySimulation`、`statusOf`。
@@ -127,4 +129,5 @@ node tests/e2e/smoke.cjs                  # 瀏覽器冒煙測試，約 2 分鐘
 3. **建議改善方向或功能**：之後可以考慮的改進或新功能，或是可以提高CLAUDE CODE效率的建議（沒有就省略）
 
 ## 分支
+- GitHub 只能用 `gh api` REST（GitHub MCP 與 GraphQL、`gh pr` 都不能用）。使用者說「開PR合併」時：`gh api repos/Blex01000001/CoiPlanner/pulls -f base=feature/domain-model -f head=<工作分支> -f title=… -f body=…` 建立，再 `gh api -X PUT repos/Blex01000001/CoiPlanner/pulls/<n>/merge -f merge_method=merge` 合併。
 - 只推送到指定的工作分支；合併到 `feature/domain-model`（預設分支）要等使用者明確要求。`feature/domain-model` 有新 commit（例如使用者在 GitHub 上直接修改）時，先合併進工作分支再推送，不可 force push。回覆用繁體中文。
