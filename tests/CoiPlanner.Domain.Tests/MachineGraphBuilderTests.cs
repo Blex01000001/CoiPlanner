@@ -75,4 +75,22 @@ public class MachineGraphBuilderTests
         Assert.Equal(a.Edges, b.Edges);
         Assert.Equal(a.Edges.Count, a.Edges.Distinct().Count());
     }
+
+    [Fact]
+    public void IncludedMachines_OnlyThoseAreNodesAndTakePartInEdges()
+    {
+        var graph = MachineGraphBuilder.Build(Sample, includedMachineIds: new HashSet<string> { "demo_drill", "demo_press" });
+
+        Assert.Equal(["demo_drill", "demo_press"], graph.Nodes.Select(n => n.MachineId).Order().ToArray());
+        Assert.Equal(["demo_drill>demo_press:alpha_ore"], Keys(graph));   // 熔爐沒被包含，所以 beta_ingot 的連線不存在
+    }
+
+    [Fact]
+    public void IncludedMachines_NoneIncluded_GivesEmptyGraph()
+    {
+        var graph = MachineGraphBuilder.Build(Sample, includedMachineIds: new HashSet<string>());
+
+        Assert.Empty(graph.Nodes);
+        Assert.Empty(graph.Edges);
+    }
 }

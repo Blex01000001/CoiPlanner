@@ -4,6 +4,7 @@ using CoiPlanner.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
+
 namespace CoiPlanner.Components.Pages;
 
 /// <summary>機器關聯圖頁的程式碼；畫面標記在 MachineRelations.razor（注入的服務也宣告在那裡）。</summary>
@@ -20,13 +21,18 @@ public partial class MachineRelations : IAsyncDisposable
     private Dictionary<string, Recipe> _recipes = new();
     private Dictionary<string, Product> _products = new();
     private MachineGraph _graph = new([], []);
-    // 機器 id → 選用的配方 id；沒有的機器代表全部配方都選用（只記錄和預設不同的機器）
-    private Dictionary<string, HashSet<string>> _selectedRecipes = new();
+    // 使用者加入圖裡的機器：機器 id → 選用的配方 id（剛加入時是空的）
+    private Dictionary<string, HashSet<string>> _machines = new();
+    private MudBlazor.MudAutocomplete<Machine>? _picker;
+    private bool _loaded;
     private HashSet<string> _hidden = new(MachineGraphBuilder.DefaultHiddenProductIds);
     private string? _selectedMachineId;
     private bool _showHidden;
 
     private Machine? SelectedMachine => _selectedMachineId is null ? null : Data.Machines.FirstOrDefault(m => m.Id == _selectedMachineId);
+
+    private IEnumerable<Machine> AddedMachines =>
+        Data.Machines.Where(m => _machines.ContainsKey(m.Id)).OrderBy(m => m.Category, StringComparer.Ordinal).ThenBy(m => m.Name, StringComparer.Ordinal);
 
     // 可以連線的物品＝非背景統計值、有配方產出的物品
     private IEnumerable<Product> LinkableProducts =>
@@ -44,15 +50,16 @@ public partial class MachineRelations : IAsyncDisposable
         if (!firstRender)
             return;
 
-        var recipes = await Storage.GetJsonAsync(StorageKeys.GraphRecipes, new Dictionary<string, string[]>());
+        var saved = await Storage.GetJsonAsync(StorageKeys.GraphMachines, new Dictionary<string, string[]>());
         var knownMachines = Data.Machines.ToDictionary(m => m.Id);
-        _selectedRecipes = recipes
+        _machines = saved
             .Where(kv => knownMachines.ContainsKey(kv.Key))
             .ToDictionary(kv => kv.Key, kv => kv.Value.Where(knownMachines[kv.Key].CanRun).ToHashSet());
         var hidden = await Storage.GetJsonAsync<string[]?>(StorageKeys.GraphHidden, null);
         if (hidden is not null)
             _hidden = hidden.Where(_products.ContainsKey).ToHashSet();
         Rebuild();
+        _loaded = true;
 
         _dotnetRef = DotNetObjectReference.Create(this);
         // 版本號隨每次部署改變，瀏覽器才不會沿用快取裡的舊模組（和 Planner 相同）
@@ -71,7 +78,8 @@ public partial class MachineRelations : IAsyncDisposable
 
     private void Rebuild() =>
         _graph = MachineGraphBuilder.Build(Data,
-            _selectedRecipes.ToDictionary(kv => kv.Key, kv => (IReadOnlySet<string>)kv.Value), _hidden);
+            _machines.ToDictionary(kv => kv.Key, kv => (IReadOnlySet<string>)kv.Value), _hidden,
+            _machines.Keys.ToHashSet());
 
     private async Task ApplyAsync()
     {
@@ -81,25 +89,72 @@ public partial class MachineRelations : IAsyncDisposable
     }
 
     private bool IsRecipeSelected(Machine machine, string recipeId) =>
-        !_selectedRecipes.TryGetValue(machine.Id, out var set) || set.Contains(recipeId);
+        _machines.TryGetValue(machine.Id, out var set) && set.Contains(recipeId);
+
+    private Task<IEnumerable<Machine>> SearchMachines(string? text, CancellationToken ct) =>
+        Task.FromResult<IEnumerable<Machine>>(Data.Machines
+            .Where(m => !_machines.ContainsKey(m.Id))
+            .Where(m => string.IsNullOrWhiteSpace(text)
+                || m.Name.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase)
+                || m.Category.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase)
+                || m.Id.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase))
+            .OrderBy(m => m.Category, StringComparer.Ordinal).ThenBy(m => m.Name, StringComparer.Ordinal));
+
+    private async Task OnMachinePicked(Machine? machine)
+    {
+        if (machine is null || _machines.ContainsKey(machine.Id))
+            return;
+        _machines[machine.Id] = [];   // 剛加入時不選任何配方，由使用者挑
+        _selectedMachineId = machine.Id;
+        if (_picker is not null)
+            await _picker.ClearAsync();
+        await StoreAsync();
+        await SelectInViewAsync();
+    }
+
+    private async Task RemoveMachineAsync(Machine machine)
+    {
+        _machines.Remove(machine.Id);
+        if (_selectedMachineId == machine.Id)
+            _selectedMachineId = null;
+        await StoreAsync();
+    }
+
+    private async Task ClearAllAsync()
+    {
+        _machines.Clear();
+        _selectedMachineId = null;
+        await StoreAsync();
+    }
+
+    private async Task SelectAsync(string id)
+    {
+        _selectedMachineId = _selectedMachineId == id ? null : id;
+        await SelectInViewAsync();
+    }
+
+    private async Task SelectInViewAsync()
+    {
+        if (_view is not null)
+            await _view.InvokeVoidAsync("select", _selectedMachineId);
+    }
 
     private async Task OnRecipeToggled(Machine machine, string recipeId, bool selected)
     {
-        var set = _selectedRecipes.TryGetValue(machine.Id, out var existing) ? existing : machine.RecipeIds.ToHashSet();
+        var set = _machines[machine.Id];
         if (selected) set.Add(recipeId); else set.Remove(recipeId);
-        await StoreRecipesAsync(machine, set);
+        await StoreAsync();
     }
 
-    private async Task SetAllRecipes(Machine machine, bool selected) =>
-        await StoreRecipesAsync(machine, selected ? machine.RecipeIds.ToHashSet() : []);
-
-    private async Task StoreRecipesAsync(Machine machine, HashSet<string> set)
+    private async Task SetAllRecipes(Machine machine, bool selected)
     {
-        if (set.Count == machine.RecipeIds.Count)
-            _selectedRecipes.Remove(machine.Id);   // 全選＝預設，不必記
-        else
-            _selectedRecipes[machine.Id] = set;
-        await Storage.SetJsonAsync(StorageKeys.GraphRecipes, _selectedRecipes.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray()));
+        _machines[machine.Id] = selected ? machine.RecipeIds.ToHashSet() : [];
+        await StoreAsync();
+    }
+
+    private async Task StoreAsync()
+    {
+        await Storage.SetJsonAsync(StorageKeys.GraphMachines, _machines.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray()));
         await ApplyAsync();
     }
 

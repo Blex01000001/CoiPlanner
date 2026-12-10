@@ -350,3 +350,40 @@ h1:focus {
     max-height: 260px;
     overflow-y: auto;
 }
+
+.graph-empty {
+    position: absolute;
+    top: 45%;
+    left: 0;
+    right: 360px;
+    text-align: center;
+    pointer-events: none;
+}
+
+.graph-machine-list {
+    max-height: 340px;
+    overflow-y: auto;
+}
+
+.graph-machine-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.graph-machine-name {
+    flex: 1;
+    justify-content: flex-start;
+    text-transform: none;
+    text-align: left;
+}
+
+.graph-machine-selected {
+    background: var(--mud-palette-action-default-hover, rgba(0, 0, 0, 0.06));
+    border-radius: 4px;
+}
+
+.graph-recipes {
+    padding-left: 8px;
+    margin-bottom: 4px;
+}

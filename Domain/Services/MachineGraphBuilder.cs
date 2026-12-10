@@ -8,6 +8,7 @@ namespace CoiPlanner.Domain.Services;
 /// <item>機器 A 選用的配方產出物品 P，機器 B 選用的配方需要 P，就有一條 A→B（物品 P）的邊。</item>
 /// <item>每台機器選用哪些配方由使用者決定（<c>selectedRecipes</c>：機器 id → 配方 id 集合）；沒列在裡面的機器視為全部配方都選用，
 /// 集合是空的就表示不選任何配方（節點仍在，但沒有邊）。</item>
+/// <item><c>includedMachineIds</c>：只畫這些機器（沒傳就是全部）；沒被包含的機器既不是節點，也不參與連線。</item>
 /// <item>隱藏的物品（<c>hiddenProductIds</c>，例如水、蒸汽）不產生邊；背景統計值（如空氣污染）本來就不能連線，一律不產生邊。</item>
 /// <item>機器自己產出自己需要的物品（自我循環）不產生邊。邊與節點的順序固定（依資料順序、物品 id），結果可重現。</item>
 /// </list>
@@ -27,7 +28,8 @@ public static class MachineGraphBuilder
     public static MachineGraph Build(
         GameData data,
         IReadOnlyDictionary<string, IReadOnlySet<string>>? selectedRecipes = null,
-        IReadOnlySet<string>? hiddenProductIds = null)
+        IReadOnlySet<string>? hiddenProductIds = null,
+        IReadOnlySet<string>? includedMachineIds = null)
     {
         var recipes = data.Recipes.ToDictionary(r => r.Id);
         var background = data.Products.Where(p => p.Background).Select(p => p.Id).ToHashSet();
@@ -35,7 +37,8 @@ public static class MachineGraphBuilder
         // 每種物品由哪些機器產出、被哪些機器需要（只算選用的配方）
         var producers = new Dictionary<string, List<string>>();
         var consumers = new Dictionary<string, List<string>>();
-        foreach (var machine in data.Machines)
+        var machines = includedMachineIds is null ? data.Machines : data.Machines.Where(m => includedMachineIds.Contains(m.Id)).ToList();
+        foreach (var machine in machines)
         {
             foreach (var recipeId in machine.RecipeIds)
             {
@@ -55,7 +58,7 @@ public static class MachineGraphBuilder
                     if (from != target) edges.Add(new MachineGraphEdge(from, target, productId));
         }
 
-        var nodes = data.Machines.Select(m => new MachineGraphNode(m.Id, m.Name, m.Category)).ToList();
+        var nodes = machines.Select(m => new MachineGraphNode(m.Id, m.Name, m.Category)).ToList();
         return new MachineGraph(nodes, edges);
     }
 
