@@ -334,3 +334,19 @@ h1:focus {
     right: 12px;
     pointer-events: none;
 }
+
+/* 機器關聯圖的右側面板：選機器的配方、隱藏連線的物品 */
+.graph-side {
+    position: absolute;
+    top: 56px;
+    right: 12px;
+    width: 320px;
+    max-width: calc(100% - 92px);
+    max-height: calc(100% - 72px);
+    overflow-y: auto;
+}
+
+.graph-hidden-list {
+    max-height: 260px;
+    overflow-y: auto;
+}

@@ -12,8 +12,8 @@ const DECAY = 0.6;           // 速度衰減
 const SETTLE_STEPS = 400;    // 開頁時預先跑的步數
 const MIN_ALPHA = 0.003;
 
-export function createGraph(canvas, data) {
-    return new MachineGraphView(canvas, data);
+export function createGraph(canvas, data, dotnetRef) {
+    return new MachineGraphView(canvas, data, dotnetRef);
 }
 
 function mulberry32(seed) {
@@ -27,7 +27,9 @@ function mulberry32(seed) {
 }
 
 class MachineGraphView {
-    constructor(canvas, data) {
+    constructor(canvas, data, dotnetRef) {
+        this.dotnetRef = dotnetRef;
+        this.selectedId = null;
         this.canvas = canvas;
         this.ctx = canvas.getContext("2d");
         this.view = { x: 0, y: 0, k: 1 };
@@ -43,6 +45,7 @@ class MachineGraphView {
         canvas.dataset.nodes = String(this.nodes.length);
         canvas.dataset.edges = String(this.edges.length);
         canvas.dataset.ready = "1";
+        canvas.graphView = this;   // 冒煙測試用：找出機器在畫面上的位置
 
         this.onResize = () => { this.fitCanvas(); this.draw(); };
         this.resizeObserver = new ResizeObserver(this.onResize);
@@ -70,11 +73,12 @@ class MachineGraphView {
         c.removeEventListener("pointercancel", this.onUp);
         c.removeEventListener("pointerleave", this.onLeave);
         c.removeEventListener("wheel", this.onWheel);
+        delete c.graphView;
     }
 
     // ---- 資料 ----
 
-    build(data) {
+    build(data, previous = new Map()) {
         const rng = mulberry32(SEED);
         const categories = [...new Set(data.nodes.map(n => n.category))];
         this.categoryColor = new Map(categories.map((c, i) => [c, `hsl(${Math.round(i * 137.5) % 360} 55% 40%)`]));
@@ -82,9 +86,10 @@ class MachineGraphView {
         this.nodes = data.nodes.map((d, i) => {
             const angle = i / n * Math.PI * 2;
             const radius = 120 + rng() * 260;
+            const old = previous.get(d.id);   // 更新資料時沿用原本的位置，布局不會跳掉
             return {
                 id: d.id, name: d.name, category: d.category, color: this.categoryColor.get(d.category),
-                x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, vx: 0, vy: 0, fixed: false,
+                x: old ? old.x : Math.cos(angle) * radius, y: old ? old.y : Math.sin(angle) * radius, vx: 0, vy: 0, fixed: false,
                 lines: wrapName(d.name),
             };
         });
@@ -107,6 +112,30 @@ class MachineGraphView {
         }
         this.neighbors = this.nodes.map(() => new Set());
         for (const e of this.edges) { this.neighbors[e.a].add(e.b); this.neighbors[e.b].add(e.a); }
+    }
+
+    /** 換資料（勾選配方、隱藏物品後）：節點留在原位，連線改變後重新慢慢調整。 */
+    update(data) {
+        this.build(data, new Map(this.nodes.map(n => [n.id, n])));
+        this.hover = null;
+        if (this.selectedId !== null && !this.nodes.some(n => n.id === this.selectedId)) this.selectedId = null;
+        this.canvas.dataset.edges = String(this.edges.length);
+        this.reheat(0.4);
+        this.draw();
+    }
+
+    /** 機器（依名稱）目前在頁面上的座標，測試用。 */
+    locate(name) {
+        const n = this.nodes.find(x => x.name === name);
+        if (!n) return null;
+        const r = this.canvas.getBoundingClientRect();
+        return { x: r.left + this.view.x + n.x * this.view.k, y: r.top + this.view.y + n.y * this.view.k };
+    }
+
+    /** 由 C# 設定選取的機器（null＝取消）。 */
+    select(id) {
+        this.selectedId = id;
+        this.draw();
     }
 
     // ---- 力導向佈局 ----
@@ -200,6 +229,7 @@ class MachineGraphView {
     pointerDown(e) {
         const hit = this.nodeAt(this.toWorld(e));
         this.canvas.setPointerCapture(e.pointerId);
+        this.downAt = { x: e.clientX, y: e.clientY, hit };
         if (hit !== null) {
             this.drag = { type: "node", index: hit };
             this.nodes[hit].fixed = true;
@@ -226,8 +256,16 @@ class MachineGraphView {
         }
     }
 
-    pointerUp() {
+    pointerUp(e) {
         if (this.drag?.type === "node") this.nodes[this.drag.index].fixed = false;
+        // 幾乎沒移動就是點擊：點機器＝選取，點空白＝取消選取
+        if (e.type === "pointerup" && this.downAt && Math.hypot(e.clientX - this.downAt.x, e.clientY - this.downAt.y) < 4) {
+            const id = this.downAt.hit === null ? null : this.nodes[this.downAt.hit].id;
+            this.selectedId = id;
+            this.dotnetRef?.invokeMethodAsync("OnNodeSelected", id);
+            this.draw();
+        }
+        this.downAt = null;
         this.drag = null;
         this.canvas.style.cursor = this.hover === null ? "grab" : "pointer";
     }
@@ -265,7 +303,7 @@ class MachineGraphView {
         }
         for (let i = 0; i < nodes.length; i++) {
             ctx.globalAlpha = isLit(i) ? 1 : 0.15;
-            this.drawNode(nodes[i], i === focus);
+            this.drawNode(nodes[i], i === focus, nodes[i].id === this.selectedId);
         }
         ctx.restore();
         ctx.globalAlpha = 1;
@@ -311,8 +349,15 @@ class MachineGraphView {
         }
     }
 
-    drawNode(n, active) {
+    drawNode(n, active, selected) {
         const ctx = this.ctx;
+        if (selected) {
+            ctx.beginPath();
+            ctx.arc(n.x, n.y, RADIUS + 6, 0, Math.PI * 2);
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = "#ffb300";
+            ctx.stroke();
+        }
         ctx.beginPath();
         ctx.arc(n.x, n.y, RADIUS, 0, Math.PI * 2);
         ctx.fillStyle = n.color;

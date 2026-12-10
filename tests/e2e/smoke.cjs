@@ -116,6 +116,28 @@ async function main() {
             assert(!(await page.locator("#blazor-error-ui").isVisible()), "出現 Blazor 錯誤列");
         });
 
+        await step("機器關聯圖：點機器選配方，全不選後連線變少，重新整理後仍記得；隱藏物品可還原預設", async () => {
+            await page.evaluate(() => localStorage.removeItem("coiplanner.graphRecipes"));
+            await page.goto(`${BASE}/graph`);
+            await page.waitForSelector('canvas.graph-canvas[data-ready="1"]');
+            const canvas = page.locator("canvas.graph-canvas");
+            const edges = async () => +(await canvas.getAttribute("data-edges"));
+            const before = await edges();
+            const pos = await canvas.evaluate(c => c.graphView.locate("化工廠"));
+            await page.mouse.click(pos.x, pos.y);
+            await page.waitForSelector('.graph-side :text("化工廠")');
+            await page.click('.graph-side button:has-text("全不選")');
+            await page.waitForFunction(b => +document.querySelector("canvas.graph-canvas").dataset.edges < b, before);
+            const after = await edges();
+            await page.reload();
+            await page.waitForSelector('canvas.graph-canvas[data-ready="1"]');
+            assertEqual(await edges(), after, "重新整理後的連線數");
+            await page.click('.graph-side button:has-text("隱藏連線的物品")');
+            await page.click('.graph-side button:has-text("還原預設")');
+            await page.evaluate(() => localStorage.removeItem("coiplanner.graphRecipes"));
+            assert(!(await page.locator("#blazor-error-ui").isVisible()), "出現 Blazor 錯誤列");
+        });
+
         await step("產線規劃：開頁時面板收起，用按鈕匯入", async () => {
             await openPlanner();
             assert((await page.locator(".planner-side:not(.d-none)").count()) === 0, "面板預設應收起");
