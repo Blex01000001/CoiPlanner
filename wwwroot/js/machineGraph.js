@@ -1,7 +1,8 @@
 // 機器關聯圖（/graph 頁）：一種機器一個圓形卡片，有原料／成品關係的機器連線，連線像彈簧互相吸引（力導向佈局）。
 // 只負責畫面：節點與邊由 C#（MachineGraphBuilder）算好傳進來，這裡不做任何遊戲數字的計算。
 // - 亂數種子固定、開頁時先同步跑完佈局，所以每次開啟的布局都相同；拖動節點時會重新加熱、其他節點跟著動。
-// - 滑過節點：只突顯它的連線與相鄰機器，並在連線上標出物品名稱。滾輪縮放、拖動空白處平移。
+// - 連線由使用者建立：滑過機器會在右上角出現連線點，從連線點拖到另一台放開，就通知 C#（OnLinkRequested）去選物品；
+//   連線上一直標著傳送的物品名稱。滑過節點會突顯它的連線與相鄰機器。滾輪縮放、拖動空白處平移。
 const SEED = 20240607;
 const RADIUS = 36;
 const REST_LENGTH = 170;     // 連線的自然長度（世界座標）
@@ -163,6 +164,25 @@ class MachineGraphView {
         return { x: r.left + this.view.x + n.x * this.view.k, y: r.top + this.view.y + n.y * this.view.k };
     }
 
+    /** 機器（依名稱）的連線點在頁面上的座標，測試用。 */
+    locateHandle(name) {
+        const n = this.nodes.find(x => x.name === name);
+        if (!n) return null;
+        const h = handlePos(n), r = this.canvas.getBoundingClientRect();
+        return { x: r.left + this.view.x + h.x * this.view.k, y: r.top + this.view.y + h.y * this.view.k };
+    }
+
+    /** 世界座標 w 是否落在「滑過或選取中的機器」的連線點上；是的話回傳那台的索引。 */
+    handleAt(w) {
+        const reach = Math.max(9, 11 / this.view.k);
+        for (const i of new Set([this.hover, this.nodes.findIndex(n => n.id === this.selectedId)])) {
+            if (i === null || i < 0) continue;
+            const h = handlePos(this.nodes[i]);
+            if (Math.hypot(h.x - w.x, h.y - w.y) <= reach) return i;
+        }
+        return null;
+    }
+
     /** 由 C# 設定選取的機器（null＝取消）。 */
     select(id) {
         this.selectedId = id;
@@ -258,10 +278,16 @@ class MachineGraphView {
     // ---- 操作 ----
 
     pointerDown(e) {
-        const hit = this.nodeAt(this.toWorld(e));
+        const w = this.toWorld(e);
+        const handle = this.handleAt(w);
+        const hit = handle ?? this.nodeAt(w);
         this.canvas.setPointerCapture(e.pointerId);
         this.downAt = { x: e.clientX, y: e.clientY, hit };
-        if (hit !== null) {
+        if (handle !== null) {
+            this.drag = { type: "link", index: handle, x: w.x, y: w.y };
+            this.hover = handle;
+            this.draw();
+        } else if (hit !== null) {
             this.drag = { type: "node", index: hit };
             this.nodes[hit].fixed = true;
             this.hover = hit;
@@ -273,7 +299,11 @@ class MachineGraphView {
     }
 
     pointerMove(e) {
-        if (this.drag?.type === "node") {
+        if (this.drag?.type === "link") {
+            const w = this.toWorld(e);
+            this.drag.x = w.x; this.drag.y = w.y;
+            this.draw();
+        } else if (this.drag?.type === "node") {
             const n = this.nodes[this.drag.index], w = this.toWorld(e);
             n.x = w.x; n.y = w.y;
             this.reheat(0.3);
@@ -282,13 +312,27 @@ class MachineGraphView {
             this.view.y = this.drag.vy + e.clientY - this.drag.sy;
             this.draw();
         } else {
-            const hit = this.nodeAt(this.toWorld(e));
-            if (hit !== this.hover) { this.hover = hit; this.canvas.style.cursor = hit === null ? "grab" : "pointer"; this.draw(); }
+            const w = this.toWorld(e);
+            if (this.handleAt(w) !== null) { this.canvas.style.cursor = "crosshair"; return; }   // 連線點在圓周上，移過去時不要取消滑過
+            const hit = this.nodeAt(w);
+            if (hit !== this.hover) { this.hover = hit; this.draw(); }
+            this.canvas.style.cursor = hit === null ? "grab" : "pointer";
         }
     }
 
     pointerUp(e) {
         if (this.drag?.type === "node") this.nodes[this.drag.index].fixed = false;
+        if (this.drag?.type === "link") {
+            // 從連線點拖到另一台放開：請 C# 建立連線（可連的物品不只一種時由使用者選）
+            const target = e.type === "pointerup" ? this.nodeAt(this.toWorld(e)) : null;
+            if (target !== null && target !== this.drag.index)
+                this.dotnetRef?.invokeMethodAsync("OnLinkRequested", this.nodes[this.drag.index].id, this.nodes[target].id);
+            this.drag = null;
+            this.downAt = null;
+            this.draw();
+            this.canvas.style.cursor = "grab";
+            return;
+        }
         // 幾乎沒移動就是點擊：點機器＝選取，點空白＝取消選取
         if (e.type === "pointerup" && this.downAt && Math.hypot(e.clientX - this.downAt.x, e.clientY - this.downAt.y) < 4) {
             const id = this.downAt.hit === null ? null : this.nodes[this.downAt.hit].id;
@@ -329,27 +373,28 @@ class MachineGraphView {
 
         for (const e of edges) {
             const lit = focus === null || e.a === focus || e.b === focus;
-            ctx.globalAlpha = lit ? (focus === null ? 0.55 : 1) : 0.06;
-            this.drawEdge(e, lit && focus !== null, textColor);
+            ctx.globalAlpha = lit ? (focus === null ? 0.7 : 1) : 0.08;
+            this.drawEdge(e, lit && focus !== null);
         }
         for (let i = 0; i < nodes.length; i++) {
             ctx.globalAlpha = isLit(i) ? 1 : 0.15;
             this.drawNode(nodes[i], i === focus, nodes[i].id === this.selectedId);
         }
+        if (this.drag?.type === "link") this.drawLinkDrag(textColor);
         ctx.restore();
         ctx.globalAlpha = 1;
         this.drawLegend(textColor);
     }
 
     // 邊畫成二次曲線（同一對機器的多條邊錯開），箭頭在消費者那一端的圓周上
-    drawEdge(e, label, textColor) {
+    drawEdge(e, strong) {
         const ctx = this.ctx, A = this.nodes[e.a], B = this.nodes[e.b];
         const lo = e.a < e.b ? A : B, hi = e.a < e.b ? B : A;
         const dx = hi.x - lo.x, dy = hi.y - lo.y, d = Math.hypot(dx, dy) || 1;
         const off = (e.curve ?? 0) * 26;
         const cx = (A.x + B.x) / 2 - dy / d * off * 2, cy = (A.y + B.y) / 2 + dx / d * off * 2;
         ctx.strokeStyle = e.color; ctx.fillStyle = e.color;
-        ctx.lineWidth = label ? 2.5 : 1.5;
+        ctx.lineWidth = strong ? 2.5 : 1.5;
         ctx.beginPath();
         ctx.moveTo(A.x, A.y);
         ctx.quadraticCurveTo(cx, cy, B.x, B.y);
@@ -365,18 +410,32 @@ class MachineGraphView {
         ctx.closePath();
         ctx.fill();
 
-        if (label) {
+        {   // 連線上一直標出傳送的物品名稱
             const mx = (A.x + B.x) / 4 + cx / 2, my = (A.y + B.y) / 4 + cy / 2;
-            ctx.font = "12px sans-serif";
+            ctx.font = `${strong ? 12 : 11}px sans-serif`;
             ctx.textAlign = "center"; ctx.textBaseline = "middle";
             const w = ctx.measureText(e.productName).width + 8;
             ctx.save();
-            ctx.globalAlpha = 0.9;
             ctx.fillStyle = "rgba(255,255,255,0.92)";
-            ctx.fillRect(mx - w / 2, my - 9, w, 18);
+            ctx.fillRect(mx - w / 2, my - 8, w, 16);
             ctx.restore();
             ctx.fillStyle = "#222";
             ctx.fillText(e.productName, mx, my);
+        }
+    }
+
+    // 拖曳連線時：從出發的機器畫一條虛線到游標，游標下的機器標出外圈
+    drawLinkDrag() {
+        const ctx = this.ctx, from = this.nodes[this.drag.index];
+        ctx.globalAlpha = 1;
+        ctx.setLineDash([8, 6]);
+        ctx.strokeStyle = "#ffb300"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(this.drag.x, this.drag.y); ctx.stroke();
+        ctx.setLineDash([]);
+        const target = this.nodeAt({ x: this.drag.x, y: this.drag.y });
+        if (target !== null && target !== this.drag.index) {
+            const t = this.nodes[target];
+            ctx.beginPath(); ctx.arc(t.x, t.y, RADIUS + 6, 0, Math.PI * 2); ctx.stroke();
         }
     }
 
@@ -402,6 +461,16 @@ class MachineGraphView {
         ctx.font = `${size}px sans-serif`;
         const lh = size + 2;
         n.lines.forEach((line, i) => ctx.fillText(line, n.x, n.y + (i - (n.lines.length - 1) / 2) * lh));
+        if (active || selected) {   // 連線點：從這裡拖到另一台機器
+            const h = handlePos(n);
+            ctx.beginPath();
+            ctx.arc(h.x, h.y, 8, 0, Math.PI * 2);
+            ctx.fillStyle = "#ffb300";
+            ctx.fill();
+            ctx.lineWidth = 2; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+            ctx.fillStyle = "#222"; ctx.font = "bold 12px sans-serif";
+            ctx.fillText("→", h.x, h.y + 0.5);
+        }
     }
 
     // 圖例（畫面座標）：分類顏色，左下角
@@ -418,6 +487,12 @@ class MachineGraphView {
             y -= 20;
         }
     }
+}
+
+// 連線點在圓的右上角（圓周上）
+function handlePos(n) {
+    const d = RADIUS * Math.SQRT1_2;
+    return { x: n.x + d, y: n.y - d };
 }
 
 // 圓裡的名稱：先依空白分段（羅馬數字等不拆開），短的相鄰段落併成一行；每行最多 5 個字、最多 3 行（超過的用 … 結尾）

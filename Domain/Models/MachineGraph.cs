@@ -26,3 +26,9 @@ public sealed record GraphMachine(string Id, string MachineId, int Number, IRead
 
 /// <summary>使用者連的一條線：<see cref="FromId"/> 這台把 <see cref="ProductId"/> 送給 <see cref="ToId"/> 那台（機器或倉庫的節點 id）。</summary>
 public sealed record GraphLink(string FromId, string ToId, string ProductId);
+
+/// <summary>機器關聯圖要存進瀏覽器的內容（不屬於規劃檔）：加入的機器、倉庫與連線。</summary>
+public sealed record GraphSave(
+    IReadOnlyList<GraphMachine> Machines,
+    IReadOnlyList<MachineGraphWarehouse> Warehouses,
+    IReadOnlyList<GraphLink> Links);

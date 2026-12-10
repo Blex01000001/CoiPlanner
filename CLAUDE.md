@@ -10,7 +10,7 @@ Blazor WebAssembly 獨立版（.NET 8，靜態網站、沒有伺服器，程式�
 | `Domain/Models/` | 領域模型。`ProductionPlan.cs`＝規劃檔格式；`Simulation.cs`＝模擬參數與狀態 | 加欄位 |
 | `Domain/Services/PlanCalculator.cs` | 規劃檢查（問題清單）、額定速率、連線運輸上限；**不算實際流量** | 新增檢查規則 |
 | `Domain/Services/RecipeCostCalculator.cs` | 配方成本比較：選一個物品，列出能產出它的每個配方，展開到原料，算每 1 單位的原料（加權）、副產品，以及維持 1 單位/分的耗電、工人、維修。原料權重與指定的中間物品做法由使用者設定（存在瀏覽器 `coiplanner.costWeights`、`coiplanner.costRecipes`，不屬於規劃檔） | 成本規則 |
-| `Domain/Services/MachineGraphBuilder.cs` | 機器關聯圖：機器為節點，A 選用的配方產出、B 選用的配方需要某物品就連一條邊（不算自己連自己、背景統計值、隱藏的物品）。`DefaultHiddenProductIds`（水、蒸汽、廢氣、廢料）是使用者確認的清單，增減前先問 | 關聯規則 |
+| `Domain/Services/MachineGraphBuilder.cs` | 機器關聯圖：機器可重複加入（`GraphMachine`，每台各自選配方）、倉庫（`MachineGraphWarehouse`，只存一種物品）；連線全由使用者建立（`GraphLink`），不會因為物品相同自動連。`LinkableProducts` 決定兩個節點之間能連哪些物品（來源已選配方的產出∩目標已選配方的輸入）、`IsValid` 判斷連線是否仍有效（取消配方後只是不畫，不刪） | 連線規則 |
 | `Domain/Services/ProductionSimulator.cs` | 逐步模擬：實際流量、稼動率、狀態、物料平衡 | 模擬行為 |
 | `Domain/Services/GameDataLoader.cs` | 載入與跨檔驗證遊戲資料 | 新資料欄位的驗證 |
 | `Domain/Services/ProductionPlanSerializer.cs`、`JsonDefaults.cs` | 規劃 JSON（camelCase、允許註解與尾逗號） | 很少改 |
@@ -19,7 +19,7 @@ Blazor WebAssembly 獨立版（.NET 8，靜態網站、沒有伺服器，程式�
 | `wwwroot/js/graphEditor.js`（入口）、`wwwroot/js/graphEditor/` | litegraph 包裝，拆成 ES 模組（模組表與覆寫清單在入口檔開頭）：`nodes.js` 節點類型、`plan.js` 存檔／載入、`status.js` 狀態與顏色、`colors.js` 物品顏色（連線、插槽、節點）、`stock.js` 暫存長條、`flow.js` 連線外觀、`viewport.js` 格線與 fit view、`menus.js` 選單與其動作、`linkPopup.js` 拖出連線放在空白處的跳窗（列出可接的節點、點選後新增並連線）、`editor.js` 核心與對 litegraph 的覆寫、`shared.js` 共用 | 畫布外觀與互動 |
 | `Components/Pages/Home.razor` | 資料瀏覽（物品、配方、機器、運輸），路徑 `/data` | 顯示新資料欄位 |
 | `Components/Pages/Cost.razor` | 配方成本頁（`/cost`，整頁滿版）：選物品、原料權重、指定中間物品做法、比較表；狀態都在這個頁面，選擇的物品、權重與指定的做法存瀏覽器 | 成本表的外觀與欄位 |
-| `Components/Pages/MachineRelations.razor`、`.razor.cs` | 機器關聯圖頁（`/graph`，整頁滿版）：圖一開始是空的，右側面板加入要規劃的機器、挑每台要算哪些配方（剛加入時都不勾）、勾選不畫連線的物品；還可加入「倉庫」（只存一種物品、吃什麼吐什麼，可重複加入，連到產出與需要該物品的機器；不影響規劃與模擬，只在這張圖）；存瀏覽器 `coiplanner.graphMachines`、`coiplanner.graphWarehouses`、`coiplanner.graphHidden`（不屬於規劃檔）。圖由 `wwwroot/js/machineGraph.js` 畫（圓形卡片、力導向佈局，亂數種子固定所以布局可重現；只管畫面，關聯由 C# 算好傳入） | 圖的外觀與面板 |
+| `Components/Pages/MachineRelations.razor`、`.razor.cs` | 機器關聯圖頁（`/graph`，整頁滿版）：圖一開始是空的，右側面板加入機器（同一種可加很多台，編號顯示在名稱後，每台各自勾配方，剛加入時都不勾）與倉庫（只存一種物品、吃什麼吐什麼）；連線由使用者從卡片右上角的連線點拖到另一台建立（可連的物品不只一種時在面板選），連線上標出物品，面板列出連線可刪、失效的會標示；全部存瀏覽器 `coiplanner.graphPlan`（`GraphSave`，不屬於規劃檔，不影響規劃與模擬）。圖由 `wwwroot/js/machineGraph.js` 畫（圓形卡片、力導向佈局，亂數種子固定所以初始布局可重現；只管畫面，連線是否可連由 C# 判斷） | 圖的外觀與面板 |
 | `Components/Layout/MainLayout.razor` | 無 App Bar，左側四顆浮動換頁按鈕（產線規劃、資料瀏覽、配方成本、機器關聯圖）。起始頁 `/` 是產線規劃（`/planner` 也可），資料瀏覽是 `/data`，配方成本是 `/cost`，機器關聯圖是 `/graph` | 很少改 |
 | `wwwroot/index.html`、`favicon.svg`／`favicon.png`／`apple-touch-icon.png` | 網頁骨架：`<head>`、CSS、啟動 Blazor 的 script、頁籤圖示（PNG 由 SVG 產生） | 新增 CSS |
 | `Program.cs` | WebAssembly 啟動、DI、提示訊息位置、載入遊戲資料 | 很少改 |

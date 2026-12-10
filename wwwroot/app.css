@@ -387,3 +387,8 @@ h1:focus {
     padding-left: 8px;
     margin-bottom: 4px;
 }
+
+.graph-link-list {
+    max-height: 220px;
+    overflow-y: auto;
+}
