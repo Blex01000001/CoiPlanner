@@ -27,12 +27,13 @@ node tests/e2e/smoke.cjs                  # 瀏覽器冒煙測試（先 dotnet b
 |---|---|
 | `Data/*.json` | 遊戲資料，依用途分檔：物品（`10-products.json`）、運輸方式（`11-transports.json`），機器與配方依產業分檔（`20-mining.json`…`71-electronics.json`）；啟動時全部合併並驗證 |
 | `Domain/Models` | 遊戲資料（GameData、Product、Recipe、Machine、Transport）、規劃檔（ProductionPlan、Node、ResourceSource、Edge）、檢查結果（PlanResult）、模擬參數與狀態（`Simulation.cs`）、配方成本結果（`RecipeCost.cs`） |
-| `Domain/Services` | `GameDataLoader`（載入資料）、`PlanCalculator`（規劃檢查、額定速率、運輸上限）、`ProductionSimulator`（逐步模擬）、`RecipeCostCalculator`（配方成本比較）、`ProductionPlanSerializer`（規劃存取） |
+| `Domain/Services` | `GameDataLoader`（載入資料）、`PlanCalculator`（規劃檢查、額定速率、運輸上限）、`ProductionSimulator`（逐步模擬）、`RecipeCostCalculator`（配方成本比較）、`MachineGraphBuilder`（機器關聯圖）、`ProductionPlanSerializer`（規劃存取） |
 | `NAMES.md` | 名稱對照表：同義名稱、名稱相近的不同物品、名稱寫法規則 |
 | `Services/BrowserStorage.cs` | 瀏覽器儲存（自動存檔、配方成本的設定）的讀寫與鍵名 |
 | `Components/Layout/MainLayout.razor` | 共用版面：左側浮動換頁按鈕 |
 | `Components/Pages/Home.razor` | 資料瀏覽（`/data`） |
 | `Components/Pages/Cost.razor` | 配方成本比較（`/cost`，整頁滿版） |
+| `Components/Pages/MachineRelations.razor` | 機器關聯圖（`/graph`，整頁滿版）：機器是圓形卡片，原料／成品關係連線互相吸引，可選每台機器算哪些配方；圖由 `wwwroot/js/machineGraph.js` 畫 |
 | `Components/Pages/Planner.razor`、`Planner.razor.cs` | 產線規劃頁（節點編輯器）：版面與程式碼 |
 | `Components/Planning/` | 規劃頁的畫面元件：模擬控制列、規劃面板、物料平衡面板 |
 | `scripts/prepare-pages.cjs` | 發佈後整理成 GitHub Pages 內容（子路徑、版本號、404.html） |
