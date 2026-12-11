@@ -1,11 +1,12 @@
 // 機器關聯圖（/graph 頁）：每台機器／倉庫一張圓角矩形卡片（上方名稱，下面左欄輸入、右欄輸出物品），連線像彈簧互相吸引（力導向佈局）。
 // 只負責畫面：節點與邊由 C#（MachineGraphBuilder）算好傳進來，這裡不做任何遊戲數字的計算。
 // - 亂數種子固定、開頁時先同步跑完佈局，所以每次開啟的布局都相同；拖動節點時會重新加熱、其他節點跟著動。
-// - 連線由使用者建立：滑過機器會在右上角出現連線點，從連線點拖到另一台放開，就通知 C#（OnLinkRequested）去選物品；
+// - 物品的點在卡片邊框上（左邊輸入、右邊輸出，和產線規劃頁一樣），連線從來源的輸出點畫到目標的輸入點。
+//   連線由使用者建立：從輸出點拖到下游（或從輸入點拖到上游）放開，就通知 C#（OnLinkRequested）檢查並建立；
 //   連線上一直標著傳送的物品名稱。滑過節點會突顯它的連線與相鄰機器。滾輪縮放、拖動空白處平移。
 // - 卡片大小依內容（名稱與物品數）而不同，每個節點各有 hw／hh（半寬／半高）；箭頭、點擊、連線點、外框、佈局都以卡片外框計算。
 const SEED = 20240607;
-const LINK_GAP = 120;        // 連線露在兩張卡片之間的自然長度（世界座標）
+const LINK_GAP = 120;        // 來源右邊框到目標左邊框的自然距離（世界座標）
 const CARD_GAP = 24;         // 卡片之間最少的空隙
 const SPRING = 0.04;         // 連線吸引力
 const REPULSION = 40000;     // 節點互斥
@@ -13,10 +14,10 @@ const CORNER = 8;            // 卡片圓角
 const TITLE_H = 26;          // 名稱列高度
 const ROW_H = 16;            // 物品列高度
 const PAD = 8;               // 卡片內距
-const DOT = 4;               // 物品顏色點半徑
+const DOT = 5;               // 物品點（連線的端點）半徑，圓心在卡片邊框上
 const ITEM_MAX_W = 96;       // 物品名稱最寬（超過用 … 結尾）
 const TITLE_MAX_W = 200;     // 名稱最寬
-const COL_GAP = 22;          // 輸入、輸出兩欄之間（中間畫 →）
+const COL_GAP = 22;          // 輸入、輸出兩欄之間
 const DETAIL_MIN_K = 0.55;   // 縮小到這個倍率以下只畫名稱
 const TITLE_FONT = "bold 13px sans-serif";
 const ITEM_FONT = "11px sans-serif";
@@ -110,28 +111,24 @@ class MachineGraphView {
         const index = new Map(this.nodes.map((nd, i) => [nd.id, i]));
         this.edges = data.edges
             .filter(e => index.has(e.from) && index.has(e.to))
-            .map(e => ({ a: index.get(e.from), b: index.get(e.to), productId: e.productId, productName: e.productName, color: e.color ?? "#9aa0a6" }));
+            .map(e => {
+                const a = index.get(e.from), b = index.get(e.to);
+                return {
+                    a, b, productId: e.productId, productName: e.productName, color: e.color ?? "#9aa0a6",
+                    rowA: Math.max(0, this.nodes[a].outputs.findIndex(it => it.id === e.productId)),   // 來源的第幾個輸出
+                    rowB: Math.max(0, this.nodes[b].inputs.findIndex(it => it.id === e.productId)),    // 目標的第幾個輸入
+                };
+            });
         this.placeFreshNodes(rng);
 
-        // 同一對機器之間的多條邊分開成弧線；彈簧只算一次（邊越多拉得越緊一點）
-        const pairs = new Map();
-        for (const e of this.edges) {
-            const key = Math.min(e.a, e.b) + "|" + Math.max(e.a, e.b);
-            if (!pairs.has(key)) pairs.set(key, []);
-            pairs.get(key).push(e);
-        }
-        this.springs = [];
-        for (const list of pairs.values()) {
-            list.forEach((e, i) => { e.curve = i - (list.length - 1) / 2; });
-            this.springs.push({ a: Math.min(list[0].a, list[0].b), b: Math.max(list[0].a, list[0].b), weight: 1 + Math.log2(list.length) });
-        }
         this.neighbors = this.nodes.map(() => new Set());
         for (const e of this.edges) { this.neighbors[e.a].add(e.b); this.neighbors[e.b].add(e.a); }
     }
 
     /**
-     * 卡片內容與大小：名稱一行；機器下面左欄輸入、右欄輸出（沒選配方時一行「未選配方」）；倉庫只有它存的那一種物品，置中一行。
-     * 文字太長用 … 截斷。回傳的 hw／hh 是半寬／半高。
+     * 卡片內容與大小：名稱一行；機器下面左欄輸入、右欄輸出（沒選配方時一行「未選配方」，沒有物品點）；
+     * 倉庫只有它存的那一種物品，名稱置中一行、左右各一個點（吃什麼吐什麼）。
+     * 文字太長用 … 截斷。回傳的 hw／hh 是半寬／半高；inputs／outputs 的順序就是物品點由上而下的順序。
      */
     layoutCard(d) {
         const ctx = this.ctx;
@@ -139,24 +136,24 @@ class MachineGraphView {
         const title = fit(ctx, d.warehouse ? "倉庫" : d.name, TITLE_MAX_W);
         const titleW = ctx.measureText(title).width;
         ctx.font = ITEM_FONT;
-        const item = it => ({ name: fit(ctx, it.name, ITEM_MAX_W), color: it.color ?? "#9aa0a6" });
-        const colW = list => Math.max(0, ...list.map(it => DOT * 2 + 4 + ctx.measureText(it.name).width));
-        let inputs = [], outputs = [], single = null, note = null, bodyW, inW = 0, outW = 0;
+        const item = it => ({ id: it.id, name: fit(ctx, it.name, ITEM_MAX_W), color: it.color ?? "#9aa0a6" });
+        const colW = list => Math.max(0, ...list.map(it => DOT + 6 + ctx.measureText(it.name).width));
+        let inputs = [], outputs = [], single = false, note = null, bodyW;
         if (d.warehouse) {
-            single = item(d.inputs[0] ?? { name: "" });
-            bodyW = colW([single]);
+            inputs = outputs = d.inputs.slice(0, 1).map(item);
+            single = true;
+            bodyW = colW(inputs) * 2;
         } else if (d.inputs.length === 0 && d.outputs.length === 0) {
             note = "未選配方";
             bodyW = ctx.measureText(note).width;
         } else {
             inputs = d.inputs.map(item); outputs = d.outputs.map(item);
-            inW = Math.max(colW(inputs), 12); outW = Math.max(colW(outputs), 12);
-            bodyW = inW + COL_GAP + outW;
+            bodyW = Math.max(colW(inputs), 12) + COL_GAP + Math.max(colW(outputs), 12);
         }
         const rows = Math.max(1, inputs.length, outputs.length);
-        const w = Math.max(96, titleW + PAD * 2, bodyW + PAD * 2);
+        const w = Math.max(96, titleW + PAD * 2, bodyW + PAD);
         const h = TITLE_H + rows * ROW_H + PAD;
-        return { title, inputs, outputs, single, note, inW, outW, hw: w / 2, hh: h / 2 };
+        return { title, inputs, outputs, single, note, hw: w / 2, hh: h / 2 };
     }
 
     /** 新加入的節點：放在已有相鄰機器的中間（沒有相鄰的就放在整體中心附近），再加一點固定的偏移。 */
@@ -206,21 +203,29 @@ class MachineGraphView {
         return { x: r.left + this.view.x + n.x * this.view.k, y: r.top + this.view.y + n.y * this.view.k };
     }
 
-    /** 機器（依名稱）的連線點在頁面上的座標，測試用。 */
-    locateHandle(name) {
+    /** 機器（依名稱）某個物品點在頁面上的座標，測試用。side：in／out；product：物品名稱。 */
+    locatePort(name, side, product) {
         const n = this.nodes.find(x => x.name === name);
-        if (!n) return null;
-        const h = handlePos(n), r = this.canvas.getBoundingClientRect();
-        return { x: r.left + this.view.x + h.x * this.view.k, y: r.top + this.view.y + h.y * this.view.k };
+        const row = n ? (side === "in" ? n.inputs : n.outputs).findIndex(it => it.name === product) : -1;
+        if (row < 0) return null;
+        const p = portPos(n, side, row), r = this.canvas.getBoundingClientRect();
+        return { x: r.left + this.view.x + p.x * this.view.k, y: r.top + this.view.y + p.y * this.view.k };
     }
 
-    /** 世界座標 w 是否落在「滑過或選取中的機器」的連線點上；是的話回傳那台的索引。 */
-    handleAt(w) {
-        const reach = Math.max(9, 11 / this.view.k);
-        for (const i of new Set([this.hover, this.nodes.findIndex(n => n.id === this.selectedId)])) {
-            if (i === null || i < 0) continue;
-            const h = handlePos(this.nodes[i]);
-            if (Math.hypot(h.x - w.x, h.y - w.y) <= reach) return i;
+    /** 世界座標 w 落在哪個物品點上：{ index, side, row, item }，沒有就 null。縮小到只畫名稱時物品點不顯示，也不能拖。 */
+    portAt(w) {
+        if (this.view.k < DETAIL_MIN_K) return null;
+        const reach = Math.max(DOT + 3, 9 / this.view.k);
+        for (let i = this.nodes.length - 1; i >= 0; i--) {
+            const n = this.nodes[i];
+            if (Math.abs(n.x - w.x) > n.hw + reach || Math.abs(n.y - w.y) > n.hh + reach) continue;
+            for (const side of ["out", "in"]) {
+                const list = side === "in" ? n.inputs : n.outputs;
+                for (let row = 0; row < list.length; row++) {
+                    const p = portPos(n, side, row);
+                    if (Math.hypot(p.x - w.x, p.y - w.y) <= reach) return { index: i, side, row, item: list[row] };
+                }
+            }
         }
         return null;
     }
@@ -246,22 +251,21 @@ class MachineGraphView {
                 const f = REPULSION / d2 * alpha;
                 const fx = dx / d * f, fy = dy / d * f;
                 p.vx -= fx; p.vy -= fy; q.vx += fx; q.vy += fy;
-                // 卡片不可重疊：外框（加上空隙）重疊時，沿重疊較少的那一軸推開
+                // 卡片不可重疊：外框（加上空隙）重疊時推開。連線把下游往右拉、要求物品點同高，容易左右擠在一起，
+                // 所以除非左右只差一點點，否則上下推開（同一個來源的幾台下游會上下排列）
                 const ox = p.hw + q.hw + CARD_GAP - Math.abs(dx), oy = p.hh + q.hh + CARD_GAP - Math.abs(dy);
                 if (ox > 0 && oy > 0) {
-                    if (ox / (p.hw + q.hw) < oy / (p.hh + q.hh)) { const push = Math.sign(dx || 1) * ox * 0.15; p.vx -= push; q.vx += push; }
+                    if (ox < oy * 0.35) { const push = Math.sign(dx || 1) * ox * 0.15; p.vx -= push; q.vx += push; }
                     else { const push = Math.sign(dy || 1) * oy * 0.15; p.vy -= push; q.vy += push; }
                 }
             }
         }
-        for (const s of this.springs) {
-            const p = nodes[s.a], q = nodes[s.b];
-            const dx = q.x - p.x, dy = q.y - p.y;
-            const d = Math.sqrt(dx * dx + dy * dy) || 1;
-            // 自然長度＝兩張卡片從中心到外框的距離＋露出來的一段，卡片大小不同時連線露出的長度仍差不多
-            const rest = boxReach(p, dx / d, dy / d) + boxReach(q, dx / d, dy / d) + LINK_GAP;
-            const f = (d - rest) * SPRING * s.weight * alpha;
-            const fx = dx / d * f, fy = dy / d * f;
+        // 連線像彈簧，把目標拉到「來源右邊、隔 LINK_GAP、兩個物品點同高」的位置，連線才會短而平
+        for (const e of this.edges) {
+            const p = nodes[e.a], q = nodes[e.b];
+            const ex = (q.x - q.hw) - (p.x + p.hw) - LINK_GAP;
+            const ey = rowY(q, e.rowB) - rowY(p, e.rowA);
+            const fx = ex * SPRING * alpha, fy = ey * SPRING * 0.25 * alpha;
             p.vx += fx; p.vy += fy; q.vx -= fx; q.vy -= fy;
         }
         for (const p of nodes) {
@@ -306,8 +310,10 @@ class MachineGraphView {
             minY = Math.min(minY, n.y - n.hh); maxY = Math.max(maxY, n.y + n.hh);
         }
         const pad = 60, top = 56;
-        const k = Math.min((this.width - pad * 2) / (maxX - minX), (this.height - pad - top) / (maxY - minY), 1.5);
-        this.view = { k, x: this.width / 2 - (minX + maxX) / 2 * k, y: top + (this.height - top - pad / 2) / 2 - (minY + maxY) / 2 * k };
+        const right = this.width > 900 ? 340 : 0;   // 右側面板（.graph-side，寬 320）蓋住的部分不算
+        const usable = this.width - right;
+        const k = Math.min((usable - pad * 2) / (maxX - minX), (this.height - pad - top) / (maxY - minY), 1.5);
+        this.view = { k, x: usable / 2 - (minX + maxX) / 2 * k, y: top + (this.height - top - pad / 2) / 2 - (minY + maxY) / 2 * k };
     }
 
     toWorld(e) {
@@ -327,13 +333,13 @@ class MachineGraphView {
 
     pointerDown(e) {
         const w = this.toWorld(e);
-        const handle = this.handleAt(w);
-        const hit = handle ?? this.nodeAt(w);
+        const port = this.portAt(w);
+        const hit = port ? port.index : this.nodeAt(w);
         this.canvas.setPointerCapture(e.pointerId);
         this.downAt = { x: e.clientX, y: e.clientY, hit };
-        if (handle !== null) {
-            this.drag = { type: "link", index: handle, x: w.x, y: w.y };
-            this.hover = handle;
+        if (port) {
+            this.drag = { type: "link", ...port, x: w.x, y: w.y };
+            this.hover = port.index;
             this.draw();
         } else if (hit !== null) {
             this.drag = { type: "node", index: hit };
@@ -361,20 +367,24 @@ class MachineGraphView {
             this.draw();
         } else {
             const w = this.toWorld(e);
-            if (this.handleAt(w) !== null) { this.canvas.style.cursor = "crosshair"; return; }   // 連線點一半在卡片外，移過去時不要取消滑過
-            const hit = this.nodeAt(w);
+            const port = this.portAt(w);
+            const hit = port ? port.index : this.nodeAt(w);   // 物品點有一半在卡片外，滑到那裡也算滑過這台
             if (hit !== this.hover) { this.hover = hit; this.draw(); }
-            this.canvas.style.cursor = hit === null ? "grab" : "pointer";
+            this.canvas.style.cursor = port ? "crosshair" : hit === null ? "grab" : "pointer";
         }
     }
 
     pointerUp(e) {
         if (this.drag?.type === "node") this.nodes[this.drag.index].fixed = false;
         if (this.drag?.type === "link") {
-            // 從連線點拖到另一台放開：請 C# 建立連線（可連的物品不只一種時由使用者選）
-            const target = e.type === "pointerup" ? this.nodeAt(this.toWorld(e)) : null;
-            if (target !== null && target !== this.drag.index)
-                this.dotnetRef?.invokeMethodAsync("OnLinkRequested", this.nodes[this.drag.index].id, this.nodes[target].id);
+            // 從物品點拖到另一台放開：請 C# 檢查並建立連線。輸出點＝這台送出去；輸入點＝對方送過來
+            const w = this.toWorld(e);
+            const target = e.type === "pointerup" ? (this.portAt(w)?.index ?? this.nodeAt(w)) : null;
+            if (target !== null && target !== this.drag.index) {
+                const self = this.nodes[this.drag.index].id, other = this.nodes[target].id;
+                const [from, to] = this.drag.side === "out" ? [self, other] : [other, self];
+                this.dotnetRef?.invokeMethodAsync("OnLinkRequested", from, to, this.drag.item.id);
+            }
             this.drag = null;
             this.downAt = null;
             this.draw();
@@ -434,38 +444,21 @@ class MachineGraphView {
         this.drawLegend(textColor);
     }
 
-    // 邊畫成二次曲線（同一對機器的多條邊錯開），箭頭在消費者那一端的卡片外框上
+    // 邊畫成貝茲曲線：從來源的輸出點往右出、往左進到目標的輸入點（和產線規劃頁的連線一樣）
     drawEdge(e, strong) {
-        const ctx = this.ctx, A = this.nodes[e.a], B = this.nodes[e.b];
-        const lo = e.a < e.b ? A : B, hi = e.a < e.b ? B : A;
-        const dx = hi.x - lo.x, dy = hi.y - lo.y, d = Math.hypot(dx, dy) || 1;
-        const off = (e.curve ?? 0) * 26;
-        const cx = (A.x + B.x) / 2 - dy / d * off * 2, cy = (A.y + B.y) / 2 + dx / d * off * 2;
-        ctx.strokeStyle = e.color; ctx.fillStyle = e.color;
-        ctx.lineWidth = strong ? 2.5 : 1.5;
+        const ctx = this.ctx;
+        const P = portPos(this.nodes[e.a], "out", e.rowA), Q = portPos(this.nodes[e.b], "in", e.rowB);
+        const bend = Math.max(40, Math.abs(Q.x - P.x) * 0.5);
+        const c1 = { x: P.x + bend, y: P.y }, c2 = { x: Q.x - bend, y: Q.y };
+        ctx.strokeStyle = e.color;
+        ctx.lineWidth = strong ? 3 : 2;
         ctx.beginPath();
-        ctx.moveTo(A.x, A.y);
-        ctx.quadraticCurveTo(cx, cy, B.x, B.y);
+        ctx.moveTo(P.x, P.y);
+        ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, Q.x, Q.y);
         ctx.stroke();
 
-        const tx = B.x - cx, ty = B.y - cy, tl = Math.hypot(tx, ty) || 1;
-        const ux = tx / tl, uy = ty / tl;
-        const reach = boxReach(B, ux, uy);
-        const px = B.x - ux * reach, py = B.y - uy * reach;
-        ctx.beginPath();
-        ctx.moveTo(px, py);
-        ctx.lineTo(px - ux * 11 - uy * 5, py - uy * 11 + ux * 5);
-        ctx.lineTo(px - ux * 11 + uy * 5, py - uy * 11 - ux * 5);
-        ctx.closePath();
-        ctx.fill();
-
-        {   // 連線上一直標出傳送的物品名稱：放在兩張卡片之間露出來那一段的中間，才不會被卡片蓋住
-            const at = t => ({ x: (1 - t) ** 2 * A.x + 2 * (1 - t) * t * cx + t * t * B.x, y: (1 - t) ** 2 * A.y + 2 * (1 - t) * t * cy + t * t * B.y });
-            const inside = (n, q) => Math.abs(q.x - n.x) <= n.hw && Math.abs(q.y - n.y) <= n.hh;
-            let t0 = 0, t1 = 1;
-            while (t0 < 1 && inside(A, at(t0))) t0 += 0.02;
-            while (t1 > t0 && inside(B, at(t1))) t1 -= 0.02;
-            const { x: mx, y: my } = at((t0 + t1) / 2);
+        {   // 連線上一直標出傳送的物品名稱（曲線中間）
+            const mx = (P.x + 3 * c1.x + 3 * c2.x + Q.x) / 8, my = (P.y + 3 * c1.y + 3 * c2.y + Q.y) / 8;
             ctx.font = `${strong ? 12 : 11}px sans-serif`;
             ctx.textAlign = "center"; ctx.textBaseline = "middle";
             const w = ctx.measureText(e.productName).width + 8;
@@ -478,18 +471,27 @@ class MachineGraphView {
         }
     }
 
-    // 拖曳連線時：從出發的機器畫一條虛線到游標，游標下的機器標出外圈
+    // 拖曳連線時：從出發的物品點畫一條虛線到游標；有同一種物品可接的點（另一邊）都標出外圈，游標下的機器標出外框
     drawLinkDrag() {
-        const ctx = this.ctx, from = this.nodes[this.drag.index];
+        const ctx = this.ctx, d = this.drag, from = portPos(this.nodes[d.index], d.side, d.row);
         ctx.globalAlpha = 1;
+        const want = d.side === "out" ? "in" : "out";
+        ctx.strokeStyle = "#ffb300"; ctx.lineWidth = 2;
+        this.nodes.forEach((n, i) => {
+            if (i === d.index) return;
+            const row = (want === "in" ? n.inputs : n.outputs).findIndex(it => it.id === d.item.id);
+            if (row < 0) return;
+            const p = portPos(n, want, row);
+            ctx.beginPath(); ctx.arc(p.x, p.y, DOT + 5, 0, Math.PI * 2); ctx.stroke();
+        });
         ctx.setLineDash([8, 6]);
-        ctx.strokeStyle = "#ffb300"; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(this.drag.x, this.drag.y); ctx.stroke();
+        ctx.strokeStyle = d.item.color; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(d.x, d.y); ctx.stroke();
         ctx.setLineDash([]);
-        const target = this.nodeAt({ x: this.drag.x, y: this.drag.y });
-        if (target !== null && target !== this.drag.index) {
-            const t = this.nodes[target];
-            ctx.beginPath(); cardPath(ctx, t, 6); ctx.stroke();
+        const target = this.portAt({ x: d.x, y: d.y })?.index ?? this.nodeAt({ x: d.x, y: d.y });
+        if (target !== null && target !== d.index) {
+            ctx.strokeStyle = "#ffb300"; ctx.lineWidth = 3;
+            ctx.beginPath(); cardPath(ctx, this.nodes[target], 6); ctx.stroke();
         }
     }
 
@@ -523,48 +525,38 @@ class MachineGraphView {
             ctx.beginPath(); ctx.moveTo(left + 4, top + TITLE_H); ctx.lineTo(left + n.hw * 2 - 4, top + TITLE_H); ctx.stroke();
 
             ctx.font = ITEM_FONT;
-            const rowY = i => top + TITLE_H + PAD / 2 + ROW_H * i + ROW_H / 2;
-            if (n.single) {
-                ctx.textAlign = "left";
-                const w = DOT * 2 + 4 + ctx.measureText(n.single.name).width;
-                this.drawItem(n.single, n.x - w / 2, rowY(0));
+            if (n.single) {   // 倉庫：名稱置中，左右各一個點
+                const it = n.inputs[0];
+                if (it) {
+                    ctx.textAlign = "center"; ctx.fillStyle = "#ffffff";
+                    ctx.fillText(it.name, n.x, rowY(n, 0) + 0.5);
+                    this.drawPort(portPos(n, "in", 0), it.color);
+                    this.drawPort(portPos(n, "out", 0), it.color);
+                }
             } else if (n.note) {
                 ctx.textAlign = "center"; ctx.fillStyle = "rgba(255,255,255,0.75)";
-                ctx.fillText(n.note, n.x, rowY(0));
+                ctx.fillText(n.note, n.x, rowY(n, 0));
             } else {
                 ctx.textAlign = "left";
-                n.inputs.forEach((it, i) => this.drawItem(it, left + PAD, rowY(i)));
-                if (n.inputs.length === 0) { ctx.fillStyle = "rgba(255,255,255,0.6)"; ctx.fillText("—", left + PAD, rowY(0)); }
+                n.inputs.forEach((it, i) => {
+                    ctx.fillStyle = "#ffffff"; ctx.fillText(it.name, n.x - n.hw + DOT + 6, rowY(n, i) + 0.5);
+                    this.drawPort(portPos(n, "in", i), it.color);
+                });
                 ctx.textAlign = "right";
-                n.outputs.forEach((it, i) => this.drawItem(it, n.x + n.hw - PAD, rowY(i), true));
-                if (n.outputs.length === 0) { ctx.fillStyle = "rgba(255,255,255,0.6)"; ctx.fillText("—", n.x + n.hw - PAD, rowY(0)); }
-                ctx.textAlign = "center"; ctx.fillStyle = "rgba(255,255,255,0.8)";
-                const arrowX = (left + PAD + n.inW + n.x + n.hw - PAD - n.outW) / 2;   // 兩欄之間的空隙中間
-                ctx.fillText("→", arrowX, top + TITLE_H + PAD / 2 + Math.max(1, n.inputs.length, n.outputs.length) * ROW_H / 2);
+                n.outputs.forEach((it, i) => {
+                    ctx.fillStyle = "#ffffff"; ctx.fillText(it.name, n.x + n.hw - DOT - 6, rowY(n, i) + 0.5);
+                    this.drawPort(portPos(n, "out", i), it.color);
+                });
             }
-        }
-        if (active || selected) {   // 連線點：從這裡拖到另一台機器
-            const h = handlePos(n);
-            ctx.beginPath();
-            ctx.arc(h.x, h.y, 8, 0, Math.PI * 2);
-            ctx.fillStyle = "#ffb300";
-            ctx.fill();
-            ctx.lineWidth = 2; ctx.strokeStyle = "#ffffff"; ctx.stroke();
-            ctx.fillStyle = "#222"; ctx.font = "bold 12px sans-serif";
-            ctx.textAlign = "center"; ctx.textBaseline = "middle";
-            ctx.fillText("→", h.x, h.y + 0.5);
         }
     }
 
-    /** 一個物品：顏色點＋名稱。alignRight＝從右邊界往左排（輸出欄），顏色點在名稱右邊。 */
-    drawItem(it, x, y, alignRight = false) {
+    /** 物品點：物品顏色的圓，圓心在卡片邊框上（連線的端點）。 */
+    drawPort(p, color) {
         const ctx = this.ctx;
-        const dotX = alignRight ? x - DOT : x + DOT;
-        ctx.beginPath(); ctx.arc(dotX, y, DOT, 0, Math.PI * 2);
-        ctx.fillStyle = it.color; ctx.fill();
-        ctx.lineWidth = 1; ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.stroke();
-        ctx.fillStyle = "#ffffff";
-        ctx.fillText(it.name, alignRight ? x - DOT * 2 - 4 : x + DOT * 2 + 4, y + 0.5);
+        ctx.beginPath(); ctx.arc(p.x, p.y, DOT, 0, Math.PI * 2);
+        ctx.fillStyle = color; ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = "#ffffff"; ctx.stroke();
     }
 
     // 圖例（畫面座標）：分類顏色，左下角
@@ -583,15 +575,14 @@ class MachineGraphView {
     }
 }
 
-// 連線點在卡片右上角
-function handlePos(n) {
-    return { x: n.x + n.hw, y: n.y - n.hh };
+// 第 row 列物品的中心高度（名稱列下面一列一列往下）
+function rowY(n, row) {
+    return n.y - n.hh + TITLE_H + PAD / 2 + ROW_H * row + ROW_H / 2;
 }
 
-// 從卡片中心沿 (ux, uy)（單位向量）走到外框的距離（圓角忽略不計）
-function boxReach(n, ux, uy) {
-    const ax = Math.abs(ux), ay = Math.abs(uy);
-    return Math.min(ax < 1e-6 ? Infinity : n.hw / ax, ay < 1e-6 ? Infinity : n.hh / ay);
+// 物品點的位置：輸入在左邊框、輸出在右邊框
+function portPos(n, side, row) {
+    return { x: side === "in" ? n.x - n.hw : n.x + n.hw, y: rowY(n, row) };
 }
 
 // 卡片的圓角矩形路徑；grow＝往外擴（選取、拖曳目標的外框）

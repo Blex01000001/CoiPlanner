@@ -91,7 +91,7 @@ async function main() {
             assert(names.length > 0 && names.every(t => t.includes("海水")), `篩選結果：${names.length} 筆`);
         });
 
-        await step("機器關聯圖：一開始是空的；同一種機器可重複加入並各自選配方；從連線點拖到另一台來連線，連線上標物品；刪除、重新整理後仍記得", async () => {
+        await step("機器關聯圖：一開始是空的；同一種機器可重複加入並各自選配方；從物品的輸出點（或輸入點反向）拖到另一台來連線，編號用 #N，連線上標物品；刪除、重新整理後仍記得", async () => {
             await page.evaluate(() => localStorage.removeItem("coiplanner.graphPlan"));
             await page.goto(`${BASE}/`);
             await page.click('.app-nav [aria-label="機器關聯圖"]');
@@ -116,28 +116,30 @@ async function main() {
             await waitFor("nodes", 3);
             assertEqual(await count("edges"), 0, "還沒連線時不會自動連");
             const names = await canvas.evaluate(c => c.graphView.nodes.map(n => n.name));
-            assertEqual(names.join(","), "海水泵 1,熱脫鹽器 1,熱脫鹽器 2", "節點名稱");
+            assertEqual(names.join(","), "海水泵 #1,熱脫鹽器 #1,熱脫鹽器 #2", "節點名稱");
             // 卡片列出已選配方的輸入／輸出；沒選配方的顯示「未選配方」
             const cards = await canvas.evaluate(c => c.graphView.nodes.map(n => ({ inputs: n.inputs.map(i => i.name), outputs: n.outputs.map(i => i.name), note: n.note })));
             assert(cards[0].outputs.includes("海水"), "海水泵的卡片沒有列出海水");
             assert(cards[1].inputs.includes("海水"), "熱脫鹽器的卡片沒有列出海水");
             assertEqual(cards[2].note, "未選配方", "沒選配方的卡片");
 
-            const drag = async (from, to) => {
-                const a = await canvas.evaluate((c, n) => c.graphView.locate(n), from);
-                const h = await canvas.evaluate((c, n) => c.graphView.locateHandle(n), from);
+            // 從 from 卡片上某個物品的點（side：out＝右邊輸出、in＝左邊輸入）拖到 to 卡片中間放開
+            const drag = async (from, to, product = "海水", side = "out") => {
+                // 物品點很小：等佈局停下來（剛連線後節點還在移動）再取座標
+                await page.waitForFunction(() => !document.querySelector("canvas.graph-canvas").graphView.raf);
+                const h = await canvas.evaluate((c, [n, s, p]) => c.graphView.locatePort(n, s, p), [from, side, product]);
                 const t = await canvas.evaluate((c, n) => c.graphView.locate(n), to);
-                await page.mouse.move(a.x, a.y);
+                assert(h, `${from} 沒有 ${product} 的${side === "out" ? "輸出" : "輸入"}點`);
                 await page.mouse.move(h.x, h.y);
                 await page.mouse.down();
                 await page.mouse.move((h.x + t.x) / 2, (h.y + t.y) / 2, { steps: 5 });
                 await page.mouse.move(t.x, t.y, { steps: 5 });
                 await page.mouse.up();
             };
-            await drag("海水泵 1", "熱脫鹽器 1");                      // 只有海水一種可連：直接建立
+            await drag("海水泵 #1", "熱脫鹽器 #1");                    // 從海水的輸出點拖過去：直接建立
             await waitFor("edges", 1);
-            assert((await page.locator(".graph-link-list").innerText()).includes("海水泵 1 → 熱脫鹽器 1：海水"), "連線清單沒有這條線");
-            await drag("海水泵 1", "熱脫鹽器 2");                      // 這台沒勾配方：不能連，跳出提示
+            assert((await page.locator(".graph-link-list").innerText()).includes("海水泵 #1 → 熱脫鹽器 #1：海水"), "連線清單沒有這條線");
+            await drag("海水泵 #1", "熱脫鹽器 #2");                      // 這台沒勾配方：不能連，跳出提示
             await page.waitForSelector(".mud-snackbar");
             assertEqual(await count("edges"), 1, "沒勾配方時不能連");
 
@@ -150,20 +152,20 @@ async function main() {
             await page.screenshot({ path: path.join(OUTPUT, "graph.png") });
 
             // 取消來源機器的配方：連線失效（不畫、不刪），勾回來就恢復
-            await page.click('button:has-text("海水泵 1")');
+            await page.click('button:has-text("海水泵 #1")');
             await page.click('.graph-recipes button:has-text("全不選")');
             await waitFor("edges", 0);
             assertEqual(await page.locator('.graph-link-list [data-valid="0"]').count(), 1, "失效的連線");
             await page.click('.graph-recipes button:has-text("全選")');
             await waitFor("edges", 1);
 
-            // 倉庫：海水泵 → 倉庫(海水) → 熱脫鹽器 1
+            // 倉庫：海水泵 → 倉庫(海水) → 熱脫鹽器 #1（後者從熱脫鹽器的輸入點反向拖到倉庫）
             await page.getByLabel("加入倉庫").fill("海水");
             await page.locator(".mud-popover-open .mud-list-item", { hasText: "海水" }).first().click();
             await waitFor("nodes", 4);
-            await drag("海水泵 1", "倉庫(海水)");
+            await drag("海水泵 #1", "倉庫(海水)");
             await waitFor("edges", 2);
-            await drag("倉庫(海水)", "熱脫鹽器 1");
+            await drag("熱脫鹽器 #1", "倉庫(海水)", "海水", "in");
             await waitFor("edges", 3);
 
             await page.reload();
@@ -171,7 +173,7 @@ async function main() {
             await waitFor("nodes", 4);
             assertEqual(await count("edges"), 3, "重新整理後的連線數");
 
-            await page.click('button[aria-label="移除海水泵 1"]');   // 連到它的線一起刪
+            await page.click('button[aria-label="移除海水泵 #1"]');   // 連到它的線一起刪
             await waitFor("nodes", 3);
             await waitFor("edges", 1);
             await page.click('.graph-side button:has-text("全部清除")');

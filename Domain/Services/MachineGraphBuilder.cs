@@ -42,7 +42,7 @@ public static class MachineGraphBuilder
             var outList = outputs.Distinct().Where(id => !products[id].Background).ToList();   // 背景統計值不能連線
             var inList = inputs.Distinct().Where(id => !products[id].Background).ToList();
             result[instance.Id] = new Endpoint(
-                new MachineGraphNode(instance.Id, $"{machine.Name} {instance.Number}", machine.Category, inList, outList),
+                new MachineGraphNode(instance.Id, $"{machine.Name} #{instance.Number}", machine.Category, inList, outList),
                 outList.ToHashSet(), inList.ToHashSet());
         }
 
