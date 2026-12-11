@@ -3,7 +3,7 @@
 // - 亂數種子固定、開頁時先同步跑完佈局，所以每次開啟的布局都相同；拖動節點時會重新加熱、其他節點跟著動。
 // - 物品的點在卡片邊框上（左邊輸入、右邊輸出，和產線規劃頁一樣），連線從來源的輸出點畫到目標的輸入點。
 //   連線由使用者建立：從輸出點拖到下游（或從輸入點拖到上游）放開，就通知 C#（OnLinkRequested）檢查並建立；
-//   連線上一直標著傳送的物品名稱。滑過節點會突顯它的連線與相鄰機器。滾輪縮放、拖動空白處平移。
+//   連線上一直標著傳送的物品名稱。點機器或連線會選取它，再按 Delete 就請 C# 刪除（OnNodeDeleteRequested／OnLinkDeleteRequested）。滑過節點會突顯它的連線與相鄰機器。滾輪縮放、拖動空白處平移。
 // - 卡片大小依內容（名稱與物品數）而不同，每個節點各有 hw／hh（半寬／半高）；箭頭、點擊、連線點、外框、佈局都以卡片外框計算。
 const SEED = 20240607;
 const LINK_GAP = 120;        // 來源右邊框到目標左邊框的自然距離（世界座標）
@@ -44,6 +44,7 @@ class MachineGraphView {
     constructor(canvas, data, dotnetRef) {
         this.dotnetRef = dotnetRef;
         this.selectedId = null;
+        this.selectedEdge = null;   // 選取的連線：edgeKey(e)
         this.canvas = canvas;
         this.ctx = canvas.getContext("2d");
         this.view = { x: 0, y: 0, k: 1 };
@@ -69,6 +70,8 @@ class MachineGraphView {
         this.onUp = e => this.pointerUp(e);
         this.onLeave = () => { if (!this.drag && this.hover) { this.hover = null; this.draw(); } };
         this.onWheel = e => this.wheel(e);
+        this.onKey = e => this.keyDown(e);
+        window.addEventListener("keydown", this.onKey);
         canvas.addEventListener("pointerdown", this.onDown);
         canvas.addEventListener("pointermove", this.onMove);
         canvas.addEventListener("pointerup", this.onUp);
@@ -87,6 +90,7 @@ class MachineGraphView {
         c.removeEventListener("pointercancel", this.onUp);
         c.removeEventListener("pointerleave", this.onLeave);
         c.removeEventListener("wheel", this.onWheel);
+        window.removeEventListener("keydown", this.onKey);
         delete c.graphView;
     }
 
@@ -184,6 +188,7 @@ class MachineGraphView {
         this.build(data, new Map(this.nodes.map(n => [n.id, n])));
         this.hover = null;
         if (this.selectedId !== null && !this.nodes.some(n => n.id === this.selectedId)) this.selectedId = null;
+        if (this.selectedEdge !== null && !this.edges.some(e => this.edgeKey(e) === this.selectedEdge)) this.selectedEdge = null;
         this.canvas.dataset.nodes = String(this.nodes.length);
         this.canvas.dataset.edges = String(this.edges.length);
         if (this.nodes.length !== previousCount) {
@@ -212,6 +217,14 @@ class MachineGraphView {
         return { x: r.left + this.view.x + p.x * this.view.k, y: r.top + this.view.y + p.y * this.view.k };
     }
 
+    /** from → to 那條連線的物品標籤在頁面上的座標（點它會選取連線），測試用。 */
+    locateEdge(from, to) {
+        const e = this.edges.find(x => this.nodes[x.a].name === from && this.nodes[x.b].name === to);
+        if (!e?.label) return null;
+        const r = this.canvas.getBoundingClientRect();
+        return { x: r.left + this.view.x + e.label.x * this.view.k, y: r.top + this.view.y + e.label.y * this.view.k };
+    }
+
     /** 世界座標 w 落在哪個物品點上：{ index, side, row, item }，沒有就 null。縮小到只畫名稱時物品點不顯示，也不能拖。 */
     portAt(w) {
         if (this.view.k < DETAIL_MIN_K) return null;
@@ -233,6 +246,7 @@ class MachineGraphView {
     /** 由 C# 設定選取的機器（null＝取消）。 */
     select(id) {
         this.selectedId = id;
+        if (id !== null) this.selectedEdge = null;
         this.draw();
     }
 
@@ -370,7 +384,7 @@ class MachineGraphView {
             const port = this.portAt(w);
             const hit = port ? port.index : this.nodeAt(w);   // 物品點有一半在卡片外，滑到那裡也算滑過這台
             if (hit !== this.hover) { this.hover = hit; this.draw(); }
-            this.canvas.style.cursor = port ? "crosshair" : hit === null ? "grab" : "pointer";
+            this.canvas.style.cursor = port ? "crosshair" : hit !== null || this.edgeAt(w) ? "pointer" : "grab";
         }
     }
 
@@ -391,9 +405,11 @@ class MachineGraphView {
             this.canvas.style.cursor = "grab";
             return;
         }
-        // 幾乎沒移動就是點擊：點機器＝選取，點空白＝取消選取
+        // 幾乎沒移動就是點擊：點機器＝選取機器，點連線＝選取連線，點空白＝取消選取
         if (e.type === "pointerup" && this.downAt && Math.hypot(e.clientX - this.downAt.x, e.clientY - this.downAt.y) < 4) {
             const id = this.downAt.hit === null ? null : this.nodes[this.downAt.hit].id;
+            const edge = id === null ? this.edgeAt(this.toWorld(e)) : null;
+            this.selectedEdge = edge ? this.edgeKey(edge) : null;
             this.selectedId = id;
             this.dotnetRef?.invokeMethodAsync("OnNodeSelected", id);
             this.draw();
@@ -401,6 +417,49 @@ class MachineGraphView {
         this.downAt = null;
         this.drag = null;
         this.canvas.style.cursor = this.hover === null ? "grab" : "pointer";
+    }
+
+    /** 連線的識別：來源 id｜目標 id｜物品 id（和 C# 的 GraphLink 對應）。 */
+    edgeKey(e) {
+        return `${this.nodes[e.a].id}|${this.nodes[e.b].id}|${e.productId}`;
+    }
+
+    /** 世界座標 w 附近的連線（曲線或中間的物品標籤上），沒有就 null；後畫的優先。 */
+    edgeAt(w) {
+        const reach = Math.max(6, 8 / this.view.k);
+        for (let i = this.edges.length - 1; i >= 0; i--) {
+            const e = this.edges[i], { P, c1, c2, Q } = this.edgeCurve(e);
+            let prev = P;
+            for (let s = 1; s <= 24; s++) {
+                const t = s / 24, u = 1 - t;
+                const q = {
+                    x: u * u * u * P.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * Q.x,
+                    y: u * u * u * P.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * Q.y,
+                };
+                if (distToSegment(w, prev, q) <= reach) return e;
+                prev = q;
+            }
+            if (e.label && Math.abs(w.x - e.label.x) <= e.label.w / 2 && Math.abs(w.y - e.label.y) <= 8) return e;
+        }
+        return null;
+    }
+
+    /** 按 Delete：刪除選取的連線或機器（游標在輸入框裡時不管，避免打字時誤刪）。 */
+    keyDown(e) {
+        if (e.key !== "Delete") return;
+        const el = document.activeElement;
+        if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+        if (this.selectedEdge !== null) {
+            const [from, to, product] = this.selectedEdge.split("|");
+            this.selectedEdge = null;
+            this.dotnetRef?.invokeMethodAsync("OnLinkDeleteRequested", from, to, product);
+        } else if (this.selectedId !== null) {
+            const id = this.selectedId;
+            this.selectedId = null;
+            this.dotnetRef?.invokeMethodAsync("OnNodeDeleteRequested", id);
+        } else return;
+        e.preventDefault();
+        this.draw();
     }
 
     wheel(e) {
@@ -432,7 +491,9 @@ class MachineGraphView {
         for (const e of edges) {
             const lit = focus === null || e.a === focus || e.b === focus;
             ctx.globalAlpha = lit ? (focus === null ? 0.7 : 1) : 0.08;
-            this.drawEdge(e, lit && focus !== null);
+            const selected = this.selectedEdge !== null && this.edgeKey(e) === this.selectedEdge;
+            if (selected) ctx.globalAlpha = 1;
+            this.drawEdge(e, (lit && focus !== null) || selected, selected);
         }
         for (let i = 0; i < nodes.length; i++) {
             ctx.globalAlpha = isLit(i) ? 1 : 0.15;
@@ -445,11 +506,19 @@ class MachineGraphView {
     }
 
     // 邊畫成貝茲曲線：從來源的輸出點往右出、往左進到目標的輸入點（和產線規劃頁的連線一樣）
-    drawEdge(e, strong) {
-        const ctx = this.ctx;
+    edgeCurve(e) {
         const P = portPos(this.nodes[e.a], "out", e.rowA), Q = portPos(this.nodes[e.b], "in", e.rowB);
         const bend = Math.max(40, Math.abs(Q.x - P.x) * 0.5);
-        const c1 = { x: P.x + bend, y: P.y }, c2 = { x: Q.x - bend, y: Q.y };
+        return { P, Q, c1: { x: P.x + bend, y: P.y }, c2: { x: Q.x - bend, y: Q.y } };
+    }
+
+    drawEdge(e, strong, selected = false) {
+        const ctx = this.ctx;
+        const { P, c1, c2, Q } = this.edgeCurve(e);
+        if (selected) {   // 選取的連線：底下墊一條較粗的黃色外光（和選取機器的外框同色）
+            ctx.strokeStyle = "#ffb300"; ctx.lineWidth = 8;
+            ctx.beginPath(); ctx.moveTo(P.x, P.y); ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, Q.x, Q.y); ctx.stroke();
+        }
         ctx.strokeStyle = e.color;
         ctx.lineWidth = strong ? 3 : 2;
         ctx.beginPath();
@@ -462,6 +531,7 @@ class MachineGraphView {
             ctx.font = `${strong ? 12 : 11}px sans-serif`;
             ctx.textAlign = "center"; ctx.textBaseline = "middle";
             const w = ctx.measureText(e.productName).width + 8;
+            e.label = { x: mx, y: my, w };   // 點標籤也能選取連線（edgeAt）
             ctx.save();
             ctx.fillStyle = "rgba(255,255,255,0.92)";
             ctx.fillRect(mx - w / 2, my - 8, w, 16);
@@ -573,6 +643,13 @@ class MachineGraphView {
             y -= 20;
         }
     }
+}
+
+// 點 p 到線段 ab 的距離
+function distToSegment(p, a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y, len2 = dx * dx + dy * dy;
+    const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
+    return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
 }
 
 // 第 row 列物品的中心高度（名稱列下面一列一列往下）

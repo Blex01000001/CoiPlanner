@@ -91,7 +91,7 @@ async function main() {
             assert(names.length > 0 && names.every(t => t.includes("海水")), `篩選結果：${names.length} 筆`);
         });
 
-        await step("機器關聯圖：一開始是空的；同一種機器可重複加入並各自選配方；從物品的輸出點（或輸入點反向）拖到另一台來連線，編號用 #N，連線上標物品；刪除、重新整理後仍記得", async () => {
+        await step("機器關聯圖：一開始是空的；同一種機器可重複加入並各自選配方；一台只選一個配方；從物品的輸出點（或輸入點反向）拖到另一台來連線，編號用 #N；點機器或連線按 Delete 刪除，連線上標物品；刪除、重新整理後仍記得", async () => {
             await page.evaluate(() => localStorage.removeItem("coiplanner.graphPlan"));
             await page.goto(`${BASE}/`);
             await page.click('.app-nav [aria-label="機器關聯圖"]');
@@ -108,10 +108,13 @@ async function main() {
                 await page.getByLabel("加入機器").fill(name);
                 await page.locator(".mud-popover-open .mud-list-item", { hasText: name }).first().click();
             };
+            const chooseFirstRecipe = () => page.locator(".graph-recipes .mud-radio").first().click();   // 一台只能選一個配方（單選）
             await add("海水泵");
-            await page.click('.graph-recipes button:has-text("全選")');
+            await chooseFirstRecipe();
             await add("熱脫鹽器");
-            await page.click('.graph-recipes button:has-text("全選")');
+            await chooseFirstRecipe();
+            await page.locator(".graph-recipes .mud-radio").nth(1).click();   // 換成第二個配方：取代、不是加選
+            await chooseFirstRecipe();
             await add("熱脫鹽器");                                    // 同一種機器再加一台：各自獨立，這台不勾配方
             await waitFor("nodes", 3);
             assertEqual(await count("edges"), 0, "還沒連線時不會自動連");
@@ -122,6 +125,7 @@ async function main() {
             assert(cards[0].outputs.includes("海水"), "海水泵的卡片沒有列出海水");
             assert(cards[1].inputs.includes("海水"), "熱脫鹽器的卡片沒有列出海水");
             assertEqual(cards[2].note, "未選配方", "沒選配方的卡片");
+            assertEqual(cards[1].inputs.join(","), "海水,蒸汽(超高壓)", "熱脫鹽器只跑一個配方（超高壓蒸汽）");
 
             // 從 from 卡片上某個物品的點（side：out＝右邊輸出、in＝左邊輸入）拖到 to 卡片中間放開
             const drag = async (from, to, product = "海水", side = "out") => {
@@ -153,10 +157,10 @@ async function main() {
 
             // 取消來源機器的配方：連線失效（不畫、不刪），勾回來就恢復
             await page.click('button:has-text("海水泵 #1")');
-            await page.click('.graph-recipes button:has-text("全不選")');
+            await page.click('.graph-recipes button:has-text("不選配方")');
             await waitFor("edges", 0);
             assertEqual(await page.locator('.graph-link-list [data-valid="0"]').count(), 1, "失效的連線");
-            await page.click('.graph-recipes button:has-text("全選")');
+            await chooseFirstRecipe();
             await waitFor("edges", 1);
 
             // 倉庫：海水泵 → 倉庫(海水) → 熱脫鹽器 #1（後者從熱脫鹽器的輸入點反向拖到倉庫）
@@ -173,9 +177,26 @@ async function main() {
             await waitFor("nodes", 4);
             assertEqual(await count("edges"), 3, "重新整理後的連線數");
 
-            await page.click('button[aria-label="移除海水泵 #1"]');   // 連到它的線一起刪
+            // 點連線（物品標籤）選取後按 Delete：刪掉這條
+            const settle = () => page.waitForFunction(() => !document.querySelector("canvas.graph-canvas").graphView.raf);
+            await settle();
+            const label = await canvas.evaluate(c => c.graphView.locateEdge("倉庫(海水)", "熱脫鹽器 #1"));
+            assert(label, "找不到 倉庫 → 熱脫鹽器 #1 的連線標籤");
+            await page.mouse.click(label.x, label.y);
+            await page.keyboard.press("Delete");
+            await waitFor("edges", 2);
+            assert(!(await page.locator(".graph-link-list").innerText()).includes("倉庫(海水) → 熱脫鹽器 #1"), "連線清單還有刪掉的線");
+            // 點機器選取後按 Delete：移除這台
+            await settle();
+            const spare = await canvas.evaluate(c => c.graphView.locate("熱脫鹽器 #2"));
+            await page.mouse.click(spare.x, spare.y);
+            await page.keyboard.press("Delete");
             await waitFor("nodes", 3);
-            await waitFor("edges", 1);
+            assertEqual(await count("edges"), 2, "刪沒有連線的機器不影響連線");
+
+            await page.click('button[aria-label="移除海水泵 #1"]');   // 連到它的線一起刪
+            await waitFor("nodes", 2);
+            await waitFor("edges", 0);
             await page.click('.graph-side button:has-text("全部清除")');
             await waitFor("nodes", 0);
             await page.click('.app-nav [aria-label="資料瀏覽"]');

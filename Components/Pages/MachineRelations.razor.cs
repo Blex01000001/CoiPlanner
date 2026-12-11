@@ -69,7 +69,7 @@ public partial class MachineRelations : IAsyncDisposable
         _machines = saved.Machines
             .Where(m => _machineDefs.ContainsKey(m.MachineId) && m.Id.StartsWith(MachinePrefix) && int.TryParse(m.Id[MachinePrefix.Length..], out _))
             .GroupBy(m => m.Id).Select(g => g.First())
-            .Select(m => m with { RecipeIds = m.RecipeIds.Where(_machineDefs[m.MachineId].CanRun).Distinct().ToList() })
+            .Select(m => m with { RecipeIds = m.RecipeIds.Where(_machineDefs[m.MachineId].CanRun).Take(1).ToList() })   // 一台只跑一個配方；舊存檔勾了多個的只留第一個
             .ToList();
         _warehouses = saved.Warehouses
             .Where(w => w.Id.StartsWith(WarehousePrefix) && int.TryParse(w.Id[WarehousePrefix.Length..], out _)
@@ -86,6 +86,22 @@ public partial class MachineRelations : IAsyncDisposable
     public void OnNodeSelected(string? id)
     {
         _selectedId = id;
+        StateHasChanged();
+    }
+
+    /// <summary>JS：選取機器或倉庫時按了 Delete，移除它（連到它的線一起刪）。</summary>
+    [JSInvokable]
+    public async Task OnNodeDeleteRequested(string id)
+    {
+        await RemoveNodeAsync(id);
+        StateHasChanged();
+    }
+
+    /// <summary>JS：選取連線時按了 Delete，刪除這條連線。</summary>
+    [JSInvokable]
+    public async Task OnLinkDeleteRequested(string fromId, string toId, string productId)
+    {
+        await RemoveLinkAsync(new GraphLink(fromId, toId, productId));
         StateHasChanged();
     }
 
@@ -201,15 +217,9 @@ public partial class MachineRelations : IAsyncDisposable
 
     // ---- 每台機器的配方 ----
 
-    private async Task OnRecipeToggledAsync(GraphMachine machine, string recipeId, bool selected)
-    {
-        var recipes = machine.RecipeIds.Where(r => r != recipeId).ToList();
-        if (selected) recipes.Add(recipeId);
-        await ReplaceRecipesAsync(machine, recipes);
-    }
-
-    private async Task SetAllRecipesAsync(GraphMachine machine, bool selected) =>
-        await ReplaceRecipesAsync(machine, selected ? _machineDefs[machine.MachineId].RecipeIds.ToList() : []);
+    /// <summary>選這台機器要跑的配方（一台只跑一個；null＝不選）。</summary>
+    private async Task OnRecipeChosenAsync(GraphMachine machine, string? recipeId) =>
+        await ReplaceRecipesAsync(machine, recipeId is null ? [] : [recipeId]);
 
     private async Task ReplaceRecipesAsync(GraphMachine machine, List<string> recipes)
     {
