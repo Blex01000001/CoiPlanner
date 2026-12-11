@@ -24,6 +24,8 @@
 - 冒煙測試用固定座標操作節點（預設 1:1 視野）；節點的預設尺寸或位置改變時，`tests/e2e/smoke.cjs` 裡的座標要一起改
 - Windows 保留埠（Hyper-V／WSL／Docker）可能在重開機或更新後改變，HTTPS 開發埠 5443 不保證永遠可用；遇到「存取權限不足」時用 `netsh interface ipv4 show excludedportrange protocol=tcp` 查，再換埠。也可以用系統管理員身分把 5443 登記為自己保留：`netsh int ipv4 add excludedportrange protocol=tcp startport=5443 numberofports=1`
 - 暫存長條（`graphEditor/stock.js`）的顏色與透明度是目前的視覺判斷，還沒請使用者在自己的螢幕上確認；常數集中在檔案開頭
+- 冒煙測試的「配方成本」步驟失敗（`locator.fill` 等不到 `.cost-page` 裡「食用油（外部）」的權重欄位逾時，Debug 與 Release 都一樣），它之前就有，與機器關聯圖無關；原因還沒查
+- 機器關聯圖：機器位置不會記住，重新整理後回到固定的初始布局（連線、配方、倉庫都會記住）；同一對機器之間連線很多時物品標籤可能重疊；連線點（卡片右上角）只用自動化測試驗證過，還沒請使用者在自己的螢幕上確認好不好抓；舊的 `coiplanner.graphMachines`／`graphWarehouses`／`graphHidden` 設定已不使用也沒有遷移
 
 ## 建議（尚未決定，要做之前先和使用者確認）
 - 滑鼠移到插槽上顯示暫存的精確數字（例如 `12/30`），加在 `stock.js`
@@ -32,3 +34,4 @@
 - 多個具名的規劃存檔（目前瀏覽器只自動存一份）
 - 復原／重做（Ctrl+Z／Ctrl+Y）
 - 工人與維修的供應模擬（目前只有加總，需要使用者決定規則）
+- 機器關聯圖：記住拖動後的機器位置、複製一台機器（含配方）、連線標籤可開關
