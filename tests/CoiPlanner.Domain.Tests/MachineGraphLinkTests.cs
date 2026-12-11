@@ -40,7 +40,7 @@ public class MachineGraphLinkTests
         Assert.Equal(["alpha_ore"], Linkable(machines, "m1", "m3"));
         var graph = MachineGraphBuilder.BuildFromLinks(Sample, machines, NoWarehouses, [new GraphLink("m1", "m3", "alpha_ore")]);
 
-        Assert.Equal(["Demo Drill 1", "Demo Furnace 1", "Demo Furnace 2"], graph.Nodes.Select(n => n.Name).ToArray());
+        Assert.Equal(["Demo Drill #1", "Demo Furnace #1", "Demo Furnace #2"], graph.Nodes.Select(n => n.Name).ToArray());
         Assert.Equal([new MachineGraphEdge("m1", "m3", "alpha_ore")], graph.Edges);   // 只連使用者連的那一台，不會自動連 1 號
     }
 
@@ -94,7 +94,7 @@ public class MachineGraphLinkTests
 
         var graph = MachineGraphBuilder.BuildFromLinks(Sample, machines, warehouses,
             [new GraphLink("m1", "warehouse-1", "beta_ingot"), new GraphLink("warehouse-1", "m2", "beta_ingot")]);
-        Assert.Equal(["Demo Furnace 1", "Demo Press 1", "倉庫(Beta Ingot)", "倉庫(Beta Ingot)"], graph.Nodes.Select(n => n.Name).ToArray());
+        Assert.Equal(["Demo Furnace #1", "Demo Press #1", "倉庫(Beta Ingot)", "倉庫(Beta Ingot)"], graph.Nodes.Select(n => n.Name).ToArray());
         Assert.Equal(2, graph.Edges.Count);
         Assert.Contains(graph.Nodes, n => n.Category == "倉庫");
     }
@@ -106,7 +106,7 @@ public class MachineGraphLinkTests
         var machines = new[] { new GraphMachine("g", "demo_generator", 1, ["burn_alpha"]), new GraphMachine("x", "no_such_machine", 1, []) };
         var graph = MachineGraphBuilder.BuildFromLinks(Sample, machines, [new MachineGraphWarehouse("w", "smog"), new MachineGraphWarehouse("w2", "nope")], []);
 
-        Assert.Equal(["Demo Generator 1"], graph.Nodes.Select(n => n.Name).ToArray());
+        Assert.Equal(["Demo Generator #1"], graph.Nodes.Select(n => n.Name).ToArray());
         Assert.Empty(Linkable(machines, "g", "w"));
     }
 

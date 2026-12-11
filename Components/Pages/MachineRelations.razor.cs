@@ -17,7 +17,6 @@ public partial class MachineRelations : IAsyncDisposable
         System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(MachineRelations).Assembly)?.InformationalVersion ?? "dev";
 
     /// <summary>JS 拖出一條連線、可以連的物品不只一種時，等使用者選的那一條。</summary>
-    private sealed record PendingLink(string FromId, string ToId, IReadOnlyList<string> ProductIds);
 
     private ElementReference _canvas;
     private IJSObjectReference? _module;
@@ -36,7 +35,6 @@ public partial class MachineRelations : IAsyncDisposable
     private List<GraphLink> _links = [];
     private MachineGraph _graph = new([], []);
     private string? _selectedId;
-    private PendingLink? _pending;
     private bool _loaded;
 
     protected override void OnInitialized()
@@ -91,30 +89,22 @@ public partial class MachineRelations : IAsyncDisposable
         StateHasChanged();
     }
 
-    /// <summary>JS 從 fromId 拖出一條線、放在 toId 上：只有一種可連的物品就直接連，多種就請使用者選。</summary>
+    /// <summary>
+    /// JS 從物品的點拖出一條線、放在另一張卡片上：fromId 把 productId 送給 toId（從輸入點拖出時 JS 已經把方向反過來）。
+    /// 對方的已選配方不需要（或不產出）這個物品就提示，不連。
+    /// </summary>
     [JSInvokable]
-    public async Task OnLinkRequested(string fromId, string toId)
+    public async Task OnLinkRequested(string fromId, string toId, string productId)
     {
         var linkable = MachineGraphBuilder.LinkableProducts(Data, _machines, _warehouses, fromId, toId);
-        var free = linkable.Where(p => !_links.Contains(new GraphLink(fromId, toId, p))).ToList();
-        if (linkable.Count == 0)
-            Snackbar.Add($"{NodeName(fromId)} 沒有可以送給 {NodeName(toId)} 的物品（先確認兩台都勾了配方）", Severity.Warning);
-        else if (free.Count == 0)
-            Snackbar.Add($"{NodeName(fromId)} → {NodeName(toId)} 已經連過了", Severity.Info);
-        else if (free.Count == 1)
-            await AddLinkAsync(new GraphLink(fromId, toId, free[0]));
+        var name = _products.TryGetValue(productId, out var p) ? p.Name : productId;
+        if (!linkable.Contains(productId))
+            Snackbar.Add($"{NodeName(fromId)} 不能把{name}送給 {NodeName(toId)}（對方的配方不需要它，或還沒勾配方）", Severity.Warning);
+        else if (_links.Contains(new GraphLink(fromId, toId, productId)))
+            Snackbar.Add($"{NodeName(fromId)} → {NodeName(toId)}：{name} 已經連過了", Severity.Info);
         else
-            _pending = new PendingLink(fromId, toId, free);
+            await AddLinkAsync(new GraphLink(fromId, toId, productId));
         StateHasChanged();
-    }
-
-    private async Task ChooseLinkProductAsync(string productId)
-    {
-        if (_pending is not { } pending)
-            return;
-        await AddLinkAsync(new GraphLink(pending.FromId, pending.ToId, productId));
-        var remaining = pending.ProductIds.Where(p => p != productId).ToList();
-        _pending = remaining.Count == 0 ? null : pending with { ProductIds = remaining };
     }
 
     private async Task AddLinkAsync(GraphLink link)
@@ -185,8 +175,6 @@ public partial class MachineRelations : IAsyncDisposable
         _links.RemoveAll(l => l.FromId == id || l.ToId == id);   // 連到它的線也一起刪
         if (_selectedId == id)
             _selectedId = null;
-        if (_pending is { } p && (p.FromId == id || p.ToId == id))
-            _pending = null;
         await StoreAsync();
     }
 
@@ -196,7 +184,6 @@ public partial class MachineRelations : IAsyncDisposable
         _warehouses.Clear();
         _links.Clear();
         _selectedId = null;
-        _pending = null;
         await StoreAsync();
     }
 
@@ -272,7 +259,7 @@ public partial class MachineRelations : IAsyncDisposable
         }),
     };
 
-    private object ItemPayload(string productId) => new { Name = _products[productId].Name, Color = _products[productId].Color };
+    private object ItemPayload(string productId) => new { Id = productId, Name = _products[productId].Name, Color = _products[productId].Color };
 
     public async ValueTask DisposeAsync()
     {

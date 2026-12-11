@@ -6,7 +6,7 @@
 @inject BrowserStorage Storage
 @inject ISnackbar Snackbar
 @* 機器關聯圖（整頁滿版）：使用者自己加入要規劃的機器（同一種機器可以加很多台，每台各自選配方）與倉庫，
-   再自己把它們連起來（從卡片右上角的連線點拖到另一張卡片，選要傳的物品）；連線上標出傳的物品。
+   再自己把它們連起來（從卡片邊框上物品的點拖到另一張卡片：輸出點拖到下游、輸入點拖到上游）；連線上標出傳的物品。
    連線規則在 MachineGraphBuilder；力導向佈局與繪製在 wwwroot/js/machineGraph.js（固定亂數種子，初始布局可重現）。
    加入的機器、倉庫與連線存在瀏覽器（BrowserStorage，不屬於規劃檔）。 *@
 <PageTitle>機器關聯圖 - CoiPlanner</PageTitle>
@@ -15,7 +15,7 @@
     <canvas @ref="_canvas" class="graph-canvas" aria-label="機器關聯圖"></canvas>
     <MudText Typo="Typo.caption" Class="graph-caption mud-text-secondary" id="graph-caption">
         機器 @_graph.Nodes.Count 台，連線 @_graph.Edges.Count 條。
-        滑過機器看它的連線，點機器選配方，從卡片右上角的圓點拖到另一台來連線，拖動機器或空白處，滾輪縮放。
+        滑過機器看它的連線，點機器選配方，從卡片邊框上物品的點（右邊輸出、左邊輸入）拖到另一台來連線，拖動機器或空白處，滾輪縮放。
     </MudText>
     @if (_graph.Nodes.Count == 0 && _loaded)
     {
@@ -34,19 +34,6 @@
                          SearchFunc="SearchProducts" ToStringFunc="p => p?.Name" Dense="true" Clearable="true" CoerceText="false" CoerceValue="false"
                          MaxItems="60" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-2" aria-label="加入倉庫" />
 
-        @if (_pending is { } pending)
-        {
-            <MudAlert Severity="Severity.Info" Dense="true" Class="mt-3" Icon="@Icons.Material.Filled.Link">
-                <MudText Typo="Typo.body2">@NodeName(pending.FromId) → @NodeName(pending.ToId)：選要傳的物品</MudText>
-                @foreach (var productId in pending.ProductIds)
-                {
-                    var pid = productId;
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Class="mr-1 mt-1" OnClick="() => ChooseLinkProductAsync(pid)">@_products[pid].Name</MudButton>
-                }
-                <MudButton Size="Size.Small" Variant="Variant.Text" Class="mt-1" OnClick="() => _pending = null">取消</MudButton>
-            </MudAlert>
-        }
-
         <MudText Typo="Typo.subtitle2" Class="mt-3">已加入的機器（@(_machines.Count + _warehouses.Count)）</MudText>
         @if (_machines.Count + _warehouses.Count > 0)
         {
@@ -60,9 +47,9 @@
                 var selected = m.Id == _selectedId;
                 <div class="graph-machine-row @(selected ? "graph-machine-selected" : null)">
                     <MudButton Variant="Variant.Text" Size="Size.Small" Class="graph-machine-name" OnClick="() => SelectAsync(m.Id)">
-                        @def.Name @m.Number <span class="mud-text-secondary ml-1">@def.Category</span>
+                        @def.Name #@m.Number <span class="mud-text-secondary ml-1">@def.Category</span>
                     </MudButton>
-                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" title="移除" aria-label="@($"移除{def.Name} {m.Number}")" OnClick="() => RemoveNodeAsync(m.Id)" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" title="移除" aria-label="@($"移除{def.Name} #{m.Number}")" OnClick="() => RemoveNodeAsync(m.Id)" />
                 </div>
                 @if (selected)
                 {
@@ -92,7 +79,7 @@
         <MudText Typo="Typo.subtitle2">連線（@_links.Count）</MudText>
         @if (_links.Count == 0)
         {
-            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">從卡片右上角的圓點拖到另一台機器來新增連線。</MudText>
+            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">從卡片右邊輸出物品的點拖到另一台機器（或從左邊輸入的點拖到上游）來新增連線。</MudText>
         }
         <div class="graph-link-list">
             @foreach (var link in _links)
