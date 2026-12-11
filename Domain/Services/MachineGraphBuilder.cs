@@ -32,23 +32,27 @@ public static class MachineGraphBuilder
         foreach (var instance in machines)
         {
             if (!machineById.TryGetValue(instance.MachineId, out var machine) || result.ContainsKey(instance.Id)) continue;
-            HashSet<string> outputs = [], inputs = [];
+            List<string> outputs = [], inputs = [];   // 依配方順序、不重複（卡片上照這個順序列）
             foreach (var recipeId in instance.RecipeIds.Where(machine.CanRun))
             {
                 if (!recipes.TryGetValue(recipeId, out var recipe)) continue;
-                foreach (var o in recipe.Outputs) outputs.Add(o.ProductId);
-                foreach (var i in recipe.Inputs) inputs.Add(i.ProductId);
+                outputs.AddRange(recipe.Outputs.Select(o => o.ProductId));
+                inputs.AddRange(recipe.Inputs.Select(i => i.ProductId));
             }
-            outputs.RemoveWhere(id => products[id].Background);   // 背景統計值不能連線
-            inputs.RemoveWhere(id => products[id].Background);
-            result[instance.Id] = new Endpoint(new MachineGraphNode(instance.Id, $"{machine.Name} {instance.Number}", machine.Category), outputs, inputs);
+            var outList = outputs.Distinct().Where(id => !products[id].Background).ToList();   // 背景統計值不能連線
+            var inList = inputs.Distinct().Where(id => !products[id].Background).ToList();
+            result[instance.Id] = new Endpoint(
+                new MachineGraphNode(instance.Id, $"{machine.Name} {instance.Number}", machine.Category, inList, outList),
+                outList.ToHashSet(), inList.ToHashSet());
         }
 
         foreach (var warehouse in warehouses)
         {
             if (!products.TryGetValue(warehouse.ProductId, out var product) || product.Background || result.ContainsKey(warehouse.Id)) continue;
             IReadOnlySet<string> only = new HashSet<string> { product.Id };   // 吃什麼吐什麼：輸入輸出都是它存的那一種
-            result[warehouse.Id] = new Endpoint(new MachineGraphNode(warehouse.Id, $"{WarehouseName}({product.Name})", WarehouseCategory), only, only);
+            IReadOnlyList<string> list = [product.Id];
+            result[warehouse.Id] = new Endpoint(
+                new MachineGraphNode(warehouse.Id, $"{WarehouseName}({product.Name})", WarehouseCategory, list, list), only, only);
         }
         return result;
     }

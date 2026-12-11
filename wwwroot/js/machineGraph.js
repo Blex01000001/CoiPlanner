@@ -1,13 +1,25 @@
-// 機器關聯圖（/graph 頁）：一種機器一個圓形卡片，有原料／成品關係的機器連線，連線像彈簧互相吸引（力導向佈局）。
+// 機器關聯圖（/graph 頁）：每台機器／倉庫一張圓角矩形卡片（上方名稱，下面左欄輸入、右欄輸出物品），連線像彈簧互相吸引（力導向佈局）。
 // 只負責畫面：節點與邊由 C#（MachineGraphBuilder）算好傳進來，這裡不做任何遊戲數字的計算。
 // - 亂數種子固定、開頁時先同步跑完佈局，所以每次開啟的布局都相同；拖動節點時會重新加熱、其他節點跟著動。
 // - 連線由使用者建立：滑過機器會在右上角出現連線點，從連線點拖到另一台放開，就通知 C#（OnLinkRequested）去選物品；
 //   連線上一直標著傳送的物品名稱。滑過節點會突顯它的連線與相鄰機器。滾輪縮放、拖動空白處平移。
+// - 卡片大小依內容（名稱與物品數）而不同，每個節點各有 hw／hh（半寬／半高）；箭頭、點擊、連線點、外框、佈局都以卡片外框計算。
 const SEED = 20240607;
-const RADIUS = 36;
-const REST_LENGTH = 170;     // 連線的自然長度（世界座標）
+const LINK_GAP = 120;        // 連線露在兩張卡片之間的自然長度（世界座標）
+const CARD_GAP = 24;         // 卡片之間最少的空隙
 const SPRING = 0.04;         // 連線吸引力
-const REPULSION = 16000;      // 節點互斥
+const REPULSION = 40000;     // 節點互斥
+const CORNER = 8;            // 卡片圓角
+const TITLE_H = 26;          // 名稱列高度
+const ROW_H = 16;            // 物品列高度
+const PAD = 8;               // 卡片內距
+const DOT = 4;               // 物品顏色點半徑
+const ITEM_MAX_W = 96;       // 物品名稱最寬（超過用 … 結尾）
+const TITLE_MAX_W = 200;     // 名稱最寬
+const COL_GAP = 22;          // 輸入、輸出兩欄之間（中間畫 →）
+const DETAIL_MIN_K = 0.55;   // 縮小到這個倍率以下只畫名稱
+const TITLE_FONT = "bold 13px sans-serif";
+const ITEM_FONT = "11px sans-serif";
 const GRAVITY = 0.012;       // 往中心靠，避免沒有連線的節點飄走
 const DECAY = 0.6;           // 速度衰減
 const SETTLE_STEPS = 400;    // 開頁時預先跑的步數
@@ -86,13 +98,13 @@ class MachineGraphView {
         const n = data.nodes.length;
         this.nodes = data.nodes.map((d, i) => {
             const angle = i / n * Math.PI * 2;
-            const radius = 120 + rng() * 260;
+            const radius = 180 + rng() * 380;
             const old = previous.get(d.id);   // 更新資料時沿用原本的位置，布局不會跳掉
             return {
                 id: d.id, name: d.name, category: d.category, color: this.categoryColor.get(d.category),
                 x: old ? old.x : Math.cos(angle) * radius, y: old ? old.y : Math.sin(angle) * radius, vx: 0, vy: 0, fixed: false,
                 fresh: previous.size > 0 && !old,
-                lines: wrapName(d.name),
+                ...this.layoutCard(d),
             };
         });
         const index = new Map(this.nodes.map((nd, i) => [nd.id, i]));
@@ -117,6 +129,36 @@ class MachineGraphView {
         for (const e of this.edges) { this.neighbors[e.a].add(e.b); this.neighbors[e.b].add(e.a); }
     }
 
+    /**
+     * 卡片內容與大小：名稱一行；機器下面左欄輸入、右欄輸出（沒選配方時一行「未選配方」）；倉庫只有它存的那一種物品，置中一行。
+     * 文字太長用 … 截斷。回傳的 hw／hh 是半寬／半高。
+     */
+    layoutCard(d) {
+        const ctx = this.ctx;
+        ctx.font = TITLE_FONT;
+        const title = fit(ctx, d.warehouse ? "倉庫" : d.name, TITLE_MAX_W);
+        const titleW = ctx.measureText(title).width;
+        ctx.font = ITEM_FONT;
+        const item = it => ({ name: fit(ctx, it.name, ITEM_MAX_W), color: it.color ?? "#9aa0a6" });
+        const colW = list => Math.max(0, ...list.map(it => DOT * 2 + 4 + ctx.measureText(it.name).width));
+        let inputs = [], outputs = [], single = null, note = null, bodyW, inW = 0, outW = 0;
+        if (d.warehouse) {
+            single = item(d.inputs[0] ?? { name: "" });
+            bodyW = colW([single]);
+        } else if (d.inputs.length === 0 && d.outputs.length === 0) {
+            note = "未選配方";
+            bodyW = ctx.measureText(note).width;
+        } else {
+            inputs = d.inputs.map(item); outputs = d.outputs.map(item);
+            inW = Math.max(colW(inputs), 12); outW = Math.max(colW(outputs), 12);
+            bodyW = inW + COL_GAP + outW;
+        }
+        const rows = Math.max(1, inputs.length, outputs.length);
+        const w = Math.max(96, titleW + PAD * 2, bodyW + PAD * 2);
+        const h = TITLE_H + rows * ROW_H + PAD;
+        return { title, inputs, outputs, single, note, inW, outW, hw: w / 2, hh: h / 2 };
+    }
+
     /** 新加入的節點：放在已有相鄰機器的中間（沒有相鄰的就放在整體中心附近），再加一點固定的偏移。 */
     placeFreshNodes(rng) {
         const placed = this.nodes.filter(n => !n.fresh);
@@ -130,8 +172,8 @@ class MachineGraphView {
                 .filter(o => !o.fresh);
             const base = around.length === 0 ? centre
                 : { x: around.reduce((s, o) => s + o.x, 0) / around.length, y: around.reduce((s, o) => s + o.y, 0) / around.length };
-            node.x = base.x + (rng() - 0.5) * 160;
-            node.y = base.y + (rng() - 0.5) * 160;
+            node.x = base.x + (rng() - 0.5) * 240;
+            node.y = base.y + (rng() - 0.5) * 240;
         });
         for (const node of this.nodes) delete node.fresh;
     }
@@ -201,18 +243,24 @@ class MachineGraphView {
                 let d2 = dx * dx + dy * dy;
                 if (d2 < 1) { dx = (i - j) * 0.5 || 0.5; dy = 0.5; d2 = dx * dx + dy * dy; }
                 const d = Math.sqrt(d2);
-                let f = REPULSION / d2 * alpha;
-                const minDist = RADIUS * 2 + 10;      // 卡片不可重疊
-                if (d < minDist) f += (minDist - d) * 0.3;
+                const f = REPULSION / d2 * alpha;
                 const fx = dx / d * f, fy = dy / d * f;
                 p.vx -= fx; p.vy -= fy; q.vx += fx; q.vy += fy;
+                // 卡片不可重疊：外框（加上空隙）重疊時，沿重疊較少的那一軸推開
+                const ox = p.hw + q.hw + CARD_GAP - Math.abs(dx), oy = p.hh + q.hh + CARD_GAP - Math.abs(dy);
+                if (ox > 0 && oy > 0) {
+                    if (ox / (p.hw + q.hw) < oy / (p.hh + q.hh)) { const push = Math.sign(dx || 1) * ox * 0.15; p.vx -= push; q.vx += push; }
+                    else { const push = Math.sign(dy || 1) * oy * 0.15; p.vy -= push; q.vy += push; }
+                }
             }
         }
         for (const s of this.springs) {
             const p = nodes[s.a], q = nodes[s.b];
             const dx = q.x - p.x, dy = q.y - p.y;
             const d = Math.sqrt(dx * dx + dy * dy) || 1;
-            const f = (d - REST_LENGTH) * SPRING * s.weight * alpha;
+            // 自然長度＝兩張卡片從中心到外框的距離＋露出來的一段，卡片大小不同時連線露出的長度仍差不多
+            const rest = boxReach(p, dx / d, dy / d) + boxReach(q, dx / d, dy / d) + LINK_GAP;
+            const f = (d - rest) * SPRING * s.weight * alpha;
             const fx = dx / d * f, fy = dy / d * f;
             p.vx += fx; p.vy += fy; q.vx -= fx; q.vy -= fy;
         }
@@ -254,8 +302,8 @@ class MachineGraphView {
         if (this.nodes.length === 0 || !this.width) return;
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
         for (const n of this.nodes) {
-            minX = Math.min(minX, n.x - RADIUS); maxX = Math.max(maxX, n.x + RADIUS);
-            minY = Math.min(minY, n.y - RADIUS); maxY = Math.max(maxY, n.y + RADIUS);
+            minX = Math.min(minX, n.x - n.hw); maxX = Math.max(maxX, n.x + n.hw);
+            minY = Math.min(minY, n.y - n.hh); maxY = Math.max(maxY, n.y + n.hh);
         }
         const pad = 60, top = 56;
         const k = Math.min((this.width - pad * 2) / (maxX - minX), (this.height - pad - top) / (maxY - minY), 1.5);
@@ -270,7 +318,7 @@ class MachineGraphView {
     nodeAt(w) {
         for (let i = this.nodes.length - 1; i >= 0; i--) {
             const n = this.nodes[i];
-            if ((n.x - w.x) ** 2 + (n.y - w.y) ** 2 <= RADIUS * RADIUS) return i;
+            if (Math.abs(n.x - w.x) <= n.hw && Math.abs(n.y - w.y) <= n.hh) return i;
         }
         return null;
     }
@@ -313,7 +361,7 @@ class MachineGraphView {
             this.draw();
         } else {
             const w = this.toWorld(e);
-            if (this.handleAt(w) !== null) { this.canvas.style.cursor = "crosshair"; return; }   // 連線點在圓周上，移過去時不要取消滑過
+            if (this.handleAt(w) !== null) { this.canvas.style.cursor = "crosshair"; return; }   // 連線點一半在卡片外，移過去時不要取消滑過
             const hit = this.nodeAt(w);
             if (hit !== this.hover) { this.hover = hit; this.draw(); }
             this.canvas.style.cursor = hit === null ? "grab" : "pointer";
@@ -386,7 +434,7 @@ class MachineGraphView {
         this.drawLegend(textColor);
     }
 
-    // 邊畫成二次曲線（同一對機器的多條邊錯開），箭頭在消費者那一端的圓周上
+    // 邊畫成二次曲線（同一對機器的多條邊錯開），箭頭在消費者那一端的卡片外框上
     drawEdge(e, strong) {
         const ctx = this.ctx, A = this.nodes[e.a], B = this.nodes[e.b];
         const lo = e.a < e.b ? A : B, hi = e.a < e.b ? B : A;
@@ -402,7 +450,8 @@ class MachineGraphView {
 
         const tx = B.x - cx, ty = B.y - cy, tl = Math.hypot(tx, ty) || 1;
         const ux = tx / tl, uy = ty / tl;
-        const px = B.x - ux * RADIUS, py = B.y - uy * RADIUS;
+        const reach = boxReach(B, ux, uy);
+        const px = B.x - ux * reach, py = B.y - uy * reach;
         ctx.beginPath();
         ctx.moveTo(px, py);
         ctx.lineTo(px - ux * 11 - uy * 5, py - uy * 11 + ux * 5);
@@ -410,8 +459,13 @@ class MachineGraphView {
         ctx.closePath();
         ctx.fill();
 
-        {   // 連線上一直標出傳送的物品名稱
-            const mx = (A.x + B.x) / 4 + cx / 2, my = (A.y + B.y) / 4 + cy / 2;
+        {   // 連線上一直標出傳送的物品名稱：放在兩張卡片之間露出來那一段的中間，才不會被卡片蓋住
+            const at = t => ({ x: (1 - t) ** 2 * A.x + 2 * (1 - t) * t * cx + t * t * B.x, y: (1 - t) ** 2 * A.y + 2 * (1 - t) * t * cy + t * t * B.y });
+            const inside = (n, q) => Math.abs(q.x - n.x) <= n.hw && Math.abs(q.y - n.y) <= n.hh;
+            let t0 = 0, t1 = 1;
+            while (t0 < 1 && inside(A, at(t0))) t0 += 0.02;
+            while (t1 > t0 && inside(B, at(t1))) t1 -= 0.02;
+            const { x: mx, y: my } = at((t0 + t1) / 2);
             ctx.font = `${strong ? 12 : 11}px sans-serif`;
             ctx.textAlign = "center"; ctx.textBaseline = "middle";
             const w = ctx.measureText(e.productName).width + 8;
@@ -435,7 +489,7 @@ class MachineGraphView {
         const target = this.nodeAt({ x: this.drag.x, y: this.drag.y });
         if (target !== null && target !== this.drag.index) {
             const t = this.nodes[target];
-            ctx.beginPath(); ctx.arc(t.x, t.y, RADIUS + 6, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); cardPath(ctx, t, 6); ctx.stroke();
         }
     }
 
@@ -443,24 +497,52 @@ class MachineGraphView {
         const ctx = this.ctx;
         if (selected) {
             ctx.beginPath();
-            ctx.arc(n.x, n.y, RADIUS + 6, 0, Math.PI * 2);
+            cardPath(ctx, n, 6);
             ctx.lineWidth = 4;
             ctx.strokeStyle = "#ffb300";
             ctx.stroke();
         }
         ctx.beginPath();
-        ctx.arc(n.x, n.y, RADIUS, 0, Math.PI * 2);
+        cardPath(ctx, n, 0);
         ctx.fillStyle = n.color;
         ctx.fill();
         ctx.lineWidth = active ? 4 : 2;
         ctx.strokeStyle = active ? "#ffffff" : "rgba(255,255,255,0.55)";
         ctx.stroke();
+
+        const left = n.x - n.hw, top = n.y - n.hh;
         ctx.fillStyle = "#ffffff";
-        ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        const size = n.lines.length >= 3 ? 11 : 13;
-        ctx.font = `${size}px sans-serif`;
-        const lh = size + 2;
-        n.lines.forEach((line, i) => ctx.fillText(line, n.x, n.y + (i - (n.lines.length - 1) / 2) * lh));
+        ctx.textBaseline = "middle";
+        if (this.view.k < DETAIL_MIN_K) {   // 縮小時物品字太小看不清楚，只把名稱放在卡片中間
+            ctx.textAlign = "center"; ctx.font = TITLE_FONT;
+            ctx.fillText(n.title, n.x, n.y);
+        } else {
+            ctx.textAlign = "center"; ctx.font = TITLE_FONT;
+            ctx.fillText(n.title, n.x, top + TITLE_H / 2 + 1);
+            ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(left + 4, top + TITLE_H); ctx.lineTo(left + n.hw * 2 - 4, top + TITLE_H); ctx.stroke();
+
+            ctx.font = ITEM_FONT;
+            const rowY = i => top + TITLE_H + PAD / 2 + ROW_H * i + ROW_H / 2;
+            if (n.single) {
+                ctx.textAlign = "left";
+                const w = DOT * 2 + 4 + ctx.measureText(n.single.name).width;
+                this.drawItem(n.single, n.x - w / 2, rowY(0));
+            } else if (n.note) {
+                ctx.textAlign = "center"; ctx.fillStyle = "rgba(255,255,255,0.75)";
+                ctx.fillText(n.note, n.x, rowY(0));
+            } else {
+                ctx.textAlign = "left";
+                n.inputs.forEach((it, i) => this.drawItem(it, left + PAD, rowY(i)));
+                if (n.inputs.length === 0) { ctx.fillStyle = "rgba(255,255,255,0.6)"; ctx.fillText("—", left + PAD, rowY(0)); }
+                ctx.textAlign = "right";
+                n.outputs.forEach((it, i) => this.drawItem(it, n.x + n.hw - PAD, rowY(i), true));
+                if (n.outputs.length === 0) { ctx.fillStyle = "rgba(255,255,255,0.6)"; ctx.fillText("—", n.x + n.hw - PAD, rowY(0)); }
+                ctx.textAlign = "center"; ctx.fillStyle = "rgba(255,255,255,0.8)";
+                const arrowX = (left + PAD + n.inW + n.x + n.hw - PAD - n.outW) / 2;   // 兩欄之間的空隙中間
+                ctx.fillText("→", arrowX, top + TITLE_H + PAD / 2 + Math.max(1, n.inputs.length, n.outputs.length) * ROW_H / 2);
+            }
+        }
         if (active || selected) {   // 連線點：從這裡拖到另一台機器
             const h = handlePos(n);
             ctx.beginPath();
@@ -469,8 +551,20 @@ class MachineGraphView {
             ctx.fill();
             ctx.lineWidth = 2; ctx.strokeStyle = "#ffffff"; ctx.stroke();
             ctx.fillStyle = "#222"; ctx.font = "bold 12px sans-serif";
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
             ctx.fillText("→", h.x, h.y + 0.5);
         }
+    }
+
+    /** 一個物品：顏色點＋名稱。alignRight＝從右邊界往左排（輸出欄），顏色點在名稱右邊。 */
+    drawItem(it, x, y, alignRight = false) {
+        const ctx = this.ctx;
+        const dotX = alignRight ? x - DOT : x + DOT;
+        ctx.beginPath(); ctx.arc(dotX, y, DOT, 0, Math.PI * 2);
+        ctx.fillStyle = it.color; ctx.fill();
+        ctx.lineWidth = 1; ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(it.name, alignRight ? x - DOT * 2 - 4 : x + DOT * 2 + 4, y + 0.5);
     }
 
     // 圖例（畫面座標）：分類顏色，左下角
@@ -489,27 +583,26 @@ class MachineGraphView {
     }
 }
 
-// 連線點在圓的右上角（圓周上）
+// 連線點在卡片右上角
 function handlePos(n) {
-    const d = RADIUS * Math.SQRT1_2;
-    return { x: n.x + d, y: n.y - d };
+    return { x: n.x + n.hw, y: n.y - n.hh };
 }
 
-// 圓裡的名稱：先依空白分段（羅馬數字等不拆開），短的相鄰段落併成一行；每行最多 5 個字、最多 3 行（超過的用 … 結尾）
-function wrapName(name) {
-    const parts = [];
-    for (const word of name.split(" ").filter(Boolean)) {
-        const chars = [...word];
-        for (let i = 0; i < chars.length; i += 5) parts.push(chars.slice(i, i + 5).join(""));
-    }
-    const lines = [];
-    for (const part of parts) {
-        const last = lines.length - 1;
-        if (last >= 0 && [...lines[last]].length + [...part].length <= 3) lines[last] += part;
-        else lines.push(part);
-    }
-    if (lines.length <= 3) return lines;
-    const kept = lines.slice(0, 3);
-    kept[2] = [...kept[2]].slice(0, -1).join("") + "…";
-    return kept;
+// 從卡片中心沿 (ux, uy)（單位向量）走到外框的距離（圓角忽略不計）
+function boxReach(n, ux, uy) {
+    const ax = Math.abs(ux), ay = Math.abs(uy);
+    return Math.min(ax < 1e-6 ? Infinity : n.hw / ax, ay < 1e-6 ? Infinity : n.hh / ay);
+}
+
+// 卡片的圓角矩形路徑；grow＝往外擴（選取、拖曳目標的外框）
+function cardPath(ctx, n, grow) {
+    ctx.roundRect(n.x - n.hw - grow, n.y - n.hh - grow, (n.hw + grow) * 2, (n.hh + grow) * 2, CORNER + grow);
+}
+
+// 文字超過 maxW 時從後面截斷並加上 …（呼叫前先設好 ctx.font）
+function fit(ctx, text, maxW) {
+    if (ctx.measureText(text).width <= maxW) return text;
+    const chars = [...text];
+    while (chars.length > 1 && ctx.measureText(chars.join("") + "…").width > maxW) chars.pop();
+    return chars.join("") + "…";
 }

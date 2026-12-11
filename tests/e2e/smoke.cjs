@@ -117,6 +117,11 @@ async function main() {
             assertEqual(await count("edges"), 0, "還沒連線時不會自動連");
             const names = await canvas.evaluate(c => c.graphView.nodes.map(n => n.name));
             assertEqual(names.join(","), "海水泵 1,熱脫鹽器 1,熱脫鹽器 2", "節點名稱");
+            // 卡片列出已選配方的輸入／輸出；沒選配方的顯示「未選配方」
+            const cards = await canvas.evaluate(c => c.graphView.nodes.map(n => ({ inputs: n.inputs.map(i => i.name), outputs: n.outputs.map(i => i.name), note: n.note })));
+            assert(cards[0].outputs.includes("海水"), "海水泵的卡片沒有列出海水");
+            assert(cards[1].inputs.includes("海水"), "熱脫鹽器的卡片沒有列出海水");
+            assertEqual(cards[2].note, "未選配方", "沒選配方的卡片");
 
             const drag = async (from, to) => {
                 const a = await canvas.evaluate((c, n) => c.graphView.locate(n), from);

@@ -253,7 +253,15 @@ public partial class MachineRelations : IAsyncDisposable
 
     private object BuildPayload() => new
     {
-        Nodes = _graph.Nodes.Select(n => new { Id = n.MachineId, n.Name, n.Category }),
+        Nodes = _graph.Nodes.Select(n => new
+        {
+            Id = n.MachineId,
+            n.Name,
+            n.Category,
+            Warehouse = n.Category == MachineGraphBuilder.WarehouseCategory,
+            Inputs = n.Inputs.Select(ItemPayload),
+            Outputs = n.Outputs.Select(ItemPayload),
+        }),
         Edges = _graph.Edges.Select(e => new
         {
             From = e.FromMachineId,
@@ -263,6 +271,8 @@ public partial class MachineRelations : IAsyncDisposable
             Color = _products[e.ProductId].Color,
         }),
     };
+
+    private object ItemPayload(string productId) => new { Name = _products[productId].Name, Color = _products[productId].Color };
 
     public async ValueTask DisposeAsync()
     {

@@ -1,7 +1,10 @@
 namespace CoiPlanner.Domain.Models;
 
-/// <summary>機器關聯圖的節點：一種機器（不是規劃裡的一台）。</summary>
-public sealed record MachineGraphNode(string MachineId, string Name, string Category);
+/// <summary>
+/// 機器關聯圖的節點：加入圖裡的一台機器或一個倉庫。<see cref="Inputs"/>／<see cref="Outputs"/> 是它已選配方的輸入／產出物品 id
+/// （依配方順序、不重複、不含背景統計值；倉庫兩邊都是它存的那一種），卡片上顯示用。
+/// </summary>
+public sealed record MachineGraphNode(string MachineId, string Name, string Category, IReadOnlyList<string> Inputs, IReadOnlyList<string> Outputs);
 
 /// <summary>
 /// 機器關聯圖的邊：<see cref="FromMachineId"/> 的配方產出 <see cref="ProductId"/>，<see cref="ToMachineId"/> 的配方需要它。
