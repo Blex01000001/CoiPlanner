@@ -109,4 +109,20 @@ public class MachineGraphLinkTests
         Assert.Equal(["Demo Generator 1"], graph.Nodes.Select(n => n.Name).ToArray());
         Assert.Empty(Linkable(machines, "g", "w"));
     }
+
+    [Fact]
+    public void Nodes_ListSelectedRecipesInputsAndOutputs_InRecipeOrderWithoutDuplicatesOrBackground()
+    {
+        // 壓床選 press_gamma_alt（beta_ingot→gamma_plate＋smog）與 reforge_gamma（gamma_plate＋alpha_ore→gamma_plate）
+        var machines = new[] { Press("m1", 1, "press_gamma_alt", "reforge_gamma"), Furnace("m2", 1) };
+        var warehouses = new[] { new MachineGraphWarehouse("warehouse-1", "beta_ingot") };
+        var nodes = MachineGraphBuilder.BuildFromLinks(Sample, machines, warehouses, []).Nodes.ToDictionary(n => n.MachineId);
+
+        Assert.Equal(["beta_ingot", "gamma_plate", "alpha_ore"], nodes["m1"].Inputs);
+        Assert.Equal(["gamma_plate"], nodes["m1"].Outputs);   // smog 是背景統計值，不列；gamma_plate 只列一次
+        Assert.Empty(nodes["m2"].Inputs);                     // 沒選配方
+        Assert.Empty(nodes["m2"].Outputs);
+        Assert.Equal(["beta_ingot"], nodes["warehouse-1"].Inputs);
+        Assert.Equal(["beta_ingot"], nodes["warehouse-1"].Outputs);
+    }
 }
