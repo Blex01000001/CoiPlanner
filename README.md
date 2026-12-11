@@ -33,7 +33,7 @@ node tests/e2e/smoke.cjs                  # 瀏覽器冒煙測試（先 dotnet b
 | `Components/Layout/MainLayout.razor` | 共用版面：左側浮動換頁按鈕 |
 | `Components/Pages/Home.razor` | 資料瀏覽（`/data`） |
 | `Components/Pages/Cost.razor` | 配方成本比較（`/cost`，整頁滿版） |
-| `Components/Pages/MachineRelations.razor` | 機器關聯圖（`/graph`，整頁滿版）：機器是圓形卡片，原料／成品關係連線互相吸引，可選每台機器算哪些配方；圖由 `wwwroot/js/machineGraph.js` 畫 |
+| `Components/Pages/MachineRelations.razor` | 機器關聯圖（`/graph`，整頁滿版）：機器（可重複加入）與倉庫是圓形卡片，各自選配方，由使用者自己連線並標出傳送的物品，連線互相吸引；圖由 `wwwroot/js/machineGraph.js` 畫 |
 | `Components/Pages/Planner.razor`、`Planner.razor.cs` | 產線規劃頁（節點編輯器）：版面與程式碼 |
 | `Components/Planning/` | 規劃頁的畫面元件：模擬控制列、規劃面板、物料平衡面板 |
 | `scripts/prepare-pages.cjs` | 發佈後整理成 GitHub Pages 內容（子路徑、版本號、404.html） |

@@ -847,15 +847,19 @@ public class RealGameDataTests
     }
 
     [Fact]
-    public void MachineGraph_DefaultHiddenProductsExist_AndCreateNoEdges()
+    public void MachineGraph_LinkableProducts_ComeFromRealRecipes()
     {
-        var ids = Data.Products.Select(p => p.Id).ToHashSet();
-        Assert.All(MachineGraphBuilder.DefaultHiddenProductIds, id => Assert.Contains(id, ids));
+        // 任找一個產出物品被另一台機器需要的組合：兩台各選那個配方，就能連那個物品；沒選配方就不能連
+        var recipeOf = Data.Machines.SelectMany(m => m.RecipeIds.Select(id => (Machine: m, Recipe: Data.Recipes.Single(r => r.Id == id)))).ToList();
+        var (producer, consumer, productId) = recipeOf
+            .SelectMany(p => p.Recipe.Outputs.Select(o => o.ProductId).Where(pid => !Data.Products.Single(x => x.Id == pid).Background)
+                .SelectMany(pid => recipeOf.Where(c => c.Machine.Id != p.Machine.Id && c.Recipe.Inputs.Any(i => i.ProductId == pid)).Select(c => (p, c, pid))))
+            .Select(t => (t.p, t.c, t.pid)).First();
 
-        var graph = MachineGraphBuilder.Build(Data, hiddenProductIds: MachineGraphBuilder.DefaultHiddenProductIds);
-        Assert.Equal(Data.Machines.Count, graph.Nodes.Count);
-        Assert.NotEmpty(graph.Edges);
-        Assert.DoesNotContain(graph.Edges, e => MachineGraphBuilder.DefaultHiddenProductIds.Contains(e.ProductId));
-        Assert.All(graph.Edges, e => Assert.Contains(e.ProductId, ids));
+        GraphMachine[] machines = [new("a", producer.Machine.Id, 1, [producer.Recipe.Id]), new("b", consumer.Machine.Id, 1, [consumer.Recipe.Id])];
+        Assert.Contains(productId, MachineGraphBuilder.LinkableProducts(Data, machines, [], "a", "b"));
+
+        GraphMachine[] noRecipes = [new("a", producer.Machine.Id, 1, []), new("b", consumer.Machine.Id, 1, [])];
+        Assert.Empty(MachineGraphBuilder.LinkableProducts(Data, noRecipes, [], "a", "b"));
     }
 }
