@@ -42,10 +42,10 @@ node tests/e2e/smoke.cjs                  # 瀏覽器冒煙測試（先 dotnet b
 | `wwwroot/js/graphEditor.js`、`wwwroot/js/graphEditor/` | litegraph 包裝（入口與 ES 模組）；只負責畫面，計算一律在 C# |
 | `tests/CoiPlanner.Domain.Tests/` | 單元測試；`Fixtures/` 是測試專用的虛構資料，不會被網站載入 |
 | `tests/e2e/` | 瀏覽器冒煙測試與測試用規劃檔 |
-| `PROGRESS.md` | 已知限制與待辦 |
+| `docs/TODO.md` | 目前狀態、待辦、已知問題與限制 |
 
 ## 修改紀錄
 見 `git log`。
 
 ## 已知限制與待辦
-見 [PROGRESS.md](PROGRESS.md)。
+見 [docs/TODO.md](docs/TODO.md)。
