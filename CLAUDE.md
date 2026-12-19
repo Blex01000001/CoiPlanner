@@ -128,6 +128,16 @@ node tests/e2e/smoke.cjs                  # 瀏覽器冒煙測試，約 2 分鐘
 2. **尚待改善項目／問題、已知問題**：還沒做完的、發現但未處理的問題、已知限制（沒有就省略）
 3. **建議改善方向或功能**：之後可以考慮的改進或新功能，或是可以提高CLAUDE CODE效率的建議（沒有就省略）
 
+## TODO 維護規則（`docs/TODO.md`）
+- 每次 commit 時一併更新：做完的刪掉、新發現的加進去、不適用的刪掉或改寫，並更新「目前狀態」。
+- 只記目前狀態，不寫完成紀錄或歷史（歷史看 `git log`）；每項一行為主，保持精簡，整份約 80 行內。
+- 待辦有編號與標記（【直接做】【先討論】【使用者】）；使用者說「做待辦 N」時以這份檔案的編號為準，整理時可重新編號。
+- 不要放在 `.claude/` 底下（寫入可能被權限模式擋下）。
+
+## CLAUDE.md 自身的維護
+- 超過約 150 行時，把只有特定任務才用得到的內容移到 `docs/`，CLAUDE.md 留一行指引。
+- 發現內容和程式不一致時，以程式為準並順手修正文件。
+
 ## 分支
 - GitHub 只能用 `gh api` REST（GitHub MCP 與 GraphQL、`gh pr` 都不能用）。使用者說「開PR合併」時：`gh api repos/Blex01000001/CoiPlanner/pulls -f base=feature/domain-model -f head=<工作分支> -f title=… -f body=…` 建立，再 `gh api -X PUT repos/Blex01000001/CoiPlanner/pulls/<n>/merge -f merge_method=merge` 合併。
 - 只推送到指定的工作分支；合併到 `feature/domain-model`（預設分支）要等使用者明確要求。`feature/domain-model` 有新 commit（例如使用者在 GitHub 上直接修改）時，先合併進工作分支再推送，不可 force push。回覆用繁體中文。
