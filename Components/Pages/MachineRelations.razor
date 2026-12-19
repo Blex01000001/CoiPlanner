@@ -15,7 +15,7 @@
     <canvas @ref="_canvas" class="graph-canvas" aria-label="機器關聯圖"></canvas>
     <MudText Typo="Typo.caption" Class="graph-caption mud-text-secondary" id="graph-caption">
         機器 @_graph.Nodes.Count 台，連線 @_graph.Edges.Count 條。
-        滑過機器看它的連線，點機器選配方，從卡片邊框上物品的點（右邊輸出、左邊輸入）拖到另一台來連線，拖動機器或空白處，滾輪縮放。
+        滑過機器看它的連線，點機器選配方（一台只能選一個），點機器或連線後按 Delete 刪除，從卡片邊框上物品的點（右邊輸出、左邊輸入）拖到另一台來連線，拖動機器或空白處，滾輪縮放。
     </MudText>
     @if (_graph.Nodes.Count == 0 && _loaded)
     {
@@ -54,13 +54,17 @@
                 @if (selected)
                 {
                     <div class="graph-recipes">
-                        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => SetAllRecipesAsync(m, true)">全選</MudButton>
-                        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => SetAllRecipesAsync(m, false)">全不選</MudButton>
-                        @foreach (var id in def.RecipeIds)
+                        @* 一台機器只跑一個配方：單選；「不選配方」清掉 *@
+                        <MudRadioGroup T="string" Value="m.RecipeIds.FirstOrDefault()" ValueChanged="v => OnRecipeChosenAsync(m, v)">
+                            @foreach (var id in def.RecipeIds)
+                            {
+                                var recipeId = id;
+                                <MudRadio T="string" Value="recipeId" Dense="true" Size="Size.Small">@RecipeLabel(_recipes[recipeId])</MudRadio>
+                            }
+                        </MudRadioGroup>
+                        @if (m.RecipeIds.Count > 0)
                         {
-                            var recipeId = id;
-                            <MudCheckBox T="bool" Value="m.RecipeIds.Contains(recipeId)" ValueChanged="v => OnRecipeToggledAsync(m, recipeId, v)"
-                                         Dense="true" Size="Size.Small" Label="@RecipeLabel(_recipes[recipeId])" />
+                            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => OnRecipeChosenAsync(m, null)">不選配方</MudButton>
                         }
                     </div>
                 }

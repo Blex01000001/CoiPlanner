@@ -22,7 +22,7 @@ public sealed record MachineGraph(IReadOnlyList<MachineGraphNode> Nodes, IReadOn
 public sealed record MachineGraphWarehouse(string Id, string ProductId);
 
 /// <summary>
-/// 使用者加入圖裡的一台機器：同一種機器可以加入很多台，每台各自選用配方（<see cref="RecipeIds"/>，可以是空的）。
+/// 使用者加入圖裡的一台機器：同一種機器可以加入很多台，每台各自選用配方（<see cref="RecipeIds"/>，可以是空的；畫面上一台只能選一個，存檔格式仍是清單）。
 /// <see cref="Number"/> 是同一種機器的第幾台（顯示在名稱後面，由使用者端遞增、移除其他台時不重排）。
 /// </summary>
 public sealed record GraphMachine(string Id, string MachineId, int Number, IReadOnlyList<string> RecipeIds);
