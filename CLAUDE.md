@@ -32,7 +32,7 @@ Blazor WebAssembly 獨立版（.NET 8，靜態網站、沒有伺服器，程式�
 | `tests/CoiPlanner.Domain.Tests/` | xUnit。虛構測試資料只在 `Fixtures/sample.json`（`TestData.Sample` 由它載入）；`RealGameDataTests.cs` 檢查實際的 `Data/*.json` | 每次改 Domain 或資料都補 |
 | `NAMES.md` | 名稱對照表：同義名稱（別名→正式名稱）、名稱相近但不同的物品、名稱寫法規則。`NameMapTests` 會檢查它和 `Data/*.json` 一致 | 使用者貼資料出現別名、確認同義關係時 |
 | `README.md` | 專案說明、執行方式、專案結構 | 結構或執行方式改變時 |
-| `PROGRESS.md` | 已知限制與待辦（更新規則見下方「PROGRESS.md」） | 需要時才讀 |
+| `docs/TODO.md` | 目前狀態、待辦、已知問題與限制、想法（維護規則見下方「TODO 維護規則」） | 每次 commit |
 
 ## 修改後的驗證
 ```bash
@@ -115,12 +115,6 @@ node tests/e2e/smoke.cjs                  # 瀏覽器冒煙測試，約 2 分鐘
 - commit 訊息只描述本次修改，不要附上待辦清單
 - 需要了解過去的修改時，用 git log 查詢
 - commit 訊息一律使用英文
-
-## PROGRESS.md（使用者訂定，不可刪改）
-- 記錄已知限制與待辦，需要時再讀，不必每次 commit 都讀
-- 只在以下情況更新：完成待辦項目、發現新的已知限制或問題
-- 完成的待辦直接刪除，不要搬到「已完成」
-- 發現限制或問題解除時直接刪除
 
 ## 完成任務後的回覆（使用者訂定，不可刪改）
 簡短列出：
