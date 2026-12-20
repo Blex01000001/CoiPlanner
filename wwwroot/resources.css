@@ -131,7 +131,7 @@
 /* 主格線：左邊釘選／全部分頁與倉庫負載，中間兩張折線圖，右邊摘要與來源去向。三欄各自撐滿高度，面板內容太多就在面板裡捲動 */
 .res-grid {
     display: grid;
-    grid-template-columns: minmax(380px, 580px) minmax(0, 1fr) minmax(260px, 340px);
+    grid-template-columns: minmax(380px, 450px) minmax(0, 1fr) minmax(260px, 340px);
     gap: 10px;
     margin-top: 10px;
     flex: 1;
@@ -355,7 +355,9 @@
 }
 
 .res-item {
-    min-height: 20px;
+    min-height: 28px;
+    padding-top: 3px;
+    padding-bottom: 3px;
     font-size: 0.75rem;
     line-height: 1.15;
     cursor: pointer;
@@ -459,7 +461,7 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
     grid-auto-rows: max-content;
     gap: 8px 4px;
     overflow-y: auto;
@@ -486,8 +488,8 @@
     --pct: 0%;
     display: grid;
     place-items: center;
-    width: 68px;
-    height: 68px;
+    width: 52px;
+    height: 52px;
     border-radius: 50%;
     align-content: center;
     gap: 1px;
@@ -503,14 +505,14 @@
 }
 
 .res-ring b {
-    font-size: 0.72rem;
+    font-size: 0.65rem;
     line-height: 1;
     color: var(--res-text);
 }
 
 .res-ring-icon {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
     margin: 0 auto;
     object-fit: contain;
 }
