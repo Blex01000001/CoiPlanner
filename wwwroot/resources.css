@@ -188,8 +188,15 @@
 }
 
 /* 釘選／全部分頁 */
+/* 釘選項目少時清單只佔它需要的高度，剩下的給倉庫負載；「全部」項目多時清單佔滿，倉庫負載縮到最小高度 */
 .res-list-panel {
-    flex: 1;
+    flex: 0 1 auto;
+    min-height: 200px;
+}
+
+.res-gauges {
+    flex: 1 1 0;
+    min-height: 150px;
 }
 
 .res-tabs {
@@ -433,10 +440,13 @@
 
 /* 倉庫負載圓環 */
 .res-gauge-grid {
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;
-    padding-bottom: 2px;
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    grid-auto-rows: max-content;
+    gap: 8px 4px;
+    overflow-y: auto;
 }
 
 .res-gauge {
@@ -444,8 +454,6 @@
     flex-direction: column;
     align-items: center;
     gap: 4px;
-    flex: none;
-    width: 68px;
     padding: 4px 0;
     cursor: pointer;
     font-size: 0.65rem;
@@ -462,8 +470,8 @@
     --pct: 0%;
     display: grid;
     place-items: center;
-    width: 48px;
-    height: 48px;
+    width: 60px;
+    height: 60px;
     border-radius: 50%;
     background:
         radial-gradient(closest-side, var(--res-panel) 74%, transparent 76%),

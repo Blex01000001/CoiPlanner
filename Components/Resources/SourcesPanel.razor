@@ -1,37 +1,36 @@
 @using CoiPlanner.Domain.Models
+@using CoiPlanner.Domain.Services
 @using CoiPlanner.Services
+@implements IAsyncDisposable
 @inject ResourceStore Store
-@* 右欄下方：選取產品上月的來源與去向。資料按需取得並由 ResourceStore 快取，換月才重抓。 *@
+@inject IJSRuntime JS
+@* 右欄下方：選取產品上月的來源與去向，兩根堆疊長條（產出、消耗），每一段是一台機器跑的一個配方（或燃料、實體）。
+   滑鼠移到區段看名稱與數量。資料按需取得並由 ResourceStore 快取，換月才重抓。 *@
 <section class="res-panel res-sources-panel">
-    <h3 class="res-panel-title">上月來源與去向 <b>@Name</b></h3>
-    <div class="res-scroll">
-        @if (_error is not null)
-        {
-            <div class="res-empty">@_error</div>
-        }
-        else if (_sources is { } sources && sources.Products.TryGetValue(ProductId, out var product))
-        {
-            <div class="res-sources-title res-good-text">產出　@product.Produced.Total.ToString("N0")</div>
-            @SourceTable(product.Produced, sources.Names)
-            <div class="res-sources-title res-bad-text">消耗　@product.Consumed.Total.ToString("N0")</div>
-            @SourceTable(product.Consumed, sources.Names)
-            <div class="res-note">列的合計可能和總量不同：有些數量沒有記錄來源，有些列計入不屬於總量的數量。</div>
-        }
-        else
-        {
-            <div class="res-empty">讀取中…</div>
-        }
-    </div>
+    <h3 class="res-panel-title"><img class="res-title-icon" src="@Store.IconUrl(ProductId)" alt="" onerror="this.style.display='none'" />上月來源與去向 <b>@Name</b></h3>
+    @if (_error is not null)
+    {
+        <div class="res-empty">@_error</div>
+    }
+    <div class="res-chart" @ref="_chartEl"></div>
+    <div class="res-note">各段加總可能和總量不同：沒有記錄來源的數量用灰色「未記錄來源」補上；有些列計入不屬於總量的數量。</div>
 </section>
 
 @code {
     [Parameter, EditorRequired] public string ProductId { get; set; } = "";
     [Parameter] public string Name { get; set; } = "";
 
-    private SourcesResponse? _sources;
+    private ElementReference _chartEl;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _chart;
+    private SourceBreakdown? _breakdown;
     private string? _error;
     private string? _loadedKey;
+    private bool _dirty;
     private CancellationTokenSource? _cts;
+
+    private static readonly string ScriptVersion =
+        System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(SourcesPanel).Assembly)?.InformationalVersion ?? "dev";
 
     protected override async Task OnParametersSetAsync()
     {
@@ -43,8 +42,12 @@
         _cts = new CancellationTokenSource();
         try
         {
-            _sources = await Store.GetSourcesAsync(ProductId, _cts.Token);
+            var sources = await Store.GetSourcesAsync(ProductId, _cts.Token);
+            _breakdown = sources.Products.TryGetValue(ProductId, out var product)
+                ? SourceBreakdown.Build(product, sources.Names)
+                : null;
             _error = null;
+            _dirty = true;
         }
         catch (OperationCanceledException)
         {
@@ -56,35 +59,34 @@
         }
     }
 
-    private RenderFragment SourceTable(SourceSide side, Dictionary<string, string> names) => __builder =>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (side.Rows.Count == 0)
+        if (firstRender)
         {
-            <div class="res-empty">沒有</div>
-            return;
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", $"./js/resourceCharts.js?v={Uri.EscapeDataString(ScriptVersion)}");
+            _chart = await _module.InvokeAsync<IJSObjectReference>("createChart", _chartEl);
         }
-        <table class="res-source-table">
-            <tbody>
-                @foreach (var row in side.Rows)
-                {
-                    <tr>
-                        <td>@Describe(row, names)</td>
-                        <td class="res-num">@row.Quantity.ToString("N0")</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    };
-
-    private static string Describe(SourceRow row, Dictionary<string, string> names)
-    {
-        string Name(string? id) => id is not null && names.TryGetValue(id, out var n) ? n : id ?? "";
-        return row.Type switch
+        if (!_dirty || _chart is null)
+            return;
+        _dirty = false;
+        var breakdown = _breakdown ?? new SourceBreakdown(["產出 0", "消耗 0"], []);
+        await _chart.InvokeVoidAsync("showSources", new
         {
-            "recipe" => $"{Name(row.Machine)}：{Name(row.Recipe)}",
-            "fuel" => "燃料",
-            "entity" => string.IsNullOrEmpty(row.Entity) ? "其他實體" : Name(row.Entity),
-            _ => row.Type,
-        };
+            categories = breakdown.Categories,
+            series = breakdown.Series.Select(s => new { name = s.Name, values = s.Values }),
+        });
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _cts?.Cancel();
+        try
+        {
+            if (_chart is not null) { await _chart.InvokeVoidAsync("dispose"); await _chart.DisposeAsync(); }
+            if (_module is not null) await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
     }
 }

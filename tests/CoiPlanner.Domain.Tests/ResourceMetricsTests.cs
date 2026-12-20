@@ -184,6 +184,48 @@ public class ResourceMetricsTests
     }
 
     [Fact]
+    public void SourceBreakdown_RealSample_TwoBarsWithSegmentsPerSource()
+    {
+        var sources = Sample<SourcesResponse>("products_sources.json");
+
+        var diesel = SourceBreakdown.Build(sources.Products["Product_Diesel"], sources.Names);
+
+        Assert.Equal(["產出 504", "消耗 77"], diesel.Categories);
+        // 產出：三個配方；消耗：燃料 65 與橡膠配方 12
+        Assert.Equal(504, diesel.Series.Sum(s => s.Values[0]));
+        Assert.Equal(77, diesel.Series.Sum(s => s.Values[1]));
+        Assert.Contains(diesel.Series, s => s.Name == "燃料" && s.Values[1] == 65);
+        Assert.DoesNotContain(diesel.Series, s => s.Name == SourceBreakdown.UnrecordedName);
+        // 大的區段在前
+        Assert.True(diesel.Series[0].Values.Sum() >= diesel.Series[1].Values.Sum());
+    }
+
+    [Fact]
+    public void SourceBreakdown_RowsShortOfTotal_AddsUnrecordedSegment()
+    {
+        var side = new SourceSide(100, [new SourceRow("recipe", 60, "R", "M", null)]);
+        var none = new SourceSide(0, []);
+
+        var result = SourceBreakdown.Build(new ProductSources(side, none), new Dictionary<string, string> { ["R"] = "配方", ["M"] = "機器" });
+
+        Assert.Equal("機器：配方", result.Series[0].Name);
+        Assert.Equal(40, result.Series[^1].Values[0]);
+        Assert.Equal(SourceBreakdown.UnrecordedName, result.Series[^1].Name);
+    }
+
+    [Fact]
+    public void SourceBreakdown_SameSourceOnBothSides_IsOneSeries()
+    {
+        var produced = new SourceSide(10, [new SourceRow("recipe", 10, "R", "M", null)]);
+        var consumed = new SourceSide(4, [new SourceRow("recipe", 4, "R", "M", null)]);
+
+        var result = SourceBreakdown.Build(new ProductSources(produced, consumed), new Dictionary<string, string>());
+
+        var only = Assert.Single(result.Series);
+        Assert.Equal([10.0, 4.0], only.Values);
+    }
+
+    [Fact]
     public void ServerInfo_AllowsOtherOrigins_OnlyForGetModes()
     {
         Assert.False(new ServerInfo("1-1-1", 1, 3073, "none").AllowsOtherOrigins);

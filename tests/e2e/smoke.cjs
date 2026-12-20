@@ -510,7 +510,10 @@ async function main() {
             await page.waitForSelector(".res-chart canvas");
             assertEqual(await page.locator(".res-chart canvas").count(), 2, "產出與消耗、歷史存量兩張折線圖");
             assertEqual(await page.locator(".res-range-on").innerText(), "1 年", "預設的時間範圍");
-            await page.locator(".res-sources-panel").getByText("装配机").first().waitFor();
+            // 上月來源與去向是堆疊長條圖（canvas），從圖表的設定檢查區段名稱：柴油的消耗有「装配机」配方
+            await page.waitForSelector(".res-sources-panel .res-chart canvas");
+            const segments = await page.evaluate(() => echarts.getInstanceByDom(document.querySelector(".res-sources-panel .res-chart")).getOption().series.map(s => s.name));
+            assert(segments.length > 0 && segments.some(n => n.includes("：")), `來源與去向堆疊長條圖要有「機器：配方」的區段：${segments}`);
 
             // 時間範圍：5 種可選，選了存在瀏覽器；兩張圖的標題跟著範圍
             assertEqual(await page.locator(".res-range-btn").allInnerTexts(), ["30 天", "180 天", "1 年", "5 年", "10 年"], "時間範圍按鈕");

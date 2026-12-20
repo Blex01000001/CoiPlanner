@@ -60,6 +60,35 @@ function create(el) {
                 ],
             }, true);
         },
+        // 上月來源與去向堆疊長條圖：data = { categories: [產出, 消耗], series: [{ name, values: [產出量, 消耗量] }] }
+        showSources(data) {
+            const b = base();
+            const palette = ["#38bdf8", "#22c55e", "#f5a524", "#a78bfa", "#f472b6", "#2dd4bf", "#fb923c", "#818cf8", "#facc15", "#4ade80", "#e879f9", "#60a5fa"];
+            chart.setOption({
+                ...b,
+                color: palette,
+                legend: { type: "scroll", bottom: 0, textStyle: { color: text, fontSize: 10 }, pageTextStyle: { color: text }, pageIconColor: text, itemWidth: 10, itemHeight: 8 },
+                tooltip: {
+                    ...b.tooltip,
+                    trigger: "item",
+                    confine: true,
+                    formatter: p => `${p.seriesName}<br/>${p.name}：<b>${Number(p.value).toLocaleString()}</b>`,
+                },
+                grid: { left: 52, right: 8, top: 12, bottom: 56 },
+                xAxis: { type: "category", data: data.categories, ...categoryAxis },
+                yAxis: { type: "value", ...axisStyle },
+                series: data.series.map(s => ({
+                    name: s.name,
+                    type: "bar",
+                    stack: "sources",
+                    barMaxWidth: 70,
+                    // 未記錄來源的區段用灰色，不和真實來源混淆
+                    ...(s.name === "未記錄來源" ? { itemStyle: { color: "#3a4660" } } : {}),
+                    emphasis: { focus: "series" },
+                    data: s.values,
+                })),
+            }, true);
+        },
         dispose() {
             observer.disconnect();
             chart.dispose();
