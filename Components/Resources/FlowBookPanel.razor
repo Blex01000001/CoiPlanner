@@ -53,8 +53,7 @@
     private ElementReference _root;
     private IJSObjectReference? _module;
 
-    private static readonly string ScriptVersion =
-        System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(FlowBookPanel).Assembly)?.InformationalVersion ?? "dev";
+    private static readonly string ScriptVersion = AssetVersion.Current;
     private CancellationTokenSource? _cts = new();
 
     private double ProducedTotal => _who?.Sum(w => w.Produced) ?? 0;

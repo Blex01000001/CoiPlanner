@@ -80,8 +80,7 @@
     private bool _dirty;
     private CancellationTokenSource? _cts;
 
-    private static readonly string ScriptVersion =
-        System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(HistoryCharts).Assembly)?.InformationalVersion ?? "dev";
+    private static readonly string ScriptVersion = AssetVersion.Current;
 
     protected override async Task OnInitializedAsync()
     {

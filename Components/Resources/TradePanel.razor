@@ -31,8 +31,7 @@
         (ProductStats.ThisMonth, "本月"), (ProductStats.LastMonth, "上月"), (ProductStats.ThisYear, "今年"), (ProductStats.Lifetime, "累計"),
     ];
 
-    private static readonly string ScriptVersion =
-        System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(TradePanel).Assembly)?.InformationalVersion ?? "dev";
+    private static readonly string ScriptVersion = AssetVersion.Current;
 
     [Parameter, EditorRequired] public IReadOnlyList<ResourceRow> Rows { get; set; } = [];
     [Parameter, EditorRequired] public ResourceStore Store { get; set; } = null!;
