@@ -1167,3 +1167,12 @@
     max-width: none;
     flex: 1 1 auto;
 }
+
+/* 每一列的底色就是百分比長條：左邊填滿到 --share（這一列占產出或消耗總量的比例），右邊是淡淡的底色 */
+.res-flow-row-good {
+    background: linear-gradient(90deg, rgba(34, 197, 94, 0.38) var(--share, 0%), rgba(34, 197, 94, 0.08) var(--share, 0%));
+}
+
+.res-flow-row-bad {
+    background: linear-gradient(90deg, rgba(239, 68, 68, 0.38) var(--share, 0%), rgba(239, 68, 68, 0.08) var(--share, 0%));
+}

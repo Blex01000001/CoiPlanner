@@ -6,7 +6,7 @@
 @inject IJSRuntime JS
 @* 右欄中間的「產出 / 消耗（上月）」橫向長條面板（仿遊戲官方的 Order Book）：
    上面一條橫向長條，綠色是產出占比、紅色是消耗占比；下面左欄「產出」、右欄「消耗」，各列出誰（機器與配方、燃料、進口、出口…）和上月的數量，
-   大的在前，產出列淡綠底、消耗列淡紅底。資料是選取資源上月的來源與去向（period=lastMonth，每個遊戲月才重抓）。 *@
+   大的在前；每一列的底色就是百分比長條：填滿的寬度是這一列占產出（或消耗）總量的比例，產出列綠色、消耗列紅色。資料是選取資源上月的來源與去向（period=lastMonth，每個遊戲月才重抓）。 *@
 <section class="res-panel res-flowbook" @ref="_root">
     <h3 class="res-panel-title">
         <img class="res-title-icon" src="@Store.IconUrl(ProductId)" alt="" onerror="this.style.display='none'" />
@@ -107,13 +107,18 @@
             var isRecipe = w.Label.Contains('：');
             var machine = isRecipe ? w.Label.Split('：')[0] : w.Label;
             var recipe = isRecipe ? w.Label[(w.Label.IndexOf('：') + 1)..] : "";
-            <div class="@("res-flow-row " + (produced ? "res-flow-row-good" : "res-flow-row-bad"))" title="@w.Label">
+            var quantity = produced ? w.Produced : w.Consumed;
+            var total = produced ? ProducedTotal : ConsumedTotal;
+            var share = total > 0 ? Math.Min(quantity / total * 100, 100) : 0;
+            <div class="@("res-flow-row " + (produced ? "res-flow-row-good" : "res-flow-row-bad"))"
+                 style="--share:@share.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"
+                 title="@($"{w.Label}：占{(produced ? "產出" : "消耗")} {share:0.0}%")">
                 <span class="@("res-flow-name" + (isRecipe ? "" : " res-flow-name-wide"))">@machine</span>
                 @if (isRecipe)
                 {
                     <span class="res-marquee"><span>@recipe</span></span>
                 }
-                <b>@((produced ? w.Produced : w.Consumed).ToString("N0"))</b>
+                <b>@quantity.ToString("N0")</b>
             </div>
         }
     };
