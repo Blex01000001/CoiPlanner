@@ -131,7 +131,7 @@
 /* 主格線：左邊釘選／全部分頁與倉庫負載，中間兩張折線圖，右邊摘要與來源去向。三欄各自撐滿高度，面板內容太多就在面板裡捲動 */
 .res-grid {
     display: grid;
-    grid-template-columns: minmax(380px, 450px) minmax(0, 1fr) minmax(260px, 340px);
+    grid-template-columns: minmax(380px, 450px) minmax(0, 1fr) minmax(260px, 440px);
     gap: 10px;
     margin-top: 10px;
     flex: 1;
@@ -909,4 +909,48 @@
 
 .res-legend-export {
     background: #b91c1c;
+}
+
+/* 標題旁的「?」：滑鼠移上去（或鍵盤聚焦）顯示說明，多行文字用 \n 換行 */
+.res-help {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    margin-left: 6px;
+    border: 1px solid var(--res-dim);
+    border-radius: 50%;
+    color: var(--res-dim);
+    font-size: 0.6rem;
+    letter-spacing: 0;
+    cursor: help;
+    vertical-align: 1px;
+}
+
+.res-help:hover, .res-help:focus {
+    border-color: var(--res-accent);
+    color: var(--res-accent);
+    outline: none;
+}
+
+.res-help:hover::after, .res-help:focus::after {
+    content: attr(data-tip);
+    position: absolute;
+    z-index: 30;
+    top: 20px;
+    left: -6px;
+    width: 280px;
+    padding: 8px 10px;
+    border: 1px solid var(--res-accent);
+    background: #05080d;
+    color: var(--res-text);
+    font-size: 0.7rem;
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: pre-line;
+    text-align: left;
 }

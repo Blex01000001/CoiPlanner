@@ -8,7 +8,9 @@
    資料來自 stats 的 producedByImport、consumedByExport（沒有金額）；期間可選本月、上月、今年、累計。
    樹狀圖不需要即時：資料每 60 秒才更新一次（切換期間時馬上更新），畫面才不會一直重排。 *@
 <section class="res-panel res-trade-panel">
-    <h3 class="res-panel-title">進出口 <span>@PeriodLabel，方塊大小＝數量，由大到小排列</span></h3>
+    <h3 class="res-panel-title">進出口 <span>@PeriodLabel</span>
+        <span class="res-help" tabindex="0" role="note" aria-label="@HelpText" data-tip="@HelpText">?</span>
+    </h3>
     <div class="res-trade-periods">
         @foreach (var (period, label) in Periods)
         {
@@ -18,10 +20,6 @@
         <span class="res-trade-legend"><i class="res-legend-import"></i>進口 @((_snapshot?.ImportTotal ?? 0).ToString("N0")) <i class="res-legend-export"></i>出口 @((_snapshot?.ExportTotal ?? 0).ToString("N0"))</span>
     </div>
     <div class="res-chart res-trade-chart" @ref="_chartEl"></div>
-    <div class="res-note">
-        綠色進口、紅色出口；顏色越深，和上一期比的變化越大（▲增加、▼減少，百分比在方塊上）。
-        @ComparisonNote 數量不分單位直接相加；遊戲沒有提供金額。
-    </div>
 </section>
 
 @code {
@@ -42,7 +40,7 @@
     [Parameter] public EventCallback<string> OnSelect { get; set; }
 
     // change：和上一期比較（none／change／new／insufficient），ratio 是變化幅度（0.12 ＝ 增加 12%）
-    private sealed record Tile(string id, string name, double value, string icon, string kind, string change, double ratio);
+    private sealed record Tile(string id, string name, string code, double value, string icon, string kind, string change, double ratio);
 
     private sealed record Snapshot(List<Tile> Tiles, double ImportTotal, double ExportTotal);
 
@@ -54,6 +52,13 @@
     private Snapshot? _snapshot;
     private Snapshot? _drawn;
     private DateTime _snapshotAt = DateTime.MinValue;
+
+    // 說明文字（標題旁的「?」提示）：顏色與百分比的意思、這個期間和誰比、數量的單位
+    private string HelpText =>
+        "方塊大小＝數量，進口與出口混在一起由大到小排。\n" +
+        "綠色進口、紅色出口；顏色越深，和上一期比的變化越大（▲增加、▼減少，百分比在方塊上）。\n" +
+        ComparisonNote + "\n" +
+        "方塊上是產品的英文縮寫（滑鼠移上去看全名）；太小的方塊省略圖示。數量不分單位直接相加；遊戲沒有提供金額。";
 
     // 每個期間和誰比：本月、今年還沒過完，上一期按已過的比例縮小；累計沒有上一期，顏色固定、不顯示百分比
     private string ComparisonNote => _period switch
@@ -85,7 +90,7 @@
         var imports = ResourceMetrics.Imports(Rows, _period, date);
         var exports = ResourceMetrics.Exports(Rows, _period, date);
         Tile ToTile(ResourceMetrics.TradeLine l, string kind) =>
-            new(l.Row.Id, l.Row.Name, l.Quantity, Store.IconUrl(l.Row.Id), kind, l.Change.Kind.ToString().ToLowerInvariant(), l.Change.Ratio);
+            new(l.Row.Id, l.Row.Name, ProductCodes.Abbreviate(l.Row.Id), l.Quantity, Store.IconUrl(l.Row.Id), kind, l.Change.Kind.ToString().ToLowerInvariant(), l.Change.Ratio);
         var tiles = imports.Select(l => ToTile(l, "import"))
             .Concat(exports.Select(l => ToTile(l, "export")))
             .OrderByDescending(t => t.value)

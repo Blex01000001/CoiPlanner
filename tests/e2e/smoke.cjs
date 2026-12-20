@@ -496,7 +496,11 @@ async function main() {
             assert((await page.locator(".res-trade-panel").innerText()).includes("進口"), "右下角是進出口面板");
             await page.waitForSelector(".res-trade-chart canvas");
             const tiles = await page.evaluate(() => { const o = echarts.getInstanceByDom(document.querySelector(".res-trade-chart")).getOption(); return o.series[0].data.map(g => g.name.split("　")[0] + ":" + g.children.length); });
-            assert(tiles.some(t => t.startsWith("進口")) || tiles.some(t => t.startsWith("出口")), "進出口要畫成樹狀圖：" + JSON.stringify(tiles));
+            assert(tiles.length > 0, "進出口要畫成樹狀圖：" + JSON.stringify(tiles));
+            const codes = await page.evaluate(() => echarts.getInstanceByDom(document.querySelector(".res-trade-chart")).getOption().series[0].data.map(t => t.code));
+            assert(codes.length > 0 && codes.every(c => /^[A-Z0-9]{3,8}$/.test(c)), "方塊上寫英文縮寫：" + JSON.stringify(codes));
+            assert((await page.locator(".res-trade-panel .res-help").getAttribute("data-tip")).includes("上一期"), "說明放在標題旁的「?」提示裡");
+            assertEqual(await page.locator(".res-trade-panel .res-note").count(), 0, "說明文字不再直接顯示在面板下方");
             await page.click('.res-trade-panel .res-range-btn:has-text("累計")');
             await page.locator(".res-trade-panel .res-range-on", { hasText: "累計" }).waitFor();
             // 下面的倉庫負載剛好兩列圓環，其餘高度都給上面的資源清單；圓環裡有資源圖示

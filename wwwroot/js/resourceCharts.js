@@ -69,6 +69,16 @@ function create(el) {
     const chart = echarts.init(el);
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(el);
+
+    // 樹狀圖方塊排好版之後的大小（像素），讓方塊太小時省略圖示與文字；拿不到時當成很大（不省略）
+    const tileSize = p => {
+        try {
+            const layout = chart.getModel().getSeriesByIndex(0).getData().getItemLayout(p.dataIndex);
+            return { w: layout.width, h: layout.height };
+        } catch {
+            return { w: 999, h: 999 };
+        }
+    };
     return {
         // 產出與消耗折線圖（月資料）：data = { labels, produced, consumed }
         showFlows(data) {
@@ -146,7 +156,7 @@ function create(el) {
                 const key = "ic" + index;
                 rich[key] = { width: 22, height: 22, align: "center", backgroundColor: { image: item.icon } };
                 return {
-                    id: item.id, name: item.name, value: item.value, rk: key, kind: item.kind, change: item.change, ratio: item.ratio,
+                    id: item.id, name: item.name, code: item.code, value: item.value, rk: key, kind: item.kind, change: item.change, ratio: item.ratio,
                     itemStyle: { color: tradeShade(item.kind, item.change, item.ratio) },
                 };
             });
@@ -182,9 +192,16 @@ function create(el) {
                         align: "center",
                         verticalAlign: "middle",
                         overflow: "truncate",
-                        formatter: p => (p.data && p.data.rk)
-                            ? `{${p.data.rk}|}\n{n|${p.data.name}}\n{q|${Number(p.value).toLocaleString()}}` + (changeText(p.data) ? `\n{c|${changeText(p.data)}}` : "")
-                            : "",
+                        // 方塊上寫英文縮寫（像官方那樣）、數量與百分比；方塊越小省略越多：太小只寫縮寫、更小什麼都不寫，圖示要夠大的方塊才畫
+                        formatter: p => {
+                            if (!p.data || !p.data.rk) return "";
+                            const { w, h } = tileSize(p);
+                            if (h < 20 || w < 30) return "";
+                            let text = (h >= 72 && w >= 56 ? `{${p.data.rk}|}\n` : "") + `{n|${p.data.code}}`;
+                            if (h >= 36) text += `\n{q|${Number(p.value).toLocaleString()}}`;
+                            if (h >= 50 && changeText(p.data)) text += `\n{c|${changeText(p.data)}}`;
+                            return text;
+                        },
                         rich,
                     },
                 }],

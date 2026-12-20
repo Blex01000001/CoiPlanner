@@ -298,6 +298,40 @@ public class ResourceMetricsTests
         Assert.Equal(TradeChangeKind.None, ResourceMetrics.Imports([row], ProductStats.ThisMonth).Single().Change.Kind);   // 沒有遊戲日期
     }
 
+    [Theory]
+    [InlineData("Product_Hydrogen", "HYDR")]
+    [InlineData("Product_Steel", "STEE")]
+    [InlineData("Product_Copper", "COPP")]
+    [InlineData("Product_Limestone", "LIME")]
+    [InlineData("Product_Coal", "COAL")]
+    [InlineData("Product_FuelGas", "FUEG")]
+    [InlineData("Product_ConcreteSlab", "CONS")]
+    [InlineData("Product_VehicleParts", "VEHP")]
+    [InlineData("Product_ConstructionParts4", "CONP4")]
+    [InlineData("Product_Electronics2", "ELEC2")]
+    [InlineData("Product_Fertilizer2", "FERT2")]
+    [InlineData("Product_PCB", "PCB")]
+    [InlineData("Product_MicrochipsStage1A", "MICS1A")]
+    [InlineData("Product_Virtual_PollutedAir", "VIRPA")]
+    [InlineData("Product_IronScrapPressed", "IROSP")]
+    [InlineData("Product_IronScrap", "IROS")]
+    public void ProductCodes_Abbreviate_FollowsTheOfficialStyle(string id, string expected) =>
+        Assert.Equal(expected, ProductCodes.Abbreviate(id));
+
+    [Fact]
+    public void ProductCodes_RealCatalog_AllNonEmptyAndMostlyDistinct()
+    {
+        var catalog = Sample<ProductListResponse>("products_locked.json");
+
+        var codes = catalog.Products.Select(p => ProductCodes.Abbreviate(p.Id)).ToList();
+
+        Assert.All(codes, c => Assert.False(string.IsNullOrWhiteSpace(c)));
+        Assert.All(codes, c => Assert.True(c.Length <= 8, c));
+        var duplicates = catalog.Products.GroupBy(p => ProductCodes.Abbreviate(p.Id)).Where(g => g.Count() > 1)
+            .Select(g => g.Key + "=" + string.Join("/", g.Select(p => p.Id))).ToList();
+        Assert.True(codes.Distinct().Count() > codes.Count * 0.9, "縮寫大多不重複；重複的：" + string.Join("; ", duplicates));
+    }
+
     [Fact]
     public void Sparkline_ScalesToBox_TopIsMax()
     {
