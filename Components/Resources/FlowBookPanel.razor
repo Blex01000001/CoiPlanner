@@ -1,12 +1,13 @@
 @using CoiPlanner.Domain.Models
 @using CoiPlanner.Domain.Services
 @using CoiPlanner.Services
-@implements IDisposable
+@implements IAsyncDisposable
 @inject ResourceStore Store
+@inject IJSRuntime JS
 @* 右欄中間的「產出 / 消耗（上月）」橫向長條面板（仿遊戲官方的 Order Book）：
    上面一條橫向長條，綠色是產出占比、紅色是消耗占比；下面左欄「產出」、右欄「消耗」，各列出誰（機器與配方、燃料、進口、出口…）和上月的數量，
    大的在前，產出列淡綠底、消耗列淡紅底。資料是選取資源上月的來源與去向（period=lastMonth，每個遊戲月才重抓）。 *@
-<section class="res-panel res-flowbook">
+<section class="res-panel res-flowbook" @ref="_root">
     <h3 class="res-panel-title">
         <img class="res-title-icon" src="@Store.IconUrl(ProductId)" alt="" onerror="this.style.display='none'" />
         產出 / 消耗 <span>上月 · @Name</span>
@@ -49,6 +50,11 @@
     private List<WhoQuantity>? _who;
     private string? _error;
     private string? _loadedKey;
+    private ElementReference _root;
+    private IJSObjectReference? _module;
+
+    private static readonly string ScriptVersion =
+        System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(FlowBookPanel).Assembly)?.InformationalVersion ?? "dev";
     private CancellationTokenSource? _cts = new();
 
     private double ProducedTotal => _who?.Sum(w => w.Produced) ?? 0;
@@ -81,7 +87,14 @@
         }
     }
 
-    // 一列：名稱（機器：配方只寫機器，完整名稱在滑鼠提示）、小標籤（配方 RCP）、數量
+    // 每次畫完檢查一次：配方文字比欄位長的就讓它左右捲動（跑馬燈），短的不動
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", $"./js/resourceCharts.js?v={Uri.EscapeDataString(ScriptVersion)}");
+        await _module.InvokeVoidAsync("fitMarquees", _root);
+    }
+
+    // 一列：機器名稱、配方文字（太長就用跑馬燈捲動）、數量；燃料、進口、出口這類沒有配方的只寫名稱
     private RenderFragment Rows(List<WhoQuantity> rows, bool produced) => __builder =>
     {
         if (rows.Count == 0)
@@ -93,16 +106,27 @@
         {
             var isRecipe = w.Label.Contains('：');
             var machine = isRecipe ? w.Label.Split('：')[0] : w.Label;
+            var recipe = isRecipe ? w.Label[(w.Label.IndexOf('：') + 1)..] : "";
             <div class="@("res-flow-row " + (produced ? "res-flow-row-good" : "res-flow-row-bad"))" title="@w.Label">
-                <span class="res-flow-name">@machine</span>
+                <span class="@("res-flow-name" + (isRecipe ? "" : " res-flow-name-wide"))">@machine</span>
                 @if (isRecipe)
                 {
-                    <em>配方</em>
+                    <span class="res-marquee"><span>@recipe</span></span>
                 }
                 <b>@((produced ? w.Produced : w.Consumed).ToString("N0"))</b>
             </div>
         }
     };
 
-    public void Dispose() => _cts?.Cancel();
+    public async ValueTask DisposeAsync()
+    {
+        _cts?.Cancel();
+        try
+        {
+            if (_module is not null) await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
 }

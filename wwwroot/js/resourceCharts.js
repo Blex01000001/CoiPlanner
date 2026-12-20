@@ -255,6 +255,23 @@ function create(el) {
     };
 }
 
+// 配方文字比欄位長就讓它來回捲動（跑馬燈）：.res-marquee 是固定寬度、裡面第一個子元素是文字。
+// 算出溢出的寬度，用 CSS 變數交給動畫；放得下的就不捲動。每次畫面更新後呼叫，不重複計算沒變的。
+export function fitMarquees(root) {
+    for (const box of root.querySelectorAll(".res-marquee")) {
+        const inner = box.firstElementChild;
+        if (!inner) continue;
+        const overflow = Math.ceil(inner.scrollWidth - box.clientWidth);
+        if (overflow > 2) {
+            box.style.setProperty("--marquee-shift", -overflow + "px");
+            box.style.setProperty("--marquee-seconds", Math.max(4, overflow / 18 + 2).toFixed(1) + "s");
+            box.classList.add("res-marquee-on");
+        } else {
+            box.classList.remove("res-marquee-on");
+        }
+    }
+}
+
 export function createChart(el) {
     return create(el);
 }
