@@ -392,3 +392,135 @@ h1:focus {
     max-height: 220px;
     overflow-y: auto;
 }
+
+/* 資源儀表板：整頁滿版（固定在視窗內，左側留給換頁按鈕），內容自己捲動 */
+.res-page {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    padding: 16px 24px 24px 68px;
+    overflow-y: auto;
+    background: var(--mud-palette-background, #fff);
+}
+
+.res-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.res-status-item {
+    font-size: 0.9rem;
+}
+
+.res-code {
+    display: block;
+    margin: 4px 0;
+    padding: 4px 8px;
+    background: rgba(0, 0, 0, 0.08);
+    user-select: all;
+}
+
+.res-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+}
+
+.res-card {
+    padding: 10px 12px;
+    cursor: pointer;
+    border: 2px solid transparent;
+}
+
+.res-card-selected {
+    border-color: var(--mud-palette-primary);
+}
+
+.res-card-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.res-card-name {
+    font-weight: 500;
+}
+
+.res-card-quantity {
+    font-size: 1.4rem;
+    font-weight: 500;
+}
+
+.res-card-line {
+    font-size: 0.8rem;
+}
+
+.res-icon {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+}
+
+.res-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 4px;
+}
+
+.res-search {
+    max-width: 260px;
+}
+
+.res-table th, .res-table td {
+    white-space: nowrap;
+}
+
+.res-table .res-row {
+    cursor: pointer;
+}
+
+.res-num {
+    text-align: right !important;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 負值標紅、容量超過 90% 標黃 */
+.res-neg, .res-table td.res-neg {
+    color: #c62828 !important;
+    font-weight: 500;
+}
+
+.res-warn, .res-table td.res-warn {
+    background: #fff3b0;
+    color: #6d5600 !important;
+    font-weight: 500;
+}
+
+.res-detail-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.res-charts, .res-sources {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 16px;
+}
+
+.res-chart {
+    width: 100%;
+    height: 260px;
+}
+
+.res-source-table td {
+    padding: 2px 8px !important;
+}
