@@ -62,6 +62,17 @@
     private double ConsumedShare => ProducedTotal + ConsumedTotal > 0 ? 100 - ProducedShare : 0;
     private string ProducedShareCss => (ProducedTotal + ConsumedTotal > 0 ? ProducedShare : 50).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
+    // 參數沒變時 Blazor 不會再呼叫 OnParametersSetAsync，所以自己聽 Store 的更新：換遊戲月就重抓「上月」
+    protected override void OnInitialized() => Store.Changed += OnStoreChanged;
+
+    private void OnStoreChanged() => _ = InvokeAsync(async () =>
+    {
+        var before = _loadedKey;
+        await OnParametersSetAsync();
+        if (_loadedKey != before)
+            StateHasChanged();
+    });
+
     protected override async Task OnParametersSetAsync()
     {
         // 上月的明細一個遊戲月才變一次；換產品、換場次或換月才重抓
@@ -124,6 +135,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        Store.Changed -= OnStoreChanged;
         _cts?.Cancel();
         try
         {

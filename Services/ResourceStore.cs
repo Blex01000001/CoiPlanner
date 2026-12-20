@@ -25,7 +25,10 @@ public sealed class ResourceStore(GameApiClient api, SourceSnapshotStore snapsho
     private bool _statsDirty;
 
     // 詳細頁的快取：鍵含 sessionId 與日期／月份，換遊戲或換日時自然失效
-    private readonly Dictionary<string, object> _detailCache = [];
+    private readonly Dictionary<string, (object Value, DateTime At)> _detailCache = [];
+
+    /// <summary>進行中的資料（本月、今天的點）重新向遊戲要的最短間隔：遊戲在跑時這些數字一直在變，換月或換日才更新會讓圖停在舊的。</summary>
+    public static readonly TimeSpan InProgressRefresh = TimeSpan.FromSeconds(30);
 
     public ConnectionState State { get; private set; } = ConnectionState.Connecting;
     public string? LastError { get; private set; }
@@ -251,7 +254,7 @@ public sealed class ResourceStore(GameApiClient api, SourceSnapshotStore snapsho
     /// <summary>本月到目前為止這個產品的明細（誰生產、誰消耗），圖上最後一根長條用；換日才重抓。</summary>
     public async Task<List<WhoQuantity>> GetThisMonthWhoAsync(string productId, CancellationToken ct = default)
     {
-        var sources = await CachedAsync($"thisMonth|{productId}", Game?.Date ?? "", () => api.GetSourcesAsync([productId], "thisMonth", ct));
+        var sources = await CachedAsync($"thisMonth|{productId}", Game?.Date ?? "", () => api.GetSourcesAsync([productId], "thisMonth", ct), InProgressRefresh);
         return sources.Products.TryGetValue(productId, out var p) ? SourceSnapshotData.ToWho(p, sources.Names) : [];
     }
 
@@ -274,18 +277,19 @@ public sealed class ResourceStore(GameApiClient api, SourceSnapshotStore snapsho
                 ? await api.GetHistoryAsync([productId], "day", "quantity,stored", HistoryRanges.DailyCount, ct)
                 : null;
             return HistoryRanges.Build(range, productId, monthly, daily);
-        });
+        }, InProgressRefresh);
 
-    private async Task<T> CachedAsync<T>(string key, string stamp, Func<Task<T>> fetch) where T : class
+    // 快取鍵含場次與日期／月份（換遊戲、換日、換月自然失效）；maxAge 讓進行中的資料（本月的點、今天的點）超過時間也重抓。
+    private async Task<T> CachedAsync<T>(string key, string stamp, Func<Task<T>> fetch, TimeSpan? maxAge = null) where T : class
     {
         var fullKey = $"{Game?.SessionId}|{key}|{stamp}";
-        if (_detailCache.TryGetValue(fullKey, out var hit))
-            return (T)hit;
+        if (_detailCache.TryGetValue(fullKey, out var hit) && (maxAge is null || DateTime.UtcNow - hit.At < maxAge))
+            return (T)hit.Value;
         var value = await fetch();
         // 同一個產品舊日期的項目沒用了，一起丟掉，避免越積越多
         foreach (var stale in _detailCache.Keys.Where(k => k.Contains($"|{key}|") && k != fullKey).ToList())
             _detailCache.Remove(stale);
-        _detailCache[fullKey] = value;
+        _detailCache[fullKey] = (value, DateTime.UtcNow);
         return value;
     }
 }
