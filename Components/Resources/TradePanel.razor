@@ -1,0 +1,61 @@
+@using CoiPlanner.Domain.Models
+@using CoiPlanner.Domain.Services
+@using CoiPlanner.Services
+@* 右欄下方：進出口面板。列出這段期間有進口、有出口的產品與數量（數量大的在前），點一列就選取它。
+   資料來自 stats 的 producedByImport、consumedByExport（沒有金額）；期間可選本月、上月、今年、累計。 *@
+<section class="res-panel res-trade-panel">
+    <h3 class="res-panel-title">進出口 <span>@PeriodLabel</span></h3>
+    <div class="res-trade-periods">
+        @foreach (var (period, label) in Periods)
+        {
+            var p = period;
+            <button type="button" class="@("res-range-btn" + (p == _period ? " res-range-on" : ""))" @onclick="() => _period = p">@label</button>
+        }
+    </div>
+
+    <div class="res-trade-section">
+        <div class="res-sources-title res-good-text">進口　@imports.Sum(l => l.Quantity).ToString("N0")</div>
+        <div class="res-scroll">@Lines(imports, "這段期間沒有進口。")</div>
+    </div>
+    <div class="res-trade-section">
+        <div class="res-sources-title res-bad-text">出口　@exports.Sum(l => l.Quantity).ToString("N0")</div>
+        <div class="res-scroll">@Lines(exports, "這段期間沒有出口。")</div>
+    </div>
+    <div class="res-note">數量不分單位直接相加；遊戲沒有提供金額。</div>
+</section>
+
+@code {
+    private static readonly (int Period, string Label)[] Periods =
+    [
+        (ProductStats.ThisMonth, "本月"), (ProductStats.LastMonth, "上月"), (ProductStats.ThisYear, "今年"), (ProductStats.Lifetime, "累計"),
+    ];
+
+    [Parameter, EditorRequired] public IReadOnlyList<ResourceRow> Rows { get; set; } = [];
+    [Parameter, EditorRequired] public ResourceStore Store { get; set; } = null!;
+    [Parameter] public string? SelectedId { get; set; }
+    [Parameter] public EventCallback<string> OnSelect { get; set; }
+
+    private int _period = ProductStats.LastMonth;
+    private List<ResourceMetrics.TradeLine> imports => ResourceMetrics.Imports(Rows, _period);
+    private List<ResourceMetrics.TradeLine> exports => ResourceMetrics.Exports(Rows, _period);
+
+    private string PeriodLabel => Periods.First(p => p.Period == _period).Label;
+
+    private RenderFragment Lines(List<ResourceMetrics.TradeLine> lines, string empty) => __builder =>
+    {
+        if (lines.Count == 0)
+        {
+            <div class="res-empty">@empty</div>
+            return;
+        }
+        foreach (var line in lines)
+        {
+            var l = line;
+            <div class="@("res-trade-row" + (l.Row.Id == SelectedId ? " res-selected" : ""))" @onclick="() => OnSelect.InvokeAsync(l.Row.Id)">
+                <img class="res-icon" src="@Store.IconUrl(l.Row.Id)" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />
+                <span class="res-item-name" title="@l.Row.Name">@l.Row.Name</span>
+                <span class="res-num">@l.Quantity.ToString("N0")</span>
+            </div>
+        }
+    };
+}

@@ -7,7 +7,7 @@
 @* 中間欄：時間範圍按鈕，上面是產出與消耗折線圖，下面是歷史存量折線圖，兩張圖用同一個範圍。
    資料按需向遊戲取得並由 ResourceStore 快取；範圍存在瀏覽器。 *@
 <div class="res-range">
-    <span class="res-range-name">@Name</span>
+    <span class="res-range-name"><img class="res-name-icon" src="@Store.IconUrl(ProductId)" alt="" onerror="this.style.display='none'" />@Name</span>
     <span class="res-range-buttons">
         @foreach (var r in HistoryRanges.All)
         {
@@ -23,7 +23,7 @@
 }
 
 <section class="res-panel res-chart-panel">
-    <h3 class="res-panel-title"><img class="res-title-icon" src="@Store.IconUrl(ProductId)" alt="" onerror="this.style.display='none'" />產出與消耗 <b>@Name</b>
+    <h3 class="res-panel-title">產出與消耗 <b>@Name</b>
         @if (HistoryRanges.StockIsDaily(_range))
         {
             <span>遊戲只記錄每月的流量，30 天範圍顯示最近 3 個月</span>
@@ -33,18 +33,18 @@
 </section>
 
 <section class="res-panel res-chart-panel">
-    <h3 class="res-panel-title"><img class="res-title-icon" src="@Store.IconUrl(ProductId)" alt="" onerror="this.style.display='none'" />歷史存量 <b>@Name</b> <span>@HistoryRanges.Label(_range)@(HistoryRanges.StockIsDaily(_range) ? "，每日" : "，每月")</span></h3>
+    <h3 class="res-panel-title">歷史存量 <b>@Name</b> <span>@HistoryRanges.Label(_range)@(HistoryRanges.StockIsDaily(_range) ? "，每日" : "，每月")</span></h3>
     <div class="res-chart" @ref="_stockEl"></div>
 </section>
 
 @* 每月來源與去向：每個月一根堆疊長條，分類見 FlowCategories（進口、出口、維修都在裡面） *@
 <section class="res-panel res-chart-panel res-chart-panel-small">
-    <h3 class="res-panel-title"><img class="res-title-icon" src="@Store.IconUrl(ProductId)" alt="" onerror="this.style.display='none'" />每月來源 <b>@Name</b> <span>@HistoryRanges.Label(_range)，依來源分類</span></h3>
+    <h3 class="res-panel-title">每月來源 <b>@Name</b> <span>@HistoryRanges.Label(_range)，依來源分類</span></h3>
     <div class="res-chart" @ref="_originsEl"></div>
 </section>
 
 <section class="res-panel res-chart-panel res-chart-panel-small">
-    <h3 class="res-panel-title"><img class="res-title-icon" src="@Store.IconUrl(ProductId)" alt="" onerror="this.style.display='none'" />每月去向 <b>@Name</b> <span>@HistoryRanges.Label(_range)，依用途分類</span></h3>
+    <h3 class="res-panel-title">每月去向 <b>@Name</b> <span>@HistoryRanges.Label(_range)，依用途分類</span></h3>
     <div class="res-chart" @ref="_sinksEl"></div>
 </section>
 

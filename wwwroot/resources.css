@@ -305,7 +305,7 @@
 
 .res-list-head, .res-item {
     display: grid;
-    grid-template-columns: 18px 9.5em 72px 68px minmax(90px, 1fr);
+    grid-template-columns: 18px 7.2em 66px 62px 84px 40px;
     align-items: center;
     gap: 6px;
     padding: 0 6px;
@@ -317,7 +317,7 @@
 }
 
 .res-list-removable .res-list-head, .res-list-removable .res-item {
-    grid-template-columns: 18px 9.5em 72px 68px minmax(90px, 1fr) 20px;
+    grid-template-columns: 18px 7.2em 66px 62px 84px 40px 20px;
 }
 
 .res-remove {
@@ -378,22 +378,19 @@
     white-space: nowrap;
 }
 
-.res-cap {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 5px;
+.res-trend {
+    display: block;
+    width: 100%;
+    height: 16px;
 }
 
-.res-cap em {
-    font-style: normal;
-    min-width: 34px;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-}
-
-.res-cap .res-fill {
-    flex: 1;
+.res-trend-head {
+    color: var(--res-accent);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-align: center;
+    white-space: nowrap;
 }
 
 .res-title-icon {
@@ -641,4 +638,167 @@
 
 .res-toolbar .mud-switch {
     margin: 0;
+}
+
+/* 中欄的白色大標題帶資源圖示 */
+.res-name-icon {
+    width: 26px;
+    height: 26px;
+    margin-right: 8px;
+    vertical-align: -6px;
+    object-fit: contain;
+}
+
+.res-range-name {
+    font-size: 1.15rem;
+}
+
+/* 進出口面板 */
+.res-trade-panel {
+    flex: 1;
+}
+
+.res-trade-periods {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 6px;
+}
+
+.res-trade-periods .res-range-btn {
+    margin-left: 0;
+    padding: 2px 10px;
+    font-size: 0.75rem;
+}
+
+.res-trade-section {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    margin-bottom: 4px;
+}
+
+.res-trade-row {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+    padding: 1px 4px;
+    font-size: 0.75rem;
+    line-height: 1.15;
+    cursor: pointer;
+    border-left: 2px solid transparent;
+    border-bottom: 1px solid rgba(28, 42, 68, 0.35);
+}
+
+.res-trade-row:hover {
+    background: rgba(245, 165, 36, 0.08);
+}
+
+/* 存量警報：清單裡那一列紅底閃爍（老派警報風格）。危急閃得快、顏色更亮，警告慢一點、暗一點 */
+@keyframes res-alarm-blink {
+    0%, 49% { background-color: rgba(220, 38, 38, 0.55); }
+    50%, 100% { background-color: rgba(220, 38, 38, 0.05); }
+}
+
+@keyframes res-alarm-blink-critical {
+    0%, 49% { background-color: rgba(255, 30, 30, 0.85); }
+    50%, 100% { background-color: rgba(255, 30, 30, 0.08); }
+}
+
+.res-alarm {
+    animation: res-alarm-blink 1.6s steps(1, end) infinite;
+}
+
+.res-alarm-critical {
+    animation: res-alarm-blink-critical 0.8s steps(1, end) infinite;
+}
+
+/* 使用者設定「減少動態效果」時不閃爍，改成固定的紅底 */
+@media (prefers-reduced-motion: reduce) {
+    .res-alarm, .res-alarm-critical {
+        animation: none;
+        background-color: rgba(220, 38, 38, 0.4);
+    }
+}
+
+/* 最下面的跑馬燈（仿官方儀表板的 newswire） */
+.res-ticker {
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: 12px;
+    height: 28px;
+    margin-top: 8px;
+    padding: 0 8px;
+    overflow: hidden;
+    border: 1px solid var(--res-border);
+    background: var(--res-panel);
+    font-size: 0.75rem;
+}
+
+.res-ticker-alarm {
+    border-color: #7f1d1d;
+}
+
+.res-ticker-label {
+    flex: none;
+    padding: 2px 8px;
+    background: var(--res-accent);
+    color: #000;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+}
+
+.res-ticker-ok {
+    color: var(--res-good);
+}
+
+.res-ticker-viewport {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.res-ticker-track {
+    display: flex;
+    width: max-content;
+    animation: res-ticker-scroll var(--ticker-seconds, 30s) linear infinite;
+}
+
+.res-ticker-viewport:hover .res-ticker-track {
+    animation-play-state: paused;
+}
+
+.res-ticker-set {
+    display: flex;
+    flex: none;
+    gap: 40px;
+    padding-right: 40px;
+}
+
+.res-ticker-item {
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.res-ticker-item:hover {
+    text-decoration: underline;
+}
+
+@keyframes res-ticker-scroll {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .res-ticker-track {
+        animation: none;
+        overflow-x: auto;
+    }
 }

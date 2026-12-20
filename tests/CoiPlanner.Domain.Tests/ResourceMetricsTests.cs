@@ -187,98 +187,144 @@ public class ResourceMetricsTests
     }
 
     [Fact]
-    public void SourceBreakdown_RealSample_TwoBarsWithSegmentsPerSource()
+    public void Stats_RealSample_HasImportAndExportArrays()
     {
-        var sources = Sample<SourcesResponse>("products_sources.json");
+        var stats = Sample<StatsResponse>("products_stats.json");
 
-        var diesel = SourceBreakdown.Build(sources.Products["Product_Diesel"], sources.Names);
-
-        Assert.Equal(["產出 504", "消耗 77"], diesel.Categories);
-        // 產出：三個配方；消耗：燃料 65 與橡膠配方 12
-        Assert.Equal(504, diesel.Series.Sum(s => s.Values[0]));
-        Assert.Equal(77, diesel.Series.Sum(s => s.Values[1]));
-        Assert.Contains(diesel.Series, s => s.Name == "燃料" && s.Values[1] == 65);
-        Assert.DoesNotContain(diesel.Series, s => s.Name == SourceBreakdown.UnrecordedName);
-        // 大的區段在前
-        Assert.True(diesel.Series[0].Values.Sum() >= diesel.Series[1].Values.Sum());
-    }
-
-    [Fact]
-    public void SourceBreakdown_RowsShortOfTotal_AddsUnrecordedSegment()
-    {
-        var side = new SourceSide(100, [new SourceRow("recipe", 60, "R", "M", null)]);
-        var none = new SourceSide(0, []);
-
-        var result = SourceBreakdown.Build(new ProductSources(side, none), new Dictionary<string, string> { ["R"] = "配方", ["M"] = "機器" });
-
-        Assert.Equal("機器：配方", result.Series[0].Name);
-        Assert.Equal(40, result.Series[^1].Values[0]);
-        Assert.Equal(SourceBreakdown.UnrecordedName, result.Series[^1].Name);
-    }
-
-    [Fact]
-    public void SourceBreakdown_SameSourceOnBothSides_IsOneSeries()
-    {
-        var produced = new SourceSide(10, [new SourceRow("recipe", 10, "R", "M", null)]);
-        var consumed = new SourceSide(4, [new SourceRow("recipe", 4, "R", "M", null)]);
-
-        var result = SourceBreakdown.Build(new ProductSources(produced, consumed), new Dictionary<string, string>());
-
-        var only = Assert.Single(result.Series);
-        Assert.Equal([10.0, 4.0], only.Values);
-    }
-
-    [Fact]
-    public void HistoryRanges_RealSample_OriginsAndSinksSumToTotals()
-    {
-        var monthly = Sample<HistoryResponse>("products_history_month_with_stock.json");
-
-        foreach (var id in monthly.Products.Keys)
+        Assert.All(stats.Products.Values, p =>
         {
-            var view = HistoryRanges.Build(HistoryRange.Year1, id, monthly, null);
-
-            for (var i = 0; i < view.Produced.Length; i++)
-                Assert.Equal(view.Produced[i], view.Origins.Sum(s => s.Values[i]), 6);   // 來源各類加起來就是總產出
-
-            // 去向：各類（不含丟棄）加起來等於總消耗；每個月的總消耗大於等於其他各類
-            for (var i = 0; i < view.Consumed.Length; i++)
-            {
-                var withoutDumped = view.Sinks.Where(s => s.Name != FlowCategories.DumpedLabel).Sum(s => s.Values[i]);
-                Assert.Equal(view.Consumed[i], withoutDumped, 6);
-            }
-        }
+            Assert.Equal(5, p.ProducedByImport!.Length);
+            Assert.Equal(5, p.ConsumedByExport!.Length);
+        });
     }
 
     [Fact]
-    public void HistoryRanges_Categories_DropAllZeroSeries_AndLabelInChinese()
+    public void TradeLines_PickProductsWithQuantityLargestFirst()
     {
-        var monthly = Sample<HistoryResponse>("products_history_month_with_stock.json");
+        var catalog = Sample<ProductListResponse>("products.json");
+        var stats = Sample<StatsResponse>("products_stats.json");
+        var rows = ResourceMetrics.BuildAll(catalog.Products, stats, null);
 
-        var diesel = HistoryRanges.Build(HistoryRange.Year1, "Product_Diesel", monthly, null);
+        var imports = ResourceMetrics.Imports(rows, ProductStats.LastMonth);
+        var lifetimeExports = ResourceMetrics.Exports(rows, ProductStats.Lifetime);
 
-        Assert.Equal(["建築生產"], diesel.Origins.Select(o => o.Name));   // 柴油只有建築生產，其他類別全是 0
-        Assert.Contains(diesel.Sinks, s => s.Name == FlowCategories.RecipesLabel);
-        Assert.Contains(diesel.Sinks, s => s.Name == "燃料");
-        Assert.DoesNotContain(diesel.Sinks, s => s.Name == "出口");
+        Assert.All(imports, l => Assert.True(l.Quantity > 0));
+        Assert.Equal(imports.OrderByDescending(l => l.Quantity).Select(l => l.Row.Id), imports.Select(l => l.Row.Id));
+        Assert.Equal(
+            stats.Products.Values.Count(p => p.ProducedByImport![ProductStats.LastMonth] > 0), imports.Count);
+        Assert.Equal(stats.Products.Values.Sum(p => p.ConsumedByExport![ProductStats.Lifetime]), lifetimeExports.Sum(l => l.Quantity));
     }
 
     [Fact]
-    public void HistoryRanges_RecipesSink_IsConsumedMinusOtherParts_NeverNegative()
+    public void TradeLines_RowWithoutTradeData_IsSkipped()
     {
-        var monthly = new HistoryResponse("1-1-1", 1, "month", "1-1-1", new()
+        var row = ResourceMetrics.Build(Iron, Stats([0, 0, 0, 0, 0], [0, 0, 0, 0, 0]), null);
+
+        Assert.Empty(ResourceMetrics.Imports([row], ProductStats.LastMonth));
+        Assert.Empty(ResourceMetrics.Exports([row], ProductStats.ThisYear));
+    }
+
+    [Fact]
+    public void Sparkline_ScalesToBox_TopIsMax()
+    {
+        var points = Sparkline.Points([0, 5, 10], 100, 10, padding: 0);
+
+        Assert.Equal("0,10 50,5 100,0", points);
+    }
+
+    [Fact]
+    public void Sparkline_FlatSeriesIsHorizontalMiddleLine_AndTooShortIsEmpty()
+    {
+        Assert.Equal("0,5 100,5", Sparkline.Points([7, 7], 100, 10));
+        Assert.Equal("", Sparkline.Points([7], 100, 10));
+        Assert.Equal("", Sparkline.Points([], 100, 10));
+    }
+
+    [Fact]
+    public void Sparkline_RealTrendSample_HasOnePointPerDay()
+    {
+        var trend = Sample<HistoryResponse>("products_trend_120.json");
+        var series = trend.Products["Product_Iron"]["quantity"];
+
+        var points = Sparkline.Points(series, 80, 16);
+
+        Assert.True(series.Length >= 100);   // 120 天（遊戲只保留約 4 個月）
+        Assert.Equal(series.Length, points.Split(' ').Length);
+    }
+
+    // 警報用的月史：produced／consumed／quantity 各 4 格（3 個完整月＋現在）
+    private static HistoryResponse AlertHistory(string id, double[] produced, double[] consumed, double[] quantity) =>
+        new("1-1-1", 1, "month", "1-1-1", new() { [id] = new() { ["produced"] = produced, ["consumed"] = consumed, ["quantity"] = quantity } }, []);
+
+    private static ResourceRow AlertRow(double quantity) =>
+        ResourceMetrics.Build(Iron, Stats([0, 0, 0, 0, 0], [0, 0, 0, 0, 0], quantity: quantity), null);
+
+    [Fact]
+    public void StockAlerts_NegativeNetAndFallingStock_MonthsLeftFromAverage()
+    {
+        // 三個月淨 -10、-20、-30（平均 -20），存量逐月下降到現在 100 → 還能撐 5 個月 → 警告
+        var history = AlertHistory(Iron.Id, [0, 0, 0, 0], [10, 20, 30, 5], [400, 300, 200, 100]);
+
+        var alert = Assert.Single(StockAlerts.Evaluate([AlertRow(100)], history));
+
+        Assert.Equal(AlertLevel.Warning, alert.Level);
+        Assert.Equal(5, alert.MonthsLeft);
+        Assert.Equal(-20, alert.AverageNetPerMonth);
+    }
+
+    [Fact]
+    public void StockAlerts_LessThanThreeMonthsLeft_IsCritical()
+    {
+        var history = AlertHistory(Iron.Id, [0, 0, 0, 0], [10, 20, 30, 5], [400, 300, 200, 30]);
+
+        Assert.Equal(AlertLevel.Critical, Assert.Single(StockAlerts.Evaluate([AlertRow(30)], history)).Level);
+    }
+
+    [Fact]
+    public void StockAlerts_TwelveMonthsOrMore_NoAlert()
+    {
+        var history = AlertHistory(Iron.Id, [0, 0, 0, 0], [10, 20, 30, 5], [4000, 3000, 2000, 1000]);   // 1000 ÷ 20 = 50 個月
+
+        Assert.Empty(StockAlerts.Evaluate([AlertRow(1000)], history));
+    }
+
+    [Theory]
+    [InlineData(new double[] { 10, 20, 30, 5 }, new double[] { 0, 0, 35, 5 }, new double[] { 400, 300, 200, 100 })]   // 第三個月淨產量是 +5，不是負的
+    [InlineData(new double[] { 10, 20, 30, 5 }, new double[] { 0, 0, 0, 0 }, new double[] { 400, 300, 350, 100 })]   // 存量中間回升
+    [InlineData(new double[] { 10, 20, 30, 5 }, new double[] { 0, 0, 0, 0 }, new double[] { 400, 300, 200, 200 })]   // 存量持平不算下降
+    public void StockAlerts_RuleNotMet_NoAlert(double[] consumed, double[] produced, double[] quantity)
+    {
+        var history = AlertHistory(Iron.Id, produced, consumed, quantity);
+
+        Assert.Empty(StockAlerts.Evaluate([AlertRow(100)], history));
+    }
+
+    [Fact]
+    public void StockAlerts_NotEnoughHistoryOrNoHistory_NoAlert()
+    {
+        var shortHistory = AlertHistory(Iron.Id, [0, 0], [10, 5], [200, 100]);
+
+        Assert.Empty(StockAlerts.Evaluate([AlertRow(100)], shortHistory));
+        Assert.Empty(StockAlerts.Evaluate([AlertRow(100)], null));
+    }
+
+    [Fact]
+    public void StockAlerts_SortedByMonthsLeft_AndLockedProductsSkipped()
+    {
+        var a = new GameProduct("A", "甲", "countable", true);
+        var b = new GameProduct("B", "乙", "countable", true);
+        var locked = new GameProduct("L", "丙", "countable", false);
+        ResourceRow Row(GameProduct p, double quantity) => ResourceMetrics.Build(p, Stats([0, 0, 0, 0, 0], [0, 0, 0, 0, 0], quantity: quantity), null);
+        var history = new HistoryResponse("1-1-1", 1, "month", "1-1-1", new()
         {
-            ["P"] = new()
-            {
-                ["produced"] = [10, 10], ["consumed"] = [10, 5],
-                ["consumedByExport"] = [4, 9],   // 第二個月比總消耗還多（不該發生），工廠配方不能變負
-                ["consumedAsFuel"] = [1, 0], ["dumped"] = [3, 0],
-            },
+            ["A"] = new() { ["produced"] = [0, 0, 0, 0], ["consumed"] = [10, 10, 10, 1], ["quantity"] = [100, 90, 80, 70] },   // 70 ÷ 10 = 7 個月
+            ["B"] = new() { ["produced"] = [0, 0, 0, 0], ["consumed"] = [10, 10, 10, 1], ["quantity"] = [100, 90, 80, 20] },   // 2 個月
+            ["L"] = new() { ["produced"] = [0, 0, 0, 0], ["consumed"] = [10, 10, 10, 1], ["quantity"] = [100, 90, 80, 10] },
         }, []);
 
-        var view = HistoryRanges.Build(HistoryRange.Days180, "P", monthly, null);
+        var alerts = StockAlerts.Evaluate([Row(a, 70), Row(b, 20), Row(locked, 10)], history);
 
-        Assert.Equal([5.0, 0.0], view.Sinks.Single(s => s.Name == FlowCategories.RecipesLabel).Values);
-        Assert.Equal([3.0, 0.0], view.Sinks.Single(s => s.Name == FlowCategories.DumpedLabel).Values);
+        Assert.Equal(["B", "A"], alerts.Select(x => x.Row.Id));
     }
 
     [Fact]

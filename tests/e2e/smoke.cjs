@@ -483,7 +483,19 @@ async function main() {
 
             const headers = async () => (await page.locator(".res-list-head button").allInnerTexts()).map(t => t.replace(/ [▲▼]$/, ""));
             assertEqual(await headers(), ["名稱", "存量", "淨產量", "容量"], "釘選清單的欄位");
-            assert((await page.locator(".res-chart-panel .res-title-icon").count()) === 2, "兩張折線圖的標題要帶遊戲的圖示");
+            assertEqual(await page.locator(".res-range-name .res-name-icon").count(), 1, "中間的大標題要帶資源圖示");
+            assertEqual(await page.locator(".res-chart-panel .res-title-icon").count(), 0, "下面的圖表標題不帶圖示");
+            assert((await page.locator(".res-item svg polyline").count()) > 0, "清單要有 120 天庫存的趨勢線");
+            assertEqual(await page.locator(".res-list-head .res-trend-head").innerText(), "120天庫存", "趨勢欄的標題");
+            // 存量警報：mock 讓鐵（危急）與鋼（警告）符合規則；清單那兩列紅底閃爍，最下面的跑馬燈播報
+            assert((await page.locator(".res-item.res-alarm").count()) >= 2, "警報的資源要在清單裡紅底閃爍");
+            assert((await page.locator(".res-item.res-alarm-critical").count()) >= 1, "危急的資源閃得比較快");
+            const ticker = await page.locator(".res-ticker").innerText();
+            assert(ticker.includes("存量警報") && ticker.includes("危急") && ticker.includes("警告"), "跑馬燈要播報危急與警告：" + ticker);
+            // 進出口面板：本月／上月／今年／累計
+            assert((await page.locator(".res-trade-panel").innerText()).includes("進口"), "右下角是進出口面板");
+            await page.click('.res-trade-panel .res-range-btn:has-text("累計")');
+            await page.locator(".res-trade-panel .res-range-on", { hasText: "累計" }).waitFor();
             // 上面的區塊（資源清單）永遠佔左欄 7 成高度，下面的倉庫負載 3 成；圓環裡有資源圖示
             const [listH, gaugeH] = await page.evaluate(() => [".res-list-panel", ".res-gauges"].map(s => document.querySelector(s).getBoundingClientRect().height));
             const share = listH / (listH + gaugeH);
@@ -525,15 +537,11 @@ async function main() {
 
             await page.locator(".res-item", { hasText: "柴油" }).click();
             await page.waitForSelector(".res-chart canvas");
-            // 中欄四張圖（產出與消耗、歷史存量、每月來源、每月去向）加右欄的來源與去向長條圖
+            // 中欄四張圖：產出與消耗、歷史存量、每月來源、每月去向
             assertEqual(await page.locator(".res-col-center canvas").count(), 4, "中欄的四張圖");
             const stacked = await page.evaluate(() => [2, 3].map(i => echarts.getInstanceByDom(document.querySelectorAll(".res-col-center .res-chart")[i]).getOption().series.map(s => s.name)));
             assert(stacked[0].length > 0 && stacked[1].length > 0, `每月來源與去向要有分類：${JSON.stringify(stacked)}`);
             assertEqual(await page.locator(".res-range-on").innerText(), "1 年", "預設的時間範圍");
-            // 上月來源與去向是堆疊長條圖（canvas），從圖表的設定檢查區段名稱：柴油的消耗有「装配机」配方
-            await page.waitForSelector(".res-sources-panel .res-chart canvas");
-            const segments = await page.evaluate(() => echarts.getInstanceByDom(document.querySelector(".res-sources-panel .res-chart")).getOption().series.map(s => s.name));
-            assert(segments.length > 0 && segments.some(n => n.includes("：")), `來源與去向堆疊長條圖要有「機器：配方」的區段：${segments}`);
 
             // 時間範圍：5 種可選，選了存在瀏覽器；兩張圖的標題跟著範圍
             assertEqual(await page.locator(".res-range-btn").allInnerTexts(), ["30 天", "180 天", "1 年", "5 年", "10 年"], "時間範圍按鈕");
@@ -744,7 +752,17 @@ async function mockGameApi(p) {
             case "/api/v1/products": body = q.get("pinned") ? read("products_pinned") : q.get("includeLocked") ? read("products_locked") : read("products"); break;
             case "/api/v1/products/stats": body = read("products_stats"); break;
             case "/api/v1/products/history":
-                body = q.get("resolution") === "day" ? read("products_history_day")
+                if (q.get("series") === "produced,consumed,quantity") {
+                    // 警報用的近期月史：讓鐵每月淨消耗 5000（剩約 1 個月，危急）、鋼每月 1000（約 10 個月，警告），存量逐月下降
+                    const d = JSON.parse(read("products_history_month_with_stock"));
+                    const n = Object.values(d.products)[0].produced.length;
+                    for (const [id, consumed, start] of [["Product_Iron", 5000, 20000], ["Product_Steel", 1000, 15000]])
+                        d.products[id] = { produced: Array(n).fill(0), consumed: Array(n).fill(consumed), quantity: Array.from({ length: n }, (_, i) => start - i * 400) };
+                    body = JSON.stringify(d);
+                    break;
+                }
+                body = q.get("resolution") === "day" && q.get("series") === "quantity" && !q.get("ids") ? read("products_trend_120")
+                    : q.get("resolution") === "day" ? read("products_history_day")
                     : (q.get("series") ?? "").includes("producedBy") ? read("products_history_month_with_stock") : read("products_history_month");
                 break;
             case "/api/v1/products/sources": body = read("products_sources"); break;

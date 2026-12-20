@@ -21,7 +21,7 @@
     }
 </div>
 
-<ResourceList Rows="ChosenRows" Store="Store" SelectedId="SelectedId" OnSelect="OnSelect" OnRemove="OnRemove"
+<ResourceList Rows="ChosenRows" Store="Store" SelectedId="SelectedId" OnSelect="OnSelect" Alerts="Alerts" OnRemove="OnRemove"
               EmptyText="還沒有自選項目。用上面的輸入框搜尋名稱，點一下就加入。" />
 
 @code {
@@ -30,6 +30,7 @@
     [Parameter, EditorRequired] public ResourceStore Store { get; set; } = null!;
     [Parameter] public string? SelectedId { get; set; }
     [Parameter] public EventCallback<string> OnSelect { get; set; }
+    [Parameter] public IReadOnlyDictionary<string, StockAlert>? Alerts { get; set; }
     [Parameter] public EventCallback<string> OnAdd { get; set; }
     [Parameter] public EventCallback<string> OnRemove { get; set; }
 

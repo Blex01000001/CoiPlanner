@@ -17,7 +17,9 @@ public sealed record ResourceRow(
     double? CapacityRatio,
     double? MonthsLeft,
     bool MonthsLeftUsesAverage,
-    double ProducedLifetime = 0)
+    double ProducedLifetime = 0,
+    double[]? ImportedByPeriod = null,
+    double[]? ExportedByPeriod = null)
 {
     /// <summary>上月淨產量為負（消耗比產出多）。</summary>
     public bool IsNetNegative => NetLastMonth < 0;
@@ -105,7 +107,9 @@ public static class ResourceMetrics
             CapacityRatio(stats.Stored, stats.StorageCapacity),
             MonthsLeft(stats.Quantity, basisNet),
             usesAverage,
-            At(stats.Produced, ProductStats.Lifetime));
+            At(stats.Produced, ProductStats.Lifetime),
+            stats.ProducedByImport,
+            stats.ConsumedByExport);
     }
 
     /// <summary>
@@ -125,6 +129,24 @@ public static class ResourceMetrics
         }
         return rows;
     }
+
+    /// <summary>進出口清單的一列：產品與這段期間的進口量或出口量。</summary>
+    public sealed record TradeLine(ResourceRow Row, double Quantity);
+
+    /// <summary>
+    /// 這段期間有進口的產品，數量大的在前。<paramref name="period"/> 是 <see cref="ProductStats"/> 的期間索引
+    /// （本月、上月、今年、累計）。沒有進口資料或數量是 0 的產品不列。
+    /// </summary>
+    public static List<TradeLine> Imports(IEnumerable<ResourceRow> rows, int period) => Trade(rows, r => r.ImportedByPeriod, period);
+
+    /// <summary>這段期間有出口的產品，數量大的在前。</summary>
+    public static List<TradeLine> Exports(IEnumerable<ResourceRow> rows, int period) => Trade(rows, r => r.ExportedByPeriod, period);
+
+    private static List<TradeLine> Trade(IEnumerable<ResourceRow> rows, Func<ResourceRow, double[]?> series, int period) =>
+        rows.Select(r => new TradeLine(r, series(r) is { } v && period < v.Length ? v[period] : 0))
+            .Where(l => l.Quantity > 0)
+            .OrderByDescending(l => l.Quantity)
+            .ToList();
 
     /// <summary>
     /// 工廠摘要。「活躍」＝上月有產出或消耗的已解鎖產品。

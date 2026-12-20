@@ -5,7 +5,7 @@
 @inject ResourceStore Store
 @inject BrowserStorage Storage
 @* 資源儀表板（整頁滿版、不捲動）：從 Captain of Industry 內建的本機 Web API（只讀、只送 GET）顯示。
-   左：釘選／全部分頁與倉庫負載；中：產出與消耗、歷史存量兩張折線圖（共用時間範圍）；右：工廠摘要與來源去向。
+   左：釘選／自選／全部分頁與倉庫負載；中：產出與消耗、歷史存量折線圖與每月來源、去向堆疊長條（共用時間範圍）；右：工廠摘要與進出口；最下面：存量警報跑馬燈。
    資料與輪詢在 ResourceStore，指標在 Domain 的 ResourceMetrics；這個頁面只管版面與選取。 *@
 <PageTitle>資源儀表板 - CoiPlanner</PageTitle>
 
@@ -32,19 +32,19 @@
                     <div class="res-tab-body">
                         @if (_tab == ListTab.Pinned)
                         {
-                            <ResourceList Rows="PinnedRows" Store="Store" SelectedId="Selected" OnSelect="Select" EmptyText="遊戲裡還沒有釘選的產品。" />
+                            <ResourceList Rows="PinnedRows" Store="Store" SelectedId="Selected" OnSelect="Select" Alerts="_alertMap" EmptyText="遊戲裡還沒有釘選的產品。" />
                         }
                         else if (_tab == ListTab.Custom)
                         {
-                            <CustomList AllRows="_rows" ChosenIds="_custom" Store="Store" SelectedId="Selected" OnSelect="Select" OnAdd="AddCustomAsync" OnRemove="RemoveCustomAsync" />
+                            <CustomList AllRows="_rows" ChosenIds="_custom" Store="Store" SelectedId="Selected" OnSelect="Select" Alerts="_alertMap" OnAdd="AddCustomAsync" OnRemove="RemoveCustomAsync" />
                         }
                         else
                         {
-                            <AllResourcesTable Rows="_rows" Store="Store" SelectedId="Selected" IncludeLocked="_includeLocked" IncludeLockedChanged="SetIncludeLocked" OnSelect="Select" />
+                            <AllResourcesTable Rows="_rows" Store="Store" SelectedId="Selected" IncludeLocked="_includeLocked" IncludeLockedChanged="SetIncludeLocked" OnSelect="Select" Alerts="_alertMap" />
                         }
                     </div>
                 </section>
-                <StorageGauges Rows="PinnedRows" Store="Store"SelectedId="Selected" OnSelect="Select" />
+                <StorageGauges Rows="PinnedRows" Store="Store" SelectedId="Selected" OnSelect="Select" />
             </div>
 
             <div class="res-col res-col-center">
@@ -56,12 +56,12 @@
 
             <div class="res-col res-col-right">
                 <FactorySummaryPanel Summary="_summary" />
-                @if (Selected is { } sid)
-                {
-                    <SourcesPanel ProductId="@sid" Name="@NameOf(sid)" />
-                }
+                <TradePanel Rows="_rows" Store="Store" SelectedId="Selected" OnSelect="Select" />
             </div>
         </div>
+
+        @* 最下面的跑馬燈：存量警報 *@
+        <AlertTicker Alerts="_alerts" OnSelect="Select" />
     }
 </div>
 
@@ -74,6 +74,8 @@
     private List<ResourceRow> _rows = [];
     private List<string> _custom = [];   // 自選的資源 id（依選擇順序），存在瀏覽器
     private FactorySummary _summary = ResourceMetrics.Summarize([]);
+    private List<StockAlert> _alerts = [];
+    private Dictionary<string, StockAlert> _alertMap = [];
 
     private List<ResourceRow> CustomRows
     {
@@ -135,6 +137,9 @@
         _rows = Store.BuildRows(_includeLocked);
         // 摘要只看已解鎖的產品，不受「顯示未解鎖」影響
         _summary = ResourceMetrics.Summarize(_rows);
+        // 存量警報（規則見 StockAlerts）：跑馬燈與清單裡紅底閃爍的列用同一份
+        _alerts = StockAlerts.Evaluate(_rows, Store.RecentHistory);
+        _alertMap = _alerts.ToDictionary(a => a.Row.Id);
     }
 
     private void OnStoreChanged() => _ = InvokeAsync(() =>

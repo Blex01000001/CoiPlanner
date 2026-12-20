@@ -1,0 +1,39 @@
+@using CoiPlanner.Domain.Services
+@* 頁面最下方的跑馬燈（仿遊戲官方儀表板的 newswire）：播報存量警報，由右向左循環捲動，滑鼠移上去暫停，點一則就選取該產品。
+   規則見 StockAlerts：最近 3 個完整月淨產量都為負、存量逐月下降，剩不到 3 個月危急、不到 12 個月警告。 *@
+<footer class="@("res-ticker" + (Alerts.Count > 0 ? " res-ticker-alarm" : ""))" aria-label="存量警報跑馬燈">
+    <span class="res-ticker-label">存量警報</span>
+    @if (Alerts.Count == 0)
+    {
+        <span class="res-ticker-ok">✔ 目前沒有存量警報（最近 3 個月沒有「存量連續下降且淨產量連續為負」的資源）</span>
+    }
+    else
+    {
+        <div class="res-ticker-viewport">
+            @* 內容放兩份，動畫往左移一半就無縫接回開頭 *@
+            <div class="res-ticker-track" style="--ticker-seconds:@Seconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture)s">
+                @for (var copy = 0; copy < 2; copy++)
+                {
+                    <div class="res-ticker-set" aria-hidden="@(copy == 1 ? "true" : "false")">
+                        @foreach (var alert in Alerts)
+                        {
+                            var a = alert;
+                            <button type="button" class="@("res-ticker-item " + (a.Level == AlertLevel.Critical ? "res-bad-text" : "res-warn-text"))" tabindex="@(copy == 1 ? -1 : 0)"
+                                    @onclick="() => OnSelect.InvokeAsync(a.Row.Id)">
+                                @(a.Level == AlertLevel.Critical ? "▲ 危急" : "▲ 警告")　@a.Row.Name　剩約 @a.MonthsLeft.ToString("N1") 個月　存量 @a.Row.Quantity.ToString("N0")　淨 @a.AverageNetPerMonth.ToString("N0")/月
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</footer>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<StockAlert> Alerts { get; set; } = [];
+    [Parameter] public EventCallback<string> OnSelect { get; set; }
+
+    // 每一則大約 6 秒，至少 20 秒，捲動速度才不會因為只有一兩則而太快
+    private double Seconds => Math.Max(20, Alerts.Count * 6);
+}

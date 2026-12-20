@@ -38,6 +38,15 @@ public sealed class ResourceStore(GameApiClient api) : IDisposable
     public IReadOnlyList<string> PinnedIds { get; private set; } = [];
 
     public StatsResponse? Stats { get; private set; }
+
+    /// <summary>清單「120 天庫存」欄的趨勢線資料：產品 id → 最近 120 天的每日存量（由舊到新，最後一格是今天）。還沒抓到時是空的。</summary>
+    public IReadOnlyDictionary<string, double[]> StockTrends { get; private set; } = new Dictionary<string, double[]>();
+
+    /// <summary>趨勢線的天數（遊戲只保留約 4 個月的日資料，所以 120 天大致是全部）。</summary>
+    public const int TrendDays = 120;
+
+    private string? _trendDate;
+    private DateTime _trendFetchedAt = DateTime.MinValue;
     public HistoryResponse? RecentHistory { get; private set; }
 
     /// <summary>目前使用的遊戲 Web API 位址。</summary>
@@ -126,7 +135,7 @@ public sealed class ResourceStore(GameApiClient api) : IDisposable
         }
         if (_historyMonth != month)
         {
-            RecentHistory = await api.GetHistoryAsync(null, "month", "produced,consumed", ResourceMetrics.RecentMonths, ct);
+            RecentHistory = await api.GetHistoryAsync(null, "month", "produced,consumed,quantity", ResourceMetrics.RecentMonths, ct);
             _historyMonth = month;
             _statsDirty = true;
         }
@@ -152,6 +161,7 @@ public sealed class ResourceStore(GameApiClient api) : IDisposable
                 _statsTick = tick;
                 _statsDirty = false;
                 Changed?.Invoke();
+                await RefreshTrendsAsync(ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -162,6 +172,27 @@ public sealed class ResourceStore(GameApiClient api) : IDisposable
                 // 下一輪重試；連線狀態由 game-info 的輪詢判斷
                 LastError = Describe(e);
             }
+        }
+    }
+
+    // 趨勢線每個遊戲日才會變，而且一次要全部產品的 120 天（約 100 KB），所以換日後最多每 20 秒抓一次；失敗就保留舊的，不影響其他資料
+    private async Task RefreshTrendsAsync(CancellationToken ct)
+    {
+        if (Game is null || (_trendDate == Game.Date && StockTrends.Count > 0) || DateTime.UtcNow - _trendFetchedAt < TimeSpan.FromSeconds(20))
+            return;
+        try
+        {
+            var response = await api.GetHistoryAsync(null, "day", "quantity", TrendDays, ct);
+            StockTrends = response.Products
+                .Where(p => p.Value.TryGetValue("quantity", out _))
+                .ToDictionary(p => p.Key, p => p.Value["quantity"]);
+            _trendDate = Game.Date;
+            _trendFetchedAt = DateTime.UtcNow;
+            Changed?.Invoke();
+        }
+        catch (Exception e) when (e is HttpRequestException or TimeoutException or GameApiException or System.Text.Json.JsonException)
+        {
+            _trendFetchedAt = DateTime.UtcNow;   // 下次輪詢再試，不要每 5 秒都重打
         }
     }
 
@@ -178,6 +209,9 @@ public sealed class ResourceStore(GameApiClient api) : IDisposable
         PinnedIds = [];
         Stats = null;
         RecentHistory = null;
+        StockTrends = new Dictionary<string, double[]>();
+        _trendDate = null;
+        _trendFetchedAt = DateTime.MinValue;
         Server = null;
         _catalogMonth = _historyMonth = null;
         _statsTick = -1;
@@ -211,10 +245,6 @@ public sealed class ResourceStore(GameApiClient api) : IDisposable
                 : null;
             return HistoryRanges.Build(range, productId, monthly, daily);
         });
-
-    /// <summary>上月的來源與去向。</summary>
-    public Task<SourcesResponse> GetSourcesAsync(string productId, CancellationToken ct = default) =>
-        CachedAsync($"sources|{productId}", MonthKey(Game?.Date ?? ""), () => api.GetSourcesAsync([productId], "lastMonth", ct));
 
     private async Task<T> CachedAsync<T>(string key, string stamp, Func<Task<T>> fetch) where T : class
     {

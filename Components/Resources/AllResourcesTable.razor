@@ -10,7 +10,7 @@
     <span class="res-dim">@Filtered.Count / @Rows.Count 項</span>
 </div>
 
-<ResourceList Rows="Filtered" Store="Store" SelectedId="SelectedId" OnSelect="OnSelect" InitialSortByQuantity="true" />
+<ResourceList Rows="Filtered" Store="Store" SelectedId="SelectedId" OnSelect="OnSelect" Alerts="Alerts" InitialSortByQuantity="true" />
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<ResourceRow> Rows { get; set; } = [];
@@ -19,6 +19,7 @@
     [Parameter] public bool IncludeLocked { get; set; }
     [Parameter] public EventCallback<bool> IncludeLockedChanged { get; set; }
     [Parameter] public EventCallback<string> OnSelect { get; set; }
+    [Parameter] public IReadOnlyDictionary<string, StockAlert>? Alerts { get; set; }
 
     private string _search = "";
     private bool _onlyNegative;
