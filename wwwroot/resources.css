@@ -858,3 +858,12 @@
     margin-left: auto;
     font-size: 0.7rem;
 }
+
+/* 跑馬燈裡資源名稱前的遊戲圖示 */
+.res-ticker-icon {
+    width: 18px;
+    height: 18px;
+    margin-right: 4px;
+    vertical-align: -4px;
+    object-fit: contain;
+}

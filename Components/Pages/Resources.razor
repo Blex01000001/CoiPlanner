@@ -19,7 +19,7 @@
     else if (Store.Stats is not null)
     {
         @* 標題下方的跑馬燈：存量警報 *@
-        <AlertTicker Alerts="_alerts" OnSelect="Select" />
+        <AlertTicker Alerts="_alerts" Store="Store" OnSelect="Select" />
 
         @* 三欄各自撐滿高度；內容太多的面板在自己裡面捲動，整頁不捲 *@
         <div class="res-grid">
