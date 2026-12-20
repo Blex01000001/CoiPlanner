@@ -10,7 +10,7 @@ public enum ConnectionState { Connecting, Connected, Disconnected }
 /// <c>sessionId</c> 一變（開始或載入遊戲）就丟掉所有快取。頁面離開後輪詢繼續到 <see cref="Stop"/>。
 /// 全部只送 GET。事件在 UI 執行緒（WASM 只有一條）觸發。
 /// </summary>
-public sealed class ResourceStore(GameApiClient api) : IDisposable
+public sealed class ResourceStore(GameApiClient api, SourceSnapshotStore snapshots) : IDisposable
 {
     public static readonly TimeSpan InfoInterval = TimeSpan.FromSeconds(3);
     public static readonly TimeSpan StatsInterval = TimeSpan.FromSeconds(5);
@@ -21,6 +21,7 @@ public sealed class ResourceStore(GameApiClient api) : IDisposable
     private long _statsTick = -1;
     private string? _catalogMonth;
     private string? _historyMonth;
+    private string? _snapshotMonth;
     private bool _statsDirty;
 
     // 詳細頁的快取：鍵含 sessionId 與日期／月份，換遊戲或換日時自然失效
@@ -38,6 +39,15 @@ public sealed class ResourceStore(GameApiClient api) : IDisposable
     public IReadOnlyList<string> PinnedIds { get; private set; } = [];
 
     public StatsResponse? Stats { get; private set; }
+
+    /// <summary>清單「120 天庫存」欄的趨勢線資料：產品 id → 最近 120 天的每日存量（由舊到新，最後一格是今天）。還沒抓到時是空的。</summary>
+    public IReadOnlyDictionary<string, double[]> StockTrends { get; private set; } = new Dictionary<string, double[]>();
+
+    /// <summary>趨勢線的天數（遊戲只保留約 4 個月的日資料，所以 120 天大致是全部）。</summary>
+    public const int TrendDays = 120;
+
+    private string? _trendDate;
+    private DateTime _trendFetchedAt = DateTime.MinValue;
     public HistoryResponse? RecentHistory { get; private set; }
 
     /// <summary>目前使用的遊戲 Web API 位址。</summary>
@@ -124,9 +134,21 @@ public sealed class ResourceStore(GameApiClient api) : IDisposable
             _catalogMonth = month;
             _statsDirty = true;
         }
+        // 每個遊戲月記一次「上月」的機器明細（沒記過才會真的向遊戲要）；失敗不影響其他資料
+        if (_snapshotMonth != month)
+        {
+            try
+            {
+                await snapshots.RecordAsync(info, ct);
+                _snapshotMonth = month;
+            }
+            catch (Exception e) when (e is HttpRequestException or TimeoutException or GameApiException or System.Text.Json.JsonException)
+            {
+            }
+        }
         if (_historyMonth != month)
         {
-            RecentHistory = await api.GetHistoryAsync(null, "month", "produced,consumed", ResourceMetrics.RecentMonths, ct);
+            RecentHistory = await api.GetHistoryAsync(null, "month", "produced,consumed,quantity,producedByImport,consumedByExport", ResourceMetrics.RecentMonths, ct);
             _historyMonth = month;
             _statsDirty = true;
         }
@@ -152,6 +174,7 @@ public sealed class ResourceStore(GameApiClient api) : IDisposable
                 _statsTick = tick;
                 _statsDirty = false;
                 Changed?.Invoke();
+                await RefreshTrendsAsync(ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -162,6 +185,27 @@ public sealed class ResourceStore(GameApiClient api) : IDisposable
                 // 下一輪重試；連線狀態由 game-info 的輪詢判斷
                 LastError = Describe(e);
             }
+        }
+    }
+
+    // 趨勢線每個遊戲日才會變，而且一次要全部產品的 120 天（約 100 KB），所以換日後最多每 20 秒抓一次；失敗就保留舊的，不影響其他資料
+    private async Task RefreshTrendsAsync(CancellationToken ct)
+    {
+        if (Game is null || (_trendDate == Game.Date && StockTrends.Count > 0) || DateTime.UtcNow - _trendFetchedAt < TimeSpan.FromSeconds(20))
+            return;
+        try
+        {
+            var response = await api.GetHistoryAsync(null, "day", "quantity", TrendDays, ct);
+            StockTrends = response.Products
+                .Where(p => p.Value.TryGetValue("quantity", out _))
+                .ToDictionary(p => p.Key, p => p.Value["quantity"]);
+            _trendDate = Game.Date;
+            _trendFetchedAt = DateTime.UtcNow;
+            Changed?.Invoke();
+        }
+        catch (Exception e) when (e is HttpRequestException or TimeoutException or GameApiException or System.Text.Json.JsonException)
+        {
+            _trendFetchedAt = DateTime.UtcNow;   // 下次輪詢再試，不要每 5 秒都重打
         }
     }
 
@@ -178,8 +222,11 @@ public sealed class ResourceStore(GameApiClient api) : IDisposable
         PinnedIds = [];
         Stats = null;
         RecentHistory = null;
+        StockTrends = new Dictionary<string, double[]>();
+        _trendDate = null;
+        _trendFetchedAt = DateTime.MinValue;
         Server = null;
-        _catalogMonth = _historyMonth = null;
+        _catalogMonth = _historyMonth = _snapshotMonth = null;
         _statsTick = -1;
         _detailCache.Clear();
     }
@@ -198,17 +245,36 @@ public sealed class ResourceStore(GameApiClient api) : IDisposable
 
     // 詳細頁（點選產品）資料，按需取得並快取
 
-    /// <summary>月產出與消耗（最近 12 個完整月＋本月）。</summary>
-    public Task<HistoryResponse> GetMonthlyHistoryAsync(string productId, CancellationToken ct = default) =>
-        CachedAsync($"month|{productId}", MonthKey(Game?.Date ?? ""), () => api.GetHistoryAsync([productId], "month", "produced,consumed", 12, ct));
+    /// <summary>瀏覽器記下的每月機器明細。</summary>
+    public SourceSnapshotData SourceSnapshots => snapshots.Data;
 
-    /// <summary>日存量與庫存（最近 30 天）。</summary>
-    public Task<HistoryResponse> GetDailyHistoryAsync(string productId, CancellationToken ct = default) =>
-        CachedAsync($"day|{productId}", Game?.Date ?? "", () => api.GetHistoryAsync([productId], "day", "quantity,stored", 30, ct));
+    /// <summary>本月到目前為止這個產品的明細（誰生產、誰消耗），圖上最後一根長條用；換日才重抓。</summary>
+    public async Task<List<WhoQuantity>> GetThisMonthWhoAsync(string productId, CancellationToken ct = default)
+    {
+        var sources = await CachedAsync($"thisMonth|{productId}", Game?.Date ?? "", () => api.GetSourcesAsync([productId], "thisMonth", ct));
+        return sources.Products.TryGetValue(productId, out var p) ? SourceSnapshotData.ToWho(p, sources.Names) : [];
+    }
 
-    /// <summary>上月的來源與去向。</summary>
-    public Task<SourcesResponse> GetSourcesAsync(string productId, CancellationToken ct = default) =>
-        CachedAsync($"sources|{productId}", MonthKey(Game?.Date ?? ""), () => api.GetSourcesAsync([productId], "lastMonth", ct));
+    /// <summary>上月這個產品的明細（誰生產、誰消耗），給右欄的產出／消耗面板用；一個遊戲月才重抓。</summary>
+    public async Task<List<WhoQuantity>> GetLastMonthWhoAsync(string productId, CancellationToken ct = default)
+    {
+        var sources = await CachedAsync($"lastMonth|{productId}", MonthKey(Game?.Date ?? ""), () => api.GetSourcesAsync([productId], "lastMonth", ct));
+        return sources.Products.TryGetValue(productId, out var p) ? SourceSnapshotData.ToWho(p, sources.Names) : [];
+    }
+
+    /// <summary>
+    /// 兩張折線圖（產出與消耗、歷史存量）的資料。30 天的存量用日資料，其他範圍都用月資料（見 <see cref="HistoryRanges"/>）；
+    /// 日資料換日才重抓，月資料換月才重抓。
+    /// </summary>
+    public Task<HistoryView> GetHistoryViewAsync(string productId, HistoryRange range, CancellationToken ct = default) =>
+        CachedAsync($"history|{productId}|{range}", HistoryRanges.StockIsDaily(range) ? Game?.Date ?? "" : MonthKey(Game?.Date ?? ""), async () =>
+        {
+            var monthly = await api.GetHistoryAsync([productId], "month", HistoryRanges.MonthSeries(range), HistoryRanges.MonthCount(range), ct);
+            var daily = HistoryRanges.StockIsDaily(range)
+                ? await api.GetHistoryAsync([productId], "day", "quantity,stored", HistoryRanges.DailyCount, ct)
+                : null;
+            return HistoryRanges.Build(range, productId, monthly, daily);
+        });
 
     private async Task<T> CachedAsync<T>(string key, string stamp, Func<Task<T>> fetch) where T : class
     {

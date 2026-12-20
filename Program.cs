@@ -25,6 +25,7 @@ builder.Services.AddSingleton<BrowserStorage>();
 
 // 資源儀表板：只讀的遊戲 Web API（GET /api/v1/*）。ResourceStore 是 Singleton，離開頁面後資料還在，輪詢由頁面啟停
 builder.Services.AddSingleton(new GameApiClient(new HttpClient()));
+builder.Services.AddSingleton<SourceSnapshotStore>();
 builder.Services.AddSingleton<ResourceStore>();
 
 await builder.Build().RunAsync();

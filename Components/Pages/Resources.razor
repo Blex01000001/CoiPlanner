@@ -4,75 +4,106 @@
 @implements IDisposable
 @inject ResourceStore Store
 @inject BrowserStorage Storage
-@* 資源儀表板（整頁滿版）：從 Captain of Industry 內建的本機 Web API（只讀、只送 GET）顯示釘選資源卡片與全部資源表，
-   點選產品看月產出與消耗、日存量圖與來源去向。資料與輪詢在 ResourceStore，指標在 Domain 的 ResourceMetrics；這個頁面只管畫面與篩選。 *@
+@* 資源儀表板（整頁滿版、不捲動）：從 Captain of Industry 內建的本機 Web API（只讀、只送 GET）顯示。
+   左：釘選／自選／全部分頁與倉庫負載；中：產出與消耗、歷史存量折線圖與每月來源、去向堆疊長條（共用時間範圍）；右：工廠摘要與進出口；標題下方：存量警報跑馬燈。
+   資料與輪詢在 ResourceStore，指標在 Domain 的 ResourceMetrics；這個頁面只管版面與選取。 *@
 <PageTitle>資源儀表板 - CoiPlanner</PageTitle>
 
 <div class="res-page">
-    <MudText Typo="Typo.h5" GutterBottom="true">資源儀表板</MudText>
     <StatusBar Store="Store" />
 
     @if (Store.State == ConnectionState.Connected && Store.Stats is null)
     {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">讀取資料中…</MudText>
+        <div class="res-empty res-loading">讀取資料中…</div>
     }
     else if (Store.Stats is not null)
     {
-        <MudText Typo="Typo.subtitle1" Class="mt-3 mb-1">釘選資源</MudText>
-        <PinnedCards Rows="PinnedRows" Store="Store" SelectedId="_selectedId" OnSelect="Select" />
+        @* 標題下方的跑馬燈：存量警報 *@
+        <AlertTicker Alerts="_alerts" Store="Store" OnSelect="Select" />
 
-        @if (_selectedId is not null)
-        {
-            <div class="mt-3">
-                <ProductDetail ProductId="@_selectedId" Name="@SelectedName" OnClose="() => _selectedId = null" />
+        @* 三欄各自撐滿高度；內容太多的面板在自己裡面捲動，整頁不捲 *@
+        <div class="res-grid">
+            <div class="res-col res-col-left">
+                @* 下面的倉庫負載高度剛好是兩列圓環，其餘的高度都給上面的資源清單（見 resources.css） *@
+                <section class="res-panel res-list-panel">
+                    <h3 class="res-panel-title">資源清單</h3>
+                    <div class="res-tabs" role="tablist">
+                        <button type="button" role="tab" class="@("res-tab" + (_tab == ListTab.Pinned ? " res-tab-on" : "")) res-tab-pinned" aria-selected="@(_tab == ListTab.Pinned)" @onclick="() => _tab = ListTab.Pinned">釘選 <span>@PinnedRows.Count</span></button>
+                        <button type="button" role="tab" class="@("res-tab" + (_tab == ListTab.Custom ? " res-tab-on" : "")) res-tab-custom" aria-selected="@(_tab == ListTab.Custom)" @onclick="() => _tab = ListTab.Custom">自選 <span>@CustomRows.Count</span></button>
+                        <button type="button" role="tab" class="@("res-tab" + (_tab == ListTab.All ? " res-tab-on" : "")) res-tab-all" aria-selected="@(_tab == ListTab.All)" @onclick="() => _tab = ListTab.All">全部 <span>@_rows.Count</span></button>
+                    </div>
+                    <div class="res-tab-body">
+                        @if (_tab == ListTab.Pinned)
+                        {
+                            <ResourceList Rows="PinnedRows" Store="Store" SelectedId="Selected" OnSelect="Select" Alerts="_alertMap" EmptyText="遊戲裡還沒有釘選的產品。" />
+                        }
+                        else if (_tab == ListTab.Custom)
+                        {
+                            <CustomList AllRows="_rows" ChosenIds="_custom" Store="Store" SelectedId="Selected" OnSelect="Select" Alerts="_alertMap" OnAdd="AddCustomAsync" OnRemove="RemoveCustomAsync" />
+                        }
+                        else
+                        {
+                            <AllResourcesTable Rows="_rows" Store="Store" SelectedId="Selected" IncludeLocked="_includeLocked" IncludeLockedChanged="SetIncludeLocked" OnSelect="Select" Alerts="_alertMap" />
+                        }
+                    </div>
+                </section>
+                <StorageGauges Rows="PinnedRows" Store="Store" SelectedId="Selected" OnSelect="Select" />
             </div>
-        }
 
-        <MudText Typo="Typo.subtitle1" Class="mt-3 mb-1">全部資源</MudText>
-        <div class="res-toolbar">
-            <MudTextField T="string" @bind-Value="_search" Immediate="true" Placeholder="搜尋名稱" Clearable="true"
-                          Variant="Variant.Outlined" Margin="Margin.Dense" Class="res-search" aria-label="搜尋名稱" />
-            <MudSwitch T="bool" @bind-Value="_onlyNegative" Color="Color.Error" Label="只看淨產量為負" />
-            <MudSwitch T="bool" Value="_includeLocked" ValueChanged="SetIncludeLocked" Color="Color.Primary" Label="顯示未解鎖" />
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">@Filtered.Count / @_rows.Count 項</MudText>
+            <div class="res-col res-col-center">
+                @if (Selected is { } id)
+                {
+                    <HistoryCharts ProductId="@id" Name="@NameOf(id)" />
+                }
+            </div>
+
+            <div class="res-col res-col-right">
+                <FactorySummaryPanel Summary="_summary" />
+                @if (Selected is { } flowId)
+                {
+                    <FlowBookPanel ProductId="@flowId" Name="@NameOf(flowId)" />
+                }
+                <TradePanel Rows="_rows" Store="Store" SelectedId="Selected" OnSelect="Select" />
+            </div>
         </div>
 
-        <MudTable Items="Filtered" Dense="true" Hover="true" Elevation="0" Breakpoint="Breakpoint.None" Class="res-table" T="ResourceRow"
-                  RowClass="res-row" OnRowClick="@(args => Select(args.Item!.Id))" FixedHeader="true" Height="calc(100vh - 340px)">
-            <HeaderContent>
-                <MudTh></MudTh>
-                <MudTh><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.Name))">名稱</MudTableSortLabel></MudTh>
-                <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.Quantity))" InitialDirection="SortDirection.Descending">存量</MudTableSortLabel></MudTh>
-                <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.CapacityRatio ?? -1))">容量%</MudTableSortLabel></MudTh>
-                <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.ProducedLastMonth))">上月產出</MudTableSortLabel></MudTh>
-                <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.ConsumedLastMonth))">上月消耗</MudTableSortLabel></MudTh>
-                <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.NetLastMonth))">淨產量</MudTableSortLabel></MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd><img class="res-icon" src="@Store.IconUrl(context.Id)" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /></MudTd>
-                <MudTd>@context.Name@(context.IsUnlocked ? "" : "（未解鎖）")</MudTd>
-                <MudTd Class="res-num">@context.Quantity.ToString("N0")</MudTd>
-                <MudTd Class="@("res-num" + (context.IsNearFull ? " res-warn" : ""))">@(context.CapacityRatio is { } ratio ? ratio.ToString("P0") : "—")</MudTd>
-                <MudTd Class="res-num">@context.ProducedLastMonth.ToString("N0")</MudTd>
-                <MudTd Class="res-num">@context.ConsumedLastMonth.ToString("N0")</MudTd>
-                <MudTd Class="@("res-num" + (context.IsNetNegative ? " res-neg" : ""))">@(context.NetLastMonth > 0 ? "+" : "")@context.NetLastMonth.ToString("N0")</MudTd>
-            </RowTemplate>
-            <NoRecordsContent>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">沒有符合的產品。</MudText>
-            </NoRecordsContent>
-        </MudTable>
-        <MudText Typo="Typo.caption" Class="d-block mud-text-secondary mt-1">
-            存量含運輸中；容量% ＝ 倉庫內數量 ÷ 倉庫容量，超過 90% 標黃。淨產量 ＝ 上月產出 − 上月消耗，負值標紅。上月是遊戲的整個月份。
-        </MudText>
     }
 </div>
 
 @code {
+    private enum ListTab { Pinned, Custom, All }
+
     private string? _selectedId;
-    private string _search = "";
-    private bool _onlyNegative;
+    private ListTab _tab = ListTab.Pinned;
     private bool _includeLocked;
     private List<ResourceRow> _rows = [];
+    private List<string> _custom = [];   // 自選的資源 id（依選擇順序），存在瀏覽器
+    private FactorySummary _summary = ResourceMetrics.Summarize([]);
+    private List<StockAlert> _alerts = [];
+    private Dictionary<string, StockAlert> _alertMap = [];
+
+    private List<ResourceRow> CustomRows
+    {
+        get
+        {
+            var byId = _rows.ToDictionary(r => r.Id);
+            return _custom.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
+        }
+    }
+
+    private async Task AddCustomAsync(string id)
+    {
+        if (_custom.Contains(id))
+            return;
+        _custom = [.. _custom, id];
+        await Storage.SetJsonAsync(StorageKeys.ResourceCustom, _custom);
+    }
+
+    private async Task RemoveCustomAsync(string id)
+    {
+        _custom = _custom.Where(c => c != id).ToList();
+        await Storage.SetJsonAsync(StorageKeys.ResourceCustom, _custom);
+    }
 
     private List<ResourceRow> PinnedRows
     {
@@ -83,17 +114,16 @@
         }
     }
 
-    private List<ResourceRow> Filtered => _rows
-        .Where(r => !_onlyNegative || r.IsNetNegative)
-        .Where(r => string.IsNullOrWhiteSpace(_search) || r.Name.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))
-        .ToList();
+    // 沒有點選過時，預設是第一個釘選的產品，頁面一開始就有圖
+    private string? Selected => _selectedId ?? Store.PinnedIds.FirstOrDefault();
 
-    private string SelectedName => _rows.FirstOrDefault(r => r.Id == _selectedId)?.Name ?? _selectedId ?? "";
+    private string NameOf(string id) => _rows.FirstOrDefault(r => r.Id == id)?.Name ?? id;
 
     protected override async Task OnInitializedAsync()
     {
         Store.Changed += OnStoreChanged;
         Refresh();
+        _custom = await Storage.GetJsonAsync(StorageKeys.ResourceCustom, new List<string>());
         // 位址通常不用設；web_api_start 換了埠時，在瀏覽器 localStorage 設 coiplanner.gameApiBase
         if (!Store.IsRunning)
             Store.UseBaseUrl(await Storage.GetStringAsync(StorageKeys.GameApiBase));
@@ -107,7 +137,15 @@
         Refresh();
     }
 
-    private void Refresh() => _rows = Store.BuildRows(_includeLocked);
+    private void Refresh()
+    {
+        _rows = Store.BuildRows(_includeLocked);
+        // 摘要只看已解鎖的產品，不受「顯示未解鎖」影響
+        _summary = ResourceMetrics.Summarize(_rows);
+        // 存量警報（規則見 StockAlerts）：跑馬燈與清單裡紅底閃爍的列用同一份
+        _alerts = StockAlerts.Evaluate(_rows, Store.RecentHistory);
+        _alertMap = _alerts.ToDictionary(a => a.Row.Id);
+    }
 
     private void OnStoreChanged() => _ = InvokeAsync(() =>
     {

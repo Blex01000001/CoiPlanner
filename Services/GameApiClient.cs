@@ -35,7 +35,8 @@ public sealed class GameApiClient(HttpClient http)
         GetAsync<ProductListResponse>("products" + Query(("pinned", pinned ? "true" : null), ("includeLocked", includeLocked ? "true" : null)), ct);
 
     /// <summary>全部已解鎖產品的目前數量與各期流量。</summary>
-    public Task<StatsResponse> GetStatsAsync(CancellationToken ct = default) => GetAsync<StatsResponse>("products/stats", ct);
+    public Task<StatsResponse> GetStatsAsync(CancellationToken ct = default) =>
+        GetAsync<StatsResponse>("products/stats" + Query(("series", "quantity,stored,storageCapacity,produced,consumed,producedByImport,consumedByExport")), ct);
 
     /// <summary><paramref name="ids"/> 為 null 時是全部已解鎖產品。</summary>
     public Task<HistoryResponse> GetHistoryAsync(
@@ -43,8 +44,9 @@ public sealed class GameApiClient(HttpClient http)
         GetAsync<HistoryResponse>("products/history" + Query(
             ("ids", ids is null ? null : string.Join(',', ids)), ("resolution", resolution), ("series", series), ("count", count.ToString())), ct);
 
-    public Task<SourcesResponse> GetSourcesAsync(IEnumerable<string> ids, string period, CancellationToken ct = default) =>
-        GetAsync<SourcesResponse>("products/sources" + Query(("ids", string.Join(',', ids)), ("period", period)), ct);
+    /// <summary><paramref name="ids"/> 為 null 時是全部已解鎖產品。</summary>
+    public Task<SourcesResponse> GetSourcesAsync(IEnumerable<string>? ids, string period, CancellationToken ct = default) =>
+        GetAsync<SourcesResponse>("products/sources" + Query(("ids", ids is null ? null : string.Join(',', ids)), ("period", period)), ct);
 
     /// <summary>產品圖示網址（瀏覽器直接載入）。<c>v</c> 讓載入新遊戲後重抓；伺服器忽略它。</summary>
     public string IconUrl(string productId, string sessionId) =>

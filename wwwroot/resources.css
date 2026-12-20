@@ -1,0 +1,1122 @@
+/* 資源儀表板（/resources）：整頁滿版（固定在視窗內，左側留給換頁按鈕），內容自己捲動。
+   深色主題只用在這一頁：這裡覆寫 MudBlazor 的色彩變數，裡面的 Mud 元件（表格、開關、輸入框）就跟著變深色，其他頁不受影響。 */
+.res-page {
+    --res-bg: #000000;
+    --res-panel: #04070c;
+    --res-panel-2: #090f19;
+    --res-border: #131d30;
+    --res-text: #cfe3ff;
+    --res-dim: #6f86a8;
+    --res-accent: #f5a524;
+    --res-good: #22c55e;
+    --res-bad: #ef4444;
+    --res-warn: #f5c518;
+    --res-cyan: #38bdf8;
+
+    --mud-palette-surface: var(--res-panel);
+    --mud-palette-background: var(--res-bg);
+    --mud-palette-text-primary: var(--res-text);
+    --mud-palette-text-secondary: var(--res-dim);
+    --mud-palette-lines-default: var(--res-border);
+    --mud-palette-table-lines: var(--res-border);
+    --mud-palette-table-hover: rgba(245, 165, 36, 0.10);
+    --mud-palette-action-default: var(--res-dim);
+    --mud-palette-divider: var(--res-border);
+
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    padding: 0 12px 10px 60px;
+    /* 一整頁不捲動：標頭固定，下面的格線撐滿剩下的高度（窄螢幕才改成可捲動，見檔尾） */
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background: var(--res-bg);
+    color: var(--res-text);
+    font-family: Consolas, "Cascadia Mono", "Microsoft JhengHei", monospace;
+}
+
+.res-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 32px;
+    padding: 12px 4px;
+    border-bottom: 1px solid var(--res-border);
+}
+
+.res-brand {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--res-accent);
+    text-shadow: 0 0 12px rgba(245, 165, 36, 0.35);
+}
+
+.res-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.res-brand-icon {
+    width: 34px !important;
+    height: 34px !important;
+    padding: 5px;
+    border: 1px solid var(--res-accent);
+    background: rgba(245, 165, 36, 0.12);
+    color: var(--res-accent);
+}
+
+.res-stat span {
+    display: block;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    color: var(--res-dim);
+}
+
+.res-stat b {
+    font-size: 1.35rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.res-header-ids {
+    margin-left: auto;
+    font-size: 0.65rem;
+    color: var(--res-dim);
+    text-align: right;
+}
+
+.res-good-text { color: var(--res-good); }
+.res-bad-text { color: var(--res-bad); }
+.res-warn-text { color: var(--res-warn); }
+.res-dim { color: var(--res-dim); }
+
+.res-alert {
+    margin: 10px 0;
+    padding: 10px 14px;
+    border: 1px solid #6b4e08;
+    background: #231a05;
+    color: #f3d98a;
+    font-size: 0.85rem;
+}
+
+.res-code {
+    display: block;
+    margin: 4px 0;
+    padding: 4px 8px;
+    background: #000;
+    color: var(--res-cyan);
+    user-select: all;
+}
+
+.res-empty {
+    padding: 12px;
+    color: var(--res-dim);
+    font-size: 0.85rem;
+}
+
+.res-loading {
+    margin-top: 16px;
+}
+
+.res-note {
+    margin-top: 6px;
+    font-size: 0.7rem;
+    color: var(--res-dim);
+}
+
+/* 主格線：左邊釘選／全部分頁與倉庫負載，中間兩張折線圖，右邊摘要與來源去向。三欄各自撐滿高度，面板內容太多就在面板裡捲動 */
+.res-grid {
+    display: grid;
+    grid-template-columns: minmax(380px, 450px) minmax(0, 1fr) minmax(260px, 540px);
+    gap: 10px;
+    margin-top: 10px;
+    flex: 1;
+    min-height: 0;
+}
+
+.res-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* 窄螢幕放不下三欄：改成單欄，這時整頁才可捲動 */
+@media (max-width: 1100px) {
+    .res-page {
+        overflow-y: auto;
+        display: block;
+    }
+
+    .res-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .res-list-panel {
+        height: 480px;
+    }
+
+    .res-chart-panel {
+        height: 280px;
+        flex: none !important;
+    }
+
+    .res-sources-panel {
+        max-height: 360px;
+    }
+}
+
+.res-panel {
+    display: flex;
+    flex-direction: column;
+    background: var(--res-panel);
+    border: 1px solid var(--res-border);
+    padding: 8px 10px 10px;
+    min-width: 0;
+    min-height: 0;
+}
+
+.res-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+/* 釘選／全部分頁 */
+/* 左欄：下面的倉庫負載高度剛好是兩列圓環（見 .res-gauge-grid），其餘的高度都給上面的清單；內容太多的各自在裡面捲動 */
+.res-list-panel {
+    flex: 1 1 0;
+}
+
+.res-gauges {
+    flex: none;
+}
+
+.res-tabs {
+    display: flex;
+    gap: 2px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--res-border);
+}
+
+.res-tab, .res-range-btn {
+    padding: 4px 14px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--res-dim);
+    font: inherit;
+    font-size: 0.8rem;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+}
+
+.res-tab:hover, .res-range-btn:hover {
+    color: var(--res-text);
+}
+
+.res-tab span {
+    margin-left: 4px;
+    font-size: 0.7rem;
+    opacity: 0.7;
+}
+
+.res-tab-on {
+    color: var(--res-accent);
+    border-bottom-color: var(--res-accent);
+}
+
+.res-tab-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* 時間範圍 */
+.res-range {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 4px;
+}
+
+.res-range-name {
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+
+.res-range-btn {
+    padding: 4px 12px;
+    border: 1px solid var(--res-border);
+    border-bottom-width: 1px;
+    margin-left: 4px;
+}
+
+.res-range-on {
+    color: #000;
+    background: var(--res-accent);
+    border-color: var(--res-accent);
+    font-weight: 700;
+}
+
+.res-chart-panel {
+    flex: 1.3;
+}
+
+.res-chart-panel-small {
+    flex: 1;
+}
+
+.res-panel-title {
+    margin: 0 0 6px;
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    color: var(--res-accent);
+    text-transform: uppercase;
+}
+
+.res-panel-title span {
+    margin-left: 8px;
+    color: var(--res-dim);
+    letter-spacing: 0.05em;
+}
+
+.res-panel-title b {
+    margin-left: 8px;
+    color: var(--res-text);
+    letter-spacing: 0.05em;
+}
+
+/* 釘選與全部共用的清單：欄位固定為 圖示、名稱、存量、淨產量、容量；列矮、字小，一屏放得下比較多項 */
+.res-list {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.res-list-head, .res-item {
+    display: grid;
+    grid-template-columns: 18px 7.2em 66px 62px 84px 40px;
+    align-items: center;
+    gap: 6px;
+    padding: 0 6px;
+}
+
+.res-list-head {
+    padding-bottom: 2px;
+    border-bottom: 1px solid var(--res-border);
+}
+
+.res-list-removable .res-list-head, .res-list-removable .res-item {
+    grid-template-columns: 18px 7.2em 66px 62px 84px 40px 20px;
+}
+
+.res-remove {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--res-dim);
+    font-size: 0.7rem;
+    cursor: pointer;
+}
+
+.res-remove:hover {
+    color: var(--res-bad);
+}
+
+.res-list-head button {
+    padding: 2px 0;
+    border: 0;
+    background: transparent;
+    color: var(--res-accent);
+    font: inherit;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-align: left;
+    cursor: pointer;
+}
+
+.res-list-head button.res-num {
+    text-align: right;
+}
+
+.res-list-head button:hover {
+    color: #fff;
+}
+
+.res-item {
+    min-height: 28px;
+    padding-top: 3px;
+    padding-bottom: 3px;
+    font-size: 0.75rem;
+    line-height: 1.15;
+    cursor: pointer;
+    border-left: 2px solid transparent;
+    border-bottom: 1px solid rgba(28, 42, 68, 0.35);
+}
+
+.res-item:hover {
+    background: rgba(245, 165, 36, 0.08);
+}
+
+.res-selected {
+    border-color: var(--res-accent) !important;
+    background: rgba(245, 165, 36, 0.14);
+}
+
+.res-item-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.res-trend {
+    display: block;
+    width: 100%;
+    height: 16px;
+}
+
+.res-trend-head {
+    color: var(--res-accent);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.res-title-icon {
+    width: 16px;
+    height: 16px;
+    margin-right: 6px;
+    vertical-align: -3px;
+    object-fit: contain;
+}
+
+.res-fill {
+    display: block;
+    height: 5px;
+    background: #0f1a2c;
+}
+
+.res-fill i {
+    display: block;
+    height: 100%;
+    background: var(--res-cyan);
+}
+
+.res-fill i.res-fill-hot {
+    background: var(--res-warn);
+}
+
+.res-icon {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+}
+
+.res-num {
+    text-align: right !important;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 工廠摘要 */
+.res-summary-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.res-summary-grid span {
+    display: block;
+    font-size: 0.6rem;
+    letter-spacing: 0.15em;
+    color: var(--res-dim);
+}
+
+.res-summary-grid b {
+    font-size: 1.6rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.res-summary-grid small {
+    display: block;
+    font-size: 0.6rem;
+    color: var(--res-dim);
+}
+
+/* 倉庫負載圓環 */
+/* 每個小卡固定 --gauge-h 高（圓環＋一行名稱），格線高度剛好兩列；釘選超過兩列的部分在裡面捲動 */
+.res-gauge-grid {
+    --gauge-h: 76px;
+    --gauge-gap: 6px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+    grid-auto-rows: var(--gauge-h);
+    gap: var(--gauge-gap) 4px;
+    height: calc(var(--gauge-h) * 2 + var(--gauge-gap));
+    overflow-y: auto;
+}
+
+.res-gauge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 3px 0;
+    cursor: pointer;
+    font-size: 0.65rem;
+    color: var(--res-dim);
+    text-align: center;
+    border: 1px solid transparent;
+}
+
+.res-gauge > span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.res-gauge.res-selected {
+    border-color: var(--res-accent);
+}
+
+.res-ring {
+    --pct: 0%;
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    align-content: center;
+    gap: 1px;
+    background:
+        radial-gradient(closest-side, var(--res-panel) 74%, transparent 76%),
+        conic-gradient(var(--res-cyan) var(--pct), #0f1a2c 0);
+}
+
+.res-ring-hot {
+    background:
+        radial-gradient(closest-side, var(--res-panel) 74%, transparent 76%),
+        conic-gradient(var(--res-warn) var(--pct), #0f1a2c 0);
+}
+
+.res-ring b {
+    font-size: 0.65rem;
+    line-height: 1;
+    color: var(--res-text);
+}
+
+.res-ring-icon {
+    width: 20px;
+    height: 20px;
+    margin: 0 auto;
+    object-fit: contain;
+}
+
+/* 自選分頁的新增輸入框與搜尋結果 */
+.res-custom-add {
+    position: relative;
+    margin-bottom: 4px;
+}
+
+.res-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 4px 8px;
+    border: 1px solid var(--res-border);
+    background: #000;
+    color: var(--res-text);
+    font: inherit;
+    font-size: 0.8rem;
+}
+
+.res-input:focus {
+    outline: none;
+    border-color: var(--res-accent);
+}
+
+.res-suggest {
+    position: absolute;
+    z-index: 5;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--res-accent);
+    background: #05080d;
+}
+
+.res-suggest-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 8px;
+    border: 0;
+    background: transparent;
+    color: var(--res-text);
+    font: inherit;
+    font-size: 0.8rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.res-suggest-item:hover {
+    background: rgba(245, 165, 36, 0.18);
+}
+
+/* 圖表與來源去向 */
+.res-chart {
+    flex: 1;
+    min-height: 120px;
+    width: 100%;
+}
+
+.res-sources-panel {
+    flex: 1;
+}
+
+.res-sources-title {
+    margin: 6px 0 2px;
+    font-size: 0.75rem;
+}
+
+.res-source-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.75rem;
+}
+
+.res-source-table td {
+    padding: 2px 4px;
+    border-bottom: 1px solid rgba(28, 42, 68, 0.6);
+}
+
+/* 全部資源表 */
+.res-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    margin-bottom: 4px;
+}
+
+.res-search {
+    max-width: 150px;
+}
+
+.res-page .mud-input,
+.res-page .mud-input-outlined-border {
+    color: var(--res-text);
+    border-color: var(--res-border);
+}
+
+.res-page .mud-switch-label,
+.res-page .mud-input-label {
+    color: var(--res-text);
+}
+
+/* 中欄的白色大標題帶資源圖示 */
+.res-name-icon {
+    width: 26px;
+    height: 26px;
+    margin-right: 8px;
+    vertical-align: -6px;
+    object-fit: contain;
+}
+
+.res-range-name {
+    font-size: 1.15rem;
+}
+
+/* 進出口面板 */
+.res-trade-panel {
+    flex: 1;
+}
+
+.res-trade-periods {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 6px;
+}
+
+.res-trade-periods .res-range-btn {
+    margin-left: 0;
+    padding: 2px 10px;
+    font-size: 0.75rem;
+}
+
+.res-trade-section {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    margin-bottom: 4px;
+}
+
+.res-trade-row {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+    padding: 1px 4px;
+    font-size: 0.75rem;
+    line-height: 1.15;
+    cursor: pointer;
+    border-left: 2px solid transparent;
+    border-bottom: 1px solid rgba(28, 42, 68, 0.35);
+}
+
+.res-trade-row:hover {
+    background: rgba(245, 165, 36, 0.08);
+}
+
+/* 存量警報：清單裡那一列紅底閃爍（老派警報風格）。危急閃得快、顏色更亮，警告慢一點、暗一點 */
+@keyframes res-alarm-blink {
+    0%, 49% { background-color: rgba(220, 38, 38, 0.55); }
+    50%, 100% { background-color: rgba(220, 38, 38, 0.05); }
+}
+
+@keyframes res-alarm-blink-critical {
+    0%, 49% { background-color: rgba(255, 30, 30, 0.85); }
+    50%, 100% { background-color: rgba(255, 30, 30, 0.08); }
+}
+
+.res-alarm {
+    animation: res-alarm-blink 1.6s steps(1, end) infinite;
+}
+
+.res-alarm-critical {
+    animation: res-alarm-blink-critical 0.8s steps(1, end) infinite;
+}
+
+/* 使用者設定「減少動態效果」時不閃爍，改成固定的紅底 */
+@media (prefers-reduced-motion: reduce) {
+    .res-alarm, .res-alarm-critical {
+        animation: none;
+        background-color: rgba(220, 38, 38, 0.4);
+    }
+}
+
+/* 最下面的跑馬燈（仿官方儀表板的 newswire） */
+.res-ticker {
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: 12px;
+    height: 28px;
+    margin-top: 8px;
+    padding: 0 8px;
+    overflow: hidden;
+    border: 1px solid var(--res-border);
+    background: var(--res-panel);
+    font-size: 0.75rem;
+}
+
+.res-ticker-alarm {
+    border-color: #7f1d1d;
+}
+
+.res-ticker-label {
+    flex: none;
+    padding: 2px 8px;
+    background: var(--res-accent);
+    color: #000;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+}
+
+.res-ticker-ok {
+    color: var(--res-good);
+}
+
+.res-ticker-viewport {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.res-ticker-track {
+    display: flex;
+    width: max-content;
+    animation: res-ticker-scroll var(--ticker-seconds, 30s) linear infinite;
+}
+
+.res-ticker-viewport:hover .res-ticker-track {
+    animation-play-state: paused;
+}
+
+.res-ticker-set {
+    display: flex;
+    flex: none;
+    gap: 40px;
+    padding-right: 40px;
+}
+
+.res-ticker-item {
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.res-ticker-item:hover {
+    text-decoration: underline;
+}
+
+@keyframes res-ticker-scroll {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .res-ticker-track {
+        animation: none;
+        overflow-x: auto;
+    }
+}
+
+/* 清單工具列（全部分頁）：搜尋框與兩個開關、筆數縮小到塞在同一行 */
+.res-toolbar {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-bottom: 4px;
+    white-space: nowrap;
+}
+
+.res-toolbar .res-search {
+    flex: 1 1 90px;
+    width: auto;
+    min-width: 70px;
+    max-width: 120px;
+    padding: 2px 6px;
+    font-size: 0.7rem;
+}
+
+.res-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.7rem;
+    cursor: pointer;
+    user-select: none;
+}
+
+.res-toggle input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.res-toggle-track {
+    position: relative;
+    flex: none;
+    width: 22px;
+    height: 12px;
+    border-radius: 6px;
+    background: #1a2438;
+    transition: background 0.12s;
+}
+
+.res-toggle-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #8fa6c8;
+    transition: transform 0.12s;
+}
+
+.res-toggle input:checked + .res-toggle-track {
+    background: var(--res-accent);
+}
+
+.res-toggle input:checked + .res-toggle-track.res-toggle-red {
+    background: var(--res-bad);
+}
+
+.res-toggle input:checked + .res-toggle-track::after {
+    transform: translateX(10px);
+    background: #000;
+}
+
+.res-toggle input:focus-visible + .res-toggle-track {
+    outline: 1px solid var(--res-accent);
+}
+
+.res-toolbar .res-count {
+    margin-left: auto;
+    font-size: 0.7rem;
+}
+
+/* 跑馬燈裡資源名稱前的遊戲圖示 */
+.res-ticker-icon {
+    width: 18px;
+    height: 18px;
+    margin-right: 4px;
+    vertical-align: -4px;
+    object-fit: contain;
+}
+
+/* 進出口樹狀圖 */
+.res-trade-chart {
+    flex: 1;
+    min-height: 140px;
+}
+
+.res-trade-legend {
+    flex-basis: 100%;
+    margin-top: 2px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.7rem;
+    color: var(--res-dim);
+}
+
+.res-trade-legend i {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-left: 6px;
+}
+
+.res-legend-import {
+    background: #15803d;
+}
+
+.res-legend-export {
+    background: #b91c1c;
+}
+
+/* 標題旁的「?」：滑鼠移上去（或鍵盤聚焦）顯示說明，多行文字用 \n 換行 */
+.res-help {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    margin-left: 6px;
+    border: 1px solid var(--res-dim);
+    border-radius: 50%;
+    color: var(--res-dim);
+    font-size: 0.6rem;
+    letter-spacing: 0;
+    cursor: help;
+    vertical-align: 1px;
+}
+
+.res-help:hover, .res-help:focus {
+    border-color: var(--res-accent);
+    color: var(--res-accent);
+    outline: none;
+}
+
+.res-help:hover::after, .res-help:focus::after {
+    content: attr(data-tip);
+    position: absolute;
+    z-index: 30;
+    top: 20px;
+    left: -6px;
+    width: 280px;
+    padding: 8px 10px;
+    border: 1px solid var(--res-accent);
+    background: #05080d;
+    color: var(--res-text);
+    font-size: 0.7rem;
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: pre-line;
+    text-align: left;
+}
+
+/* 工廠摘要：2×2 的緊湊小卡（小標籤、大數字、一行說明），小卡之間用細線分隔 */
+.res-summary-grid {
+    gap: 0;
+    border: 1px solid var(--res-border);
+}
+
+.res-summary-cell {
+    min-width: 0;
+    padding: 3px 8px 4px;
+    border-right: 1px solid var(--res-border);
+    border-bottom: 1px solid var(--res-border);
+}
+
+.res-summary-cell:nth-child(2n) {
+    border-right: 0;
+}
+
+.res-summary-cell:nth-child(n + 3) {
+    border-bottom: 0;
+}
+
+.res-summary-cell span {
+    color: var(--res-accent);
+    font-size: 0.6rem;
+}
+
+.res-summary-cell b {
+    display: block;
+    font-size: 1.2rem;
+    line-height: 1.15;
+}
+
+.res-summary-cell small {
+    overflow: hidden;
+    font-size: 0.58rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 產出 / 消耗（上月）：上面一條綠紅橫向長條，下面左右兩欄；產出列淡綠底、消耗列淡紅底 */
+.res-flowbook {
+    flex: 0 1 300px;
+}
+
+.res-flow-ratio {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 0.72rem;
+}
+
+.res-flow-bar {
+    display: flex;
+    height: 8px;
+    background: #7f1d1d;
+}
+
+.res-flow-bar .res-flow-good {
+    display: block;
+    height: 100%;
+    background: #22c55e;
+}
+
+.res-flow-bar .res-flow-bad {
+    display: block;
+    flex: 1;
+    height: 100%;
+    background: #b91c1c;
+}
+
+.res-flow-columns {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+
+.res-flow-col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.res-flow-head {
+    display: flex;
+    justify-content: space-between;
+    padding: 2px 4px;
+    border-bottom: 1px solid var(--res-border);
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+}
+
+.res-flow-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+    padding: 3px 6px;
+    font-size: 0.72rem;
+}
+
+.res-flow-row-good {
+    background: rgba(34, 197, 94, 0.14);
+}
+
+.res-flow-row-bad {
+    background: rgba(239, 68, 68, 0.14);
+}
+
+.res-flow-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.res-flow-row em {
+    flex: none;
+    color: var(--res-dim);
+    font-size: 0.58rem;
+    font-style: normal;
+}
+
+.res-flow-row b {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 工廠摘要再緊湊一點：小卡更矮、數字小一點 */
+.res-summary {
+    padding-top: 5px;
+    padding-bottom: 6px;
+}
+
+.res-summary .res-panel-title {
+    margin-bottom: 3px;
+}
+
+.res-summary-cell {
+    padding: 2px 8px 3px;
+}
+
+.res-summary-cell b {
+    font-size: 1.05rem;
+    line-height: 1.1;
+}
+
+.res-summary-cell span {
+    font-size: 0.58rem;
+    line-height: 1.2;
+}
+
+.res-summary-cell small {
+    font-size: 0.55rem;
+    line-height: 1.2;
+}
+
+.res-flowbook {
+    flex-basis: 260px;
+}

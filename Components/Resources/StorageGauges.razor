@@ -1,0 +1,27 @@
+@using CoiPlanner.Domain.Services
+@using CoiPlanner.Services
+@* 倉庫負載：釘選產品各一個圓環，顯示倉庫內數量占容量的比例；超過 90% 轉黃。 *@
+<section class="res-panel res-gauges">
+    <h3 class="res-panel-title">倉庫負載 <span>釘選產品</span></h3>
+    <div class="res-gauge-grid">
+        @foreach (var row in Rows.Where(r => r.CapacityRatio is not null))
+        {
+            var r = row;
+            var pct = Math.Min(r.CapacityRatio!.Value, 1) * 100;
+            <div class="@("res-gauge" + (r.Id == SelectedId ? " res-selected" : ""))" @onclick="() => OnSelect.InvokeAsync(r.Id)" title="@($"{r.Name}：{r.Stored:N0} / {r.StorageCapacity:N0}")">
+                <div class="@("res-ring" + (r.IsNearFull ? " res-ring-hot" : ""))" style="--pct:@pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%">
+                    <img class="res-ring-icon" src="@Store.IconUrl(r.Id)" alt="" loading="lazy" onerror="this.style.display='none'" />
+                    <b>@r.CapacityRatio.Value.ToString("P0")</b>
+                </div>
+                <span>@r.Name</span>
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ResourceRow> Rows { get; set; } = [];
+    [Parameter, EditorRequired] public ResourceStore Store { get; set; } = null!;
+    [Parameter] public string? SelectedId { get; set; }
+    [Parameter] public EventCallback<string> OnSelect { get; set; }
+}

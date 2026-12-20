@@ -1,50 +1,67 @@
 @using CoiPlanner.Services
-@* 頂部狀態列：遊戲日期、速度、暫停、連線狀態。沒連上時說明怎麼開 Web API，並自動重試（間隔由 ResourceStore 決定）。 *@
-<div class="res-status">
-    @switch (Store.State)
-    {
-        case ConnectionState.Connected:
-            <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled" Icon="@Icons.Material.Filled.Link">已連線</MudChip>
-            @if (Store.Game is { } game)
-            {
-                <span class="res-status-item" title="遊戲日期">📅 @game.Date</span>
-                <span class="res-status-item" title="遊戲速度">⏩ ×@game.Speed.ToString("0.##")</span>
-                @if (game.IsPaused)
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled" Icon="@Icons.Material.Filled.Pause">暫停中</MudChip>
-                }
-                else
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.PlayArrow">執行中</MudChip>
-                }
-            }
-            @if (Store.Server is { OtherOrigins: "getAndPost" })
-            {
-                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined"
-                         title="遊戲目前允許其他網頁送指令；這個頁面只需要讀取">其他網頁可送指令</MudChip>
-            }
-            @if (Store.LastError is { } error)
-            {
-                <span class="res-status-item mud-text-secondary">資料更新失敗：@error</span>
-            }
-            break;
-        case ConnectionState.Connecting:
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.HourglassEmpty">連線中…</MudChip>
-            break;
-        default:
-            <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Filled" Icon="@Icons.Material.Filled.LinkOff">未連線</MudChip>
-            <span class="res-status-item mud-text-secondary">@Store.LastError，自動重試中</span>
-            break;
-    }
-</div>
+@* 頂部狀態列（仿遊戲官方儀表板的標頭）：遊戲日期、tick、速度、運行狀態、連線狀態與場次 id。
+   沒連上時說明怎麼開 Web API，並自動重試（間隔由 ResourceStore 決定）。 *@
+<header class="res-header">
+    <div class="res-brand"><MudIcon Icon="@Icons.Material.Filled.Inventory2" Class="res-brand-icon" />RESOURCE DASHBOARD</div>
+    <div class="res-stat"><span>遊戲日期</span><b>@(Store.Game?.Date ?? "—")</b></div>
+    <div class="res-stat"><span>TICK</span><b>@(Store.Game?.Tick.ToString("N0") ?? "—")</b></div>
+    <div class="res-stat"><span>速度</span><b>@(Store.Game is { } g ? $"▶ ×{g.Speed:0.##}" : "—")</b></div>
+    <div class="res-stat">
+        <span>工廠</span>
+        @if (Store.Game is null)
+        {
+            <b>—</b>
+        }
+        else if (Store.Game.IsPaused)
+        {
+            <b class="res-warn-text">暫停中</b>
+        }
+        else
+        {
+            <b class="res-good-text">運行中</b>
+        }
+    </div>
+    <div class="res-stat">
+        <span>連線</span>
+        @switch (Store.State)
+        {
+            case ConnectionState.Connected:
+                <b class="res-good-text">已連線</b>
+                break;
+            case ConnectionState.Connecting:
+                <b>連線中…</b>
+                break;
+            default:
+                <b class="res-bad-text">未連線</b>
+                break;
+        }
+    </div>
+    <div class="res-header-ids">
+        @if (Store.Game is { } game)
+        {
+            <div>GAME @game.GameId</div>
+            <div>SESSION @game.SessionId</div>
+        }
+        @if (Store.Server is { OtherOrigins: "getAndPost" })
+        {
+            <div class="res-warn-text" title="遊戲目前允許其他網頁送指令；這個頁面只需要讀取">其他網頁可送指令</div>
+        }
+    </div>
+</header>
 
 @if (Store.State == ConnectionState.Disconnected)
 {
-    <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">
+    <div class="res-alert">
+        <b>@Store.LastError，自動重試中。</b>
         請先開啟 Captain of Industry 並載入遊戲。這個頁面是從網站（不是遊戲本身）讀取遊戲資料，需要在遊戲的主控台執行：
+        <code class="res-code">web_api_stop</code>
         <code class="res-code">web_api_start isPersistent:true allowOtherOrigins:true</code>
-        （只讀取，不需要也不要加 <code>allowOtherOriginsPost</code>）。連線位址 @Store.ApiBaseUrl；用 <code>/api/v1/server-info</code> 可以檢查設定。
-    </MudAlert>
+        只讀取，不需要也不要加 <code>allowOtherOriginsPost</code>。連線位址 @Store.ApiBaseUrl；開 <code>/api/v1/server-info</code>，<code>otherOrigins</code> 要是 <code>get</code>。
+    </div>
+}
+else if (Store.LastError is { } error)
+{
+    <div class="res-alert">資料更新失敗：@error</div>
 }
 
 @code {

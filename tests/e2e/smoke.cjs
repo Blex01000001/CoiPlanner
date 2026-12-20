@@ -461,7 +461,7 @@ async function main() {
             await page.waitForSelector(".planner canvas");
         });
 
-        await step("資源儀表板：用 samples/ 的實際回傳假裝遊戲 API；狀態列、釘選卡片、全部資源表（搜尋、只看負值、顯示未解鎖）、點選產品出圖表與來源", async () => {
+        await step("資源儀表板：用 samples/ 的實際回傳假裝遊戲 API；狀態列、釘選清單與工廠摘要、全部資源表（搜尋、只看負值、顯示未解鎖）、點選產品出圖表與來源", async () => {
             await mockGameApi(page);
             await page.click('.app-nav [aria-label="資源儀表板"]');
             const root = page.locator(".res-page");
@@ -469,33 +469,103 @@ async function main() {
             assertEqual(new URL(page.url()).pathname, "/resources", "資源儀表板的網址");
             assertEqual(await page.title(), "資源儀表板 - CoiPlanner", "資源儀表板的頁籤標題");
             await root.getByText("已連線").waitFor();
-            assert((await root.locator(".res-status").innerText()).includes("1852-7-6"), "狀態列應顯示遊戲日期");
-            assert((await root.locator(".res-status").innerText()).includes("暫停中"), "樣本的遊戲是暫停的");
+            assert((await root.locator(".res-header").innerText()).includes("1852-7-6"), "狀態列應顯示遊戲日期");
+            assert((await root.locator(".res-header").innerText()).includes("暫停中"), "樣本的遊戲是暫停的");
 
-            await page.waitForSelector(".res-card");
-            assertEqual(await page.locator(".res-card").count(), 13, "釘選卡片數量（samples/products_pinned.json）");
-            await page.waitForSelector(".res-table tbody tr");
-            assertEqual(await page.locator(".res-table tbody tr").count(), 181, "已解鎖產品數量");
-            assert((await page.locator(".res-table td.res-neg").count()) > 0, "淨產量為負的格子要標紅");
-            assert((await page.locator(".res-table td.res-warn").count()) > 0, "容量超過 90% 的格子要標黃");
+            await page.waitForSelector(".res-item");
+            assertEqual(await page.locator(".res-item").count(), 13, "釘選清單列數（samples/products_pinned.json）");
+            assert((await page.locator(".res-summary").innerText()).includes("庫存總量"), "右上角要有工廠摘要");
+            assertEqual(await page.locator(".res-summary-cell").count(), 4, "工廠摘要是 2×2 共 4 張小卡");
+            await page.locator(".res-flowbook .res-flow-bar").waitFor();
+            assert((await page.locator(".res-flowbook").innerText()).includes("產出 ▲"), "右欄有產出／消耗（上月）橫向長條面板");
+            assert((await page.locator(".res-gauge").count()) > 0, "要有倉庫負載圓環");
+            assert(!(await page.locator(".res-list-head").innerText()).includes("可撐"), "釘選清單沒有「可撐」欄");
+            assert((await root.locator(".res-brand").innerText()).includes("RESOURCE DASHBOARD"), "左上標題是英文");
+            const scrolls = await root.evaluate(e => e.scrollHeight > e.clientHeight + 1);
+            assert(!scrolls, "儀表板應該是一整頁、不可捲動");
+
+            const headers = async () => (await page.locator(".res-list-head button").allInnerTexts()).map(t => t.replace(/ [▲▼]$/, ""));
+            assertEqual(await headers(), ["名稱", "存量", "淨產量", "容量"], "釘選清單的欄位");
+            assertEqual(await page.locator(".res-range-name .res-name-icon").count(), 1, "中間的大標題要帶資源圖示");
+            assertEqual(await page.locator(".res-chart-panel .res-title-icon").count(), 0, "下面的圖表標題不帶圖示");
+            assert((await page.locator(".res-item svg polyline").count()) > 0, "清單要有 120 天庫存的趨勢線");
+            assertEqual(await page.locator(".res-list-head .res-trend-head").innerText(), "120天庫存", "趨勢欄的標題");
+            // 存量警報：mock 讓鐵（危急）與鋼（警告）符合規則；清單那兩列紅底閃爍，最下面的跑馬燈播報
+            assert((await page.locator(".res-item.res-alarm").count()) >= 2, "警報的資源要在清單裡紅底閃爍");
+            assert((await page.locator(".res-item.res-alarm-critical").count()) >= 1, "危急的資源閃得比較快");
+            const ticker = await page.locator(".res-ticker").innerText();
+            assert(ticker.includes("存量警報") && ticker.includes("危急") && ticker.includes("警告"), "跑馬燈要播報危急與警告：" + ticker);
+            // 進出口面板：本月／上月／今年／累計
+            assert((await page.locator(".res-trade-panel").innerText()).includes("進口"), "右下角是進出口面板");
+            await page.waitForSelector(".res-trade-chart canvas");
+            const tiles = await page.evaluate(() => { const o = echarts.getInstanceByDom(document.querySelector(".res-trade-chart")).getOption(); return o.series[0].data.map(g => g.name.split("　")[0] + ":" + g.children.length); });
+            assert(tiles.length > 0, "進出口要畫成樹狀圖：" + JSON.stringify(tiles));
+            const codes = await page.evaluate(() => echarts.getInstanceByDom(document.querySelector(".res-trade-chart")).getOption().series[0].data.map(t => t.code));
+            assert(codes.length > 0 && codes.every(c => /^[A-Z0-9]{3,8}$/.test(c)), "方塊上寫英文縮寫：" + JSON.stringify(codes));
+            assert((await page.locator(".res-trade-panel .res-help").getAttribute("data-tip")).includes("上一期"), "說明放在標題旁的「?」提示裡");
+            assertEqual(await page.locator(".res-trade-panel .res-note").count(), 0, "說明文字不再直接顯示在面板下方");
+            await page.click('.res-trade-panel .res-range-btn:has-text("累計")');
+            await page.locator(".res-trade-panel .res-range-on", { hasText: "累計" }).waitFor();
+            // 下面的倉庫負載剛好兩列圓環，其餘高度都給上面的資源清單；圓環裡有資源圖示
+            const [listH, gaugeH] = await page.evaluate(() => [".res-list-panel", ".res-gauges"].map(s => document.querySelector(s).getBoundingClientRect().height));
+            const share = listH / (listH + gaugeH);
+            assert(share >= 0.7, `資源清單應佔左欄 7 成以上高度（倉庫負載只有兩列的高度）：${share.toFixed(2)}`);
+            const gaugeRows = await page.evaluate(() => new Set([...document.querySelectorAll(".res-gauge")].map(e => Math.round(e.getBoundingClientRect().top))).size);
+            assert(gaugeRows <= 2, `倉庫負載的圓環最多兩列：${gaugeRows}`);
+            assert((await page.locator(".res-ring .res-ring-icon").count()) > 0, "倉庫負載圓環要帶資源圖示");
+            assertEqual(await page.locator(".res-list-panel .res-panel-title").innerText(), "資源清單", "清單區塊有標題");
+
+            // 自選分頁：搜尋並加入、列尾移除，選擇存在瀏覽器
+            await page.click(".res-tab-custom");
+            await page.fill(".res-input", "柴油");
+            await page.click(".res-suggest-item");
+            assertEqual(await page.locator(".res-item").count(), 1, "自選加入一項");
+            assertEqual(await headers(), ["名稱", "存量", "淨產量", "容量"], "自選分頁的欄位也一樣");
+            assertEqual(await page.evaluate(() => localStorage.getItem("coiplanner.resourceCustom")), '["Product_Diesel"]', "自選存在瀏覽器");
+            await page.click(".res-remove");
+            assertEqual(await page.locator(".res-item").count(), 0, "移除後自選是空的");
+
+            await page.click(".res-tab-all");
+            await page.waitForSelector(".res-item");
+            assertEqual(await headers(), ["名稱", "存量", "淨產量", "容量"], "全部分頁的欄位要和釘選一樣");
+            await page.click('.res-list-head button:has-text("名稱")');
+            assert((await page.locator(".res-list-head button").first().innerText()).includes("▼") === false, "名稱欄先由小到大（▲）");
+            assertEqual(await page.locator(".res-item").count(), 181, "已解鎖產品數量");
+            assert((await page.locator(".res-item .res-bad-text").count()) > 0, "淨產量為負的格子要標紅");
+            assert((await page.locator(".res-item .res-warn-text").count()) > 0, "容量超過 90% 的格子要標黃");
 
             await root.getByPlaceholder("搜尋名稱").fill("柴油");
-            assertEqual(await page.locator(".res-table tbody tr").count(), 1, "搜尋「柴油」的結果");
+            assertEqual(await page.locator(".res-item").count(), 1, "搜尋「柴油」的結果");
             await root.getByPlaceholder("搜尋名稱").fill("");
 
             await root.getByLabel("顯示未解鎖").check();
-            assertEqual(await page.locator(".res-table tbody tr").count(), 215, "顯示未解鎖後的產品數量");
+            assertEqual(await page.locator(".res-item").count(), 215, "顯示未解鎖後的產品數量");
             await root.getByLabel("顯示未解鎖").uncheck();
             await root.getByLabel("只看淨產量為負").check();
-            const negative = await page.locator(".res-table tbody tr").count();
+            const negative = await page.locator(".res-item").count();
             assert(negative > 0 && negative < 181, `只看淨產量為負應該只剩一部分：${negative}`);
-            assertEqual(await page.locator(".res-table tbody td.res-num:last-child:not(.res-neg)").count(), 0, "篩選後每一列的淨產量都是負的");
+            assertEqual(await page.locator(".res-item > span:nth-child(4):not(.res-bad-text)").count(), 0, "篩選後每一列的淨產量都是負的");
             await root.getByLabel("只看淨產量為負").uncheck();
 
-            await page.locator(".res-table tbody tr", { hasText: "柴油" }).click();
-            await page.waitForSelector(".res-detail .res-chart canvas");
-            assertEqual(await page.locator(".res-detail .res-chart canvas").count(), 2, "月產出長條圖與日存量折線圖");
-            await page.locator(".res-detail .res-sources").getByText("裝配機").first().waitFor();
+            await page.locator(".res-item", { hasText: "柴油" }).click();
+            await page.waitForSelector(".res-chart canvas");
+            // 中欄四張圖：產出與消耗、歷史存量、每月來源、每月去向
+            assertEqual(await page.locator(".res-col-center canvas").count(), 4, "中欄的四張圖");
+            const stacked = await page.evaluate(() => [2, 3].map(i => echarts.getInstanceByDom(document.querySelectorAll(".res-col-center .res-chart")[i]).getOption().series.map(s => s.name)));
+            assert(stacked[0].length > 0 && stacked[1].length > 0, `每月來源與去向要有堆疊的區段：${JSON.stringify(stacked)}`);
+            // 每月來源與去向依「機器與配方」堆疊：遊戲月份（樣本是 1852-7）的上月明細存進瀏覽器
+            assert((await page.locator(".res-col-center .res-panel-title").nth(2).innerText()).includes("依機器與配方"), "每月來源的標題");
+            const snapshots = await page.evaluate(() => localStorage.getItem("coiplanner.sourceSnapshots"));
+            assert(snapshots !== null && snapshots.includes('"1852-6"'), "每個遊戲月把上月的機器明細存進瀏覽器");
+            assertEqual(await page.locator(".res-range-on").innerText(), "1 年", "預設的時間範圍");
+
+            // 時間範圍：5 種可選，選了存在瀏覽器；兩張圖的標題跟著範圍
+            assertEqual(await page.locator(".res-range-btn").allInnerTexts(), ["30 天", "180 天", "1 年", "5 年", "10 年"], "時間範圍按鈕");
+            await page.click('.res-range-btn:has-text("10 年")');
+            await page.locator(".res-chart-panel .res-panel-title", { hasText: "10 年" }).waitFor();
+            assertEqual(await page.evaluate(() => localStorage.getItem("coiplanner.resourceRange")), "Year10", "範圍存在瀏覽器");
+            await page.click('.res-range-btn:has-text("30 天")');
+            await page.locator(".res-chart-panel .res-panel-title", { hasText: "最近 3 個月" }).waitFor();
         });
 
         await step("資源儀表板：連不上遊戲時顯示未連線與設定說明", async () => {
@@ -697,7 +767,20 @@ async function mockGameApi(p) {
             case "/api/v1/server-info": body = read("server-info"); break;
             case "/api/v1/products": body = q.get("pinned") ? read("products_pinned") : q.get("includeLocked") ? read("products_locked") : read("products"); break;
             case "/api/v1/products/stats": body = read("products_stats"); break;
-            case "/api/v1/products/history": body = q.get("resolution") === "day" ? read("products_history_day") : read("products_history_month"); break;
+            case "/api/v1/products/history":
+                if ((q.get("series") ?? "").startsWith("produced,consumed,quantity")) {
+                    // 警報用的近期月史：讓鐵每月淨消耗 5000（剩約 1 個月，危急）、鋼每月 1000（約 10 個月，警告），存量逐月下降
+                    const d = JSON.parse(read("products_history_month_with_stock"));
+                    const n = Object.values(d.products)[0].produced.length;
+                    for (const [id, consumed, start] of [["Product_Iron", 5000, 20000], ["Product_Steel", 1000, 15000]])
+                        d.products[id] = { produced: Array(n).fill(0), consumed: Array(n).fill(consumed), quantity: Array.from({ length: n }, (_, i) => start - i * 400) };
+                    body = JSON.stringify(d);
+                    break;
+                }
+                body = q.get("resolution") === "day" && q.get("series") === "quantity" && !q.get("ids") ? read("products_trend_120")
+                    : q.get("resolution") === "day" ? read("products_history_day")
+                    : (q.get("series") ?? "").includes("producedBy") ? read("products_history_month_with_stock") : read("products_history_month");
+                break;
             case "/api/v1/products/sources": body = read("products_sources"); break;
             default:
                 // 圖示：1×1 透明 PNG（回 404 會在瀏覽器主控台留下錯誤）

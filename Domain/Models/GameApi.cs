@@ -36,10 +36,15 @@ public sealed record ProductStats(
     double Stored,
     double StorageCapacity,
     double[] Produced,
-    double[] Consumed)
+    double[] Consumed,
+    double[]? ProducedByImport = null,
+    double[]? ConsumedByExport = null)
 {
+    /// <summary>期間的索引（陣列是 [本月, 上月, 今年, 去年, 累計]）。</summary>
     public const int ThisMonth = 0;
     public const int LastMonth = 1;
+    public const int ThisYear = 2;
+    public const int Lifetime = 4;
 }
 
 public sealed record StatsResponse(
