@@ -114,6 +114,58 @@ function create(el) {
                 }),
             }, true);
         },
+        // 進出口樹狀圖：data = { groups: [{ name, kind: "import" | "export", total, items: [{ id, name, value, icon }] }] }
+        // 方塊大小是數量，顏色分進口（綠）與出口（紅），方塊上畫資源圖示、名稱與數量；點方塊回報給 .NET（dotnetRef.OnTileClicked）
+        showTrade(data, dotnetRef) {
+            const tone = { import: "#15803d", export: "#b91c1c" };
+            const rich = { n: { fontSize: 11, color: "#fff", lineHeight: 14 }, q: { fontSize: 10, color: "rgba(255,255,255,0.8)", lineHeight: 12 } };
+            let index = 0;
+            const tree = data.groups.filter(g => g.items.length > 0).map(g => ({
+                name: g.name + "　" + Number(g.total).toLocaleString(),
+                kind: g.kind,
+                children: g.items.map(item => {
+                    const key = "ic" + index++;
+                    rich[key] = { width: 22, height: 22, align: "center", backgroundColor: { image: item.icon } };
+                    return { id: item.id, name: item.name, value: item.value, rk: key, kind: g.kind, itemStyle: { color: tone[g.kind] } };
+                }),
+            }));
+            chart.off("click");
+            chart.on("click", p => { if (p.data && p.data.id && dotnetRef) dotnetRef.invokeMethodAsync("OnTileClicked", p.data.id); });
+            chart.setOption({
+                backgroundColor: "transparent",
+                textStyle: { fontFamily: font },
+                tooltip: {
+                    backgroundColor: "#04070c", borderColor: line, textStyle: { color: "#cfe3ff" }, confine: true,
+                    formatter: p => p.data.id ? `${p.data.name}<br/>${p.data.kind === "import" ? "進口" : "出口"}：<b>${Number(p.value).toLocaleString()}</b>` : p.name,
+                },
+                graphic: tree.length === 0 ? { type: "text", left: "center", top: "middle", style: { text: "這段期間沒有進口或出口", fill: text, fontSize: 13 } } : [],
+                series: tree.length === 0 ? [] : [{
+                    type: "treemap",
+                    data: tree,
+                    left: 0, right: 0, top: 0, bottom: 0,
+                    roam: false,
+                    nodeClick: false,
+                    breadcrumb: { show: false },
+                    squareRatio: 1,
+                    visibleMin: 60,
+                    // 第一層：進口／出口分組（總量顯示在圖外的圖例旁）；第二層：各資源的方塊
+                    levels: [
+                        { itemStyle: { borderColor: "#000", borderWidth: 0, gapWidth: 4 }, upperLabel: { show: false } },
+                        { itemStyle: { borderColor: "#04070c", borderWidth: 1, gapWidth: 1 } },
+                    ],
+                    upperLabel: { show: false },
+                    label: {
+                        show: true,
+                        position: "inside",
+                        align: "center",
+                        verticalAlign: "middle",
+                        overflow: "truncate",
+                        formatter: p => (p.data && p.data.rk) ? `{${p.data.rk}|}\n{n|${p.data.name}}\n{q|${Number(p.value).toLocaleString()}}` : "",
+                        rich,
+                    },
+                }],
+            }, true);
+        },
         dispose() {
             observer.disconnect();
             chart.dispose();

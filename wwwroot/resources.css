@@ -650,6 +650,7 @@
 
 .res-trade-periods {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
     margin-bottom: 6px;
 }
@@ -877,4 +878,35 @@
     margin-right: 4px;
     vertical-align: -4px;
     object-fit: contain;
+}
+
+/* 進出口樹狀圖 */
+.res-trade-chart {
+    flex: 1;
+    min-height: 140px;
+}
+
+.res-trade-legend {
+    flex-basis: 100%;
+    margin-top: 2px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.7rem;
+    color: var(--res-dim);
+}
+
+.res-trade-legend i {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-left: 6px;
+}
+
+.res-legend-import {
+    background: #15803d;
+}
+
+.res-legend-export {
+    background: #b91c1c;
 }

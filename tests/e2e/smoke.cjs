@@ -494,6 +494,9 @@ async function main() {
             assert(ticker.includes("存量警報") && ticker.includes("危急") && ticker.includes("警告"), "跑馬燈要播報危急與警告：" + ticker);
             // 進出口面板：本月／上月／今年／累計
             assert((await page.locator(".res-trade-panel").innerText()).includes("進口"), "右下角是進出口面板");
+            await page.waitForSelector(".res-trade-chart canvas");
+            const tiles = await page.evaluate(() => { const o = echarts.getInstanceByDom(document.querySelector(".res-trade-chart")).getOption(); return o.series[0].data.map(g => g.name.split("　")[0] + ":" + g.children.length); });
+            assert(tiles.some(t => t.startsWith("進口")) || tiles.some(t => t.startsWith("出口")), "進出口要畫成樹狀圖：" + JSON.stringify(tiles));
             await page.click('.res-trade-panel .res-range-btn:has-text("累計")');
             await page.locator(".res-trade-panel .res-range-on", { hasText: "累計" }).waitFor();
             // 下面的倉庫負載剛好兩列圓環，其餘高度都給上面的資源清單；圓環裡有資源圖示
