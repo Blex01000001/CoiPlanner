@@ -131,7 +131,7 @@
 /* 主格線：左邊釘選／全部分頁與倉庫負載，中間兩張折線圖，右邊摘要與來源去向。三欄各自撐滿高度，面板內容太多就在面板裡捲動 */
 .res-grid {
     display: grid;
-    grid-template-columns: minmax(380px, 450px) minmax(0, 1fr) minmax(260px, 440px);
+    grid-template-columns: minmax(380px, 450px) minmax(0, 1fr) minmax(260px, 540px);
     gap: 10px;
     margin-top: 10px;
     flex: 1;
