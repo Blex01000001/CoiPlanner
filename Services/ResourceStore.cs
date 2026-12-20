@@ -10,7 +10,7 @@ public enum ConnectionState { Connecting, Connected, Disconnected }
 /// <c>sessionId</c> 一變（開始或載入遊戲）就丟掉所有快取。頁面離開後輪詢繼續到 <see cref="Stop"/>。
 /// 全部只送 GET。事件在 UI 執行緒（WASM 只有一條）觸發。
 /// </summary>
-public sealed class ResourceStore(GameApiClient api) : IDisposable
+public sealed class ResourceStore(GameApiClient api, SourceSnapshotStore snapshots) : IDisposable
 {
     public static readonly TimeSpan InfoInterval = TimeSpan.FromSeconds(3);
     public static readonly TimeSpan StatsInterval = TimeSpan.FromSeconds(5);
@@ -21,6 +21,7 @@ public sealed class ResourceStore(GameApiClient api) : IDisposable
     private long _statsTick = -1;
     private string? _catalogMonth;
     private string? _historyMonth;
+    private string? _snapshotMonth;
     private bool _statsDirty;
 
     // 詳細頁的快取：鍵含 sessionId 與日期／月份，換遊戲或換日時自然失效
@@ -133,6 +134,18 @@ public sealed class ResourceStore(GameApiClient api) : IDisposable
             _catalogMonth = month;
             _statsDirty = true;
         }
+        // 每個遊戲月記一次「上月」的機器明細（沒記過才會真的向遊戲要）；失敗不影響其他資料
+        if (_snapshotMonth != month)
+        {
+            try
+            {
+                await snapshots.RecordAsync(info, ct);
+                _snapshotMonth = month;
+            }
+            catch (Exception e) when (e is HttpRequestException or TimeoutException or GameApiException or System.Text.Json.JsonException)
+            {
+            }
+        }
         if (_historyMonth != month)
         {
             RecentHistory = await api.GetHistoryAsync(null, "month", "produced,consumed,quantity", ResourceMetrics.RecentMonths, ct);
@@ -213,7 +226,7 @@ public sealed class ResourceStore(GameApiClient api) : IDisposable
         _trendDate = null;
         _trendFetchedAt = DateTime.MinValue;
         Server = null;
-        _catalogMonth = _historyMonth = null;
+        _catalogMonth = _historyMonth = _snapshotMonth = null;
         _statsTick = -1;
         _detailCache.Clear();
     }
@@ -231,6 +244,16 @@ public sealed class ResourceStore(GameApiClient api) : IDisposable
         GameApiJson.ParseDate(date) is { } d ? $"{d.Year}-{d.Month}" : date;
 
     // 詳細頁（點選產品）資料，按需取得並快取
+
+    /// <summary>瀏覽器記下的每月機器明細。</summary>
+    public SourceSnapshotData SourceSnapshots => snapshots.Data;
+
+    /// <summary>本月到目前為止這個產品的明細（誰生產、誰消耗），圖上最後一根長條用；換日才重抓。</summary>
+    public async Task<List<WhoQuantity>> GetThisMonthWhoAsync(string productId, CancellationToken ct = default)
+    {
+        var sources = await CachedAsync($"thisMonth|{productId}", Game?.Date ?? "", () => api.GetSourcesAsync([productId], "thisMonth", ct));
+        return sources.Products.TryGetValue(productId, out var p) ? SourceSnapshotData.ToWho(p, sources.Names) : [];
+    }
 
     /// <summary>
     /// 兩張折線圖（產出與消耗、歷史存量）的資料。30 天的存量用日資料，其他範圍都用月資料（見 <see cref="HistoryRanges"/>）；

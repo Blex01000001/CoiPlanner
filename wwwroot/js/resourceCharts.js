@@ -10,6 +10,26 @@ const categoryColors = {
     "工廠配方": "#38bdf8", "建設": "#f59e0b", "維修": "#fb923c", "農場": "#84cc16", "出口": "#ef4444", "燃料": "#facc15", "丟棄": "#6b7280",
 };
 const line = "#131d30";
+
+// 每月來源／去向堆疊圖的顏色：進口、出口、燃料、建設、未記錄來源有固定顏色；「分類」（沒有機器明細的月份）用分類的顏色但半透明；
+// 其他（機器：配方）依名稱算出穩定的顏色，同一個配方在來源圖與去向圖、不同月份顏色一致
+const whoPalette = ["#38bdf8", "#22c55e", "#f5a524", "#a78bfa", "#f472b6", "#2dd4bf", "#fb923c", "#818cf8", "#facc15", "#4ade80", "#e879f9", "#60a5fa", "#f87171", "#34d399", "#c084fc", "#fbbf24"];
+const fixedColors = { "進口": "#22c55e", "出口": "#ef4444", "燃料": "#facc15", "建設": "#f59e0b", "未記錄來源": "#4b5563" };
+const categorySuffix = "（分類）";
+
+function hash(name) {
+    let h = 0;
+    for (const ch of name) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+    return h;
+}
+
+function seriesStyle(name) {
+    if (name.endsWith(categorySuffix)) {
+        const base = name.slice(0, -categorySuffix.length);
+        return { color: categoryColors[base] ?? "#64748b", opacity: 0.45 };
+    }
+    return { color: fixedColors[name] ?? whoPalette[hash(name) % whoPalette.length], opacity: 1 };
+}
 const font = "Consolas, 'Cascadia Mono', 'Microsoft JhengHei', monospace";
 
 // 透明底（面板自己有底色）、暗色格線
@@ -72,16 +92,26 @@ function create(el) {
             const b = base();
             chart.setOption({
                 ...b,
-                color: data.series.map(s => categoryColors[s.name] ?? "#64748b"),
-                legend: { ...b.legend, data: data.series.map(s => s.name), top: 0, right: 0, itemWidth: 10, itemHeight: 8, textStyle: { color: text, fontSize: 10 } },
-                tooltip: { ...b.tooltip, trigger: "axis", axisPointer: { type: "shadow" }, confine: true },
-                grid: { left: 52, right: 8, top: 28, bottom: 24 },
+                legend: { type: "scroll", data: data.series.map(s => s.name), top: 0, left: 8, right: 8, itemWidth: 10, itemHeight: 8, textStyle: { color: text, fontSize: 10 }, pageTextStyle: { color: text }, pageIconColor: text },
+                // 滑鼠移到某個月：只列出這個月有數量的區段，大的在前（機器配方很多時不會塞滿整個畫面）
+                tooltip: {
+                    ...b.tooltip, trigger: "axis", axisPointer: { type: "shadow" }, confine: true,
+                    formatter: ps => {
+                        const rows = ps.filter(p => p.value > 0).sort((a, c) => c.value - a.value).slice(0, 12);
+                        if (rows.length === 0) return ps[0] ? ps[0].axisValueLabel + "<br/>沒有資料" : "";
+                        return ps[0].axisValueLabel + "<br/>" + rows.map(p => p.marker + p.seriesName + "：<b>" + Number(p.value).toLocaleString() + "</b>").join("<br/>");
+                    },
+                },
+                grid: { left: 52, right: 8, top: 40, bottom: 24 },
                 xAxis: { type: "category", data: data.labels, ...categoryAxis },
                 yAxis: { type: "value", ...axisStyle },
                 graphic: data.series.length === 0
                     ? { type: "text", left: "center", top: "middle", style: { text: "這段期間沒有資料", fill: text, fontSize: 13 } }
                     : [],
-                series: data.series.map(s => ({ name: s.name, type: "bar", stack: data.kind, data: s.values, emphasis: { focus: "series" } })),
+                series: data.series.map(s => {
+                    const style = seriesStyle(s.name);
+                    return { name: s.name, type: "bar", stack: data.kind, data: s.values, itemStyle: { color: style.color, opacity: style.opacity }, emphasis: { focus: "series" } };
+                }),
             }, true);
         },
         dispose() {

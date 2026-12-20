@@ -1,4 +1,5 @@
 @using CoiPlanner.Domain.Services
+@using CoiPlanner.Domain.Models
 @using CoiPlanner.Services
 @implements IAsyncDisposable
 @inject ResourceStore Store
@@ -37,14 +38,15 @@
     <div class="res-chart" @ref="_stockEl"></div>
 </section>
 
-@* 每月來源與去向：每個月一根堆疊長條，分類見 FlowCategories（進口、出口、維修都在裡面） *@
+@* 每月來源與去向：每個月一根堆疊長條，依「哪台機器跑哪個配方」堆疊（進口、出口、燃料也各一段）。
+   遊戲 API 沒有每個月的機器明細，所以瀏覽器每個遊戲月記一次（見 SourceSnapshotStore）；沒有記錄的月份退回分類。 *@
 <section class="res-panel res-chart-panel res-chart-panel-small">
-    <h3 class="res-panel-title">每月來源 <b>@Name</b> <span>@HistoryRanges.Label(_range)，依來源分類</span></h3>
+    <h3 class="res-panel-title">每月來源 <b>@Name</b> <span>@HistoryRanges.Label(_range)，依機器與配方 @(WhoNote)</span></h3>
     <div class="res-chart" @ref="_originsEl"></div>
 </section>
 
 <section class="res-panel res-chart-panel res-chart-panel-small">
-    <h3 class="res-panel-title">每月去向 <b>@Name</b> <span>@HistoryRanges.Label(_range)，依用途分類</span></h3>
+    <h3 class="res-panel-title">每月去向 <b>@Name</b> <span>@HistoryRanges.Label(_range)，依機器與配方 @(WhoNote)</span></h3>
     <div class="res-chart" @ref="_sinksEl"></div>
 </section>
 
@@ -62,6 +64,16 @@
     private IJSObjectReference? _origins;
     private IJSObjectReference? _sinks;
     private HistoryView? _view;
+    private WhoChart? _who;
+
+    // 標題旁的說明：哪些月份沒有機器明細（改顯示分類，名稱後面有「（分類）」）、從哪個月開始有記錄
+    private string WhoNote => _who switch
+    {
+        null => "",
+        { FirstRecordedMonth: null } => "。尚未記錄機器明細，改顯示分類（名稱後面有「（分類）」）",
+        { MonthsWithoutBreakdown: > 0 } w => $"。{w.FirstRecordedMonth} 起有機器明細，更早的 {w.MonthsWithoutBreakdown} 個月顯示分類（名稱後面有「（分類）」）",
+        _ => "",
+    };
     private HistoryRange _range = HistoryRanges.Default;
     private string? _error;
     private string? _loadedKey;
@@ -89,6 +101,16 @@
         try
         {
             _view = await Store.GetHistoryViewAsync(ProductId, _range, _cts.Token);
+            // 當月（圖上最後一根）用即時的本月明細；讀不到就退回分類
+            List<WhoQuantity>? live = null;
+            try
+            {
+                live = await Store.GetThisMonthWhoAsync(ProductId, _cts.Token);
+            }
+            catch (Exception e) when (e is HttpRequestException or TimeoutException or GameApiException or System.Text.Json.JsonException)
+            {
+            }
+            _who = MonthlyWho.Build(_view, Store.SourceSnapshots, ProductId, SourceSnapshotData.CurrentMonth(Store.Game?.Date ?? ""), live);
             _error = null;
             _dirty = true;
         }
@@ -121,11 +143,11 @@
             _origins = await _module.InvokeAsync<IJSObjectReference>("createChart", _originsEl);
             _sinks = await _module.InvokeAsync<IJSObjectReference>("createChart", _sinksEl);
         }
-        if (!_dirty || _view is null || _flows is null || _stock is null || _origins is null || _sinks is null)
+        if (!_dirty || _view is null || _who is null || _flows is null || _stock is null || _origins is null || _sinks is null)
             return;
         _dirty = false;
-        await _origins.InvokeVoidAsync("showStacked", new { labels = _view.FlowLabels, series = _view.Origins.Select(s => new { name = s.Name, values = s.Values }), kind = "origins" });
-        await _sinks.InvokeVoidAsync("showStacked", new { labels = _view.FlowLabels, series = _view.Sinks.Select(s => new { name = s.Name, values = s.Values }), kind = "sinks" });
+        await _origins.InvokeVoidAsync("showStacked", new { labels = _view.FlowLabels, series = _who.Origins.Select(s => new { name = s.Name, values = s.Values }), kind = "origins" });
+        await _sinks.InvokeVoidAsync("showStacked", new { labels = _view.FlowLabels, series = _who.Sinks.Select(s => new { name = s.Name, values = s.Values }), kind = "sinks" });
         await _flows.InvokeVoidAsync("showFlows", new { labels = _view.FlowLabels, produced = _view.Produced, consumed = _view.Consumed });
         await _stock.InvokeVoidAsync("showStock", new { labels = _view.StockLabels, quantity = _view.Quantity, stored = _view.Stored });
     }

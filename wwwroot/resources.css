@@ -619,29 +619,6 @@
     color: var(--res-text);
 }
 
-/* 清單工具列：搜尋框與兩個開關的字一樣大（0.8rem），不用 MudBlazor 預設的 1rem */
-.res-toolbar .mud-input-slot,
-.res-toolbar input,
-.res-toolbar .mud-input-label,
-.res-toolbar .mud-switch-label,
-.res-toolbar .mud-typography {
-    font-size: 0.8rem !important;
-    font-family: inherit !important;
-}
-
-.res-toolbar input::placeholder {
-    font-size: 0.8rem;
-}
-
-.res-toolbar .mud-input-outlined .mud-input-slot {
-    padding: 4px 8px !important;
-    height: auto !important;
-}
-
-.res-toolbar .mud-switch {
-    margin: 0;
-}
-
 /* 中欄的白色大標題帶資源圖示 */
 .res-name-icon {
     width: 26px;
@@ -803,4 +780,81 @@
         animation: none;
         overflow-x: auto;
     }
+}
+
+/* 清單工具列（全部分頁）：搜尋框與兩個開關、筆數縮小到塞在同一行 */
+.res-toolbar {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-bottom: 4px;
+    white-space: nowrap;
+}
+
+.res-toolbar .res-search {
+    flex: 1 1 90px;
+    width: auto;
+    min-width: 70px;
+    max-width: 120px;
+    padding: 2px 6px;
+    font-size: 0.7rem;
+}
+
+.res-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.7rem;
+    cursor: pointer;
+    user-select: none;
+}
+
+.res-toggle input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.res-toggle-track {
+    position: relative;
+    flex: none;
+    width: 22px;
+    height: 12px;
+    border-radius: 6px;
+    background: #1a2438;
+    transition: background 0.12s;
+}
+
+.res-toggle-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #8fa6c8;
+    transition: transform 0.12s;
+}
+
+.res-toggle input:checked + .res-toggle-track {
+    background: var(--res-accent);
+}
+
+.res-toggle input:checked + .res-toggle-track.res-toggle-red {
+    background: var(--res-bad);
+}
+
+.res-toggle input:checked + .res-toggle-track::after {
+    transform: translateX(10px);
+    background: #000;
+}
+
+.res-toggle input:focus-visible + .res-toggle-track {
+    outline: 1px solid var(--res-accent);
+}
+
+.res-toolbar .res-count {
+    margin-left: auto;
+    font-size: 0.7rem;
 }

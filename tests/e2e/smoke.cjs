@@ -540,7 +540,11 @@ async function main() {
             // 中欄四張圖：產出與消耗、歷史存量、每月來源、每月去向
             assertEqual(await page.locator(".res-col-center canvas").count(), 4, "中欄的四張圖");
             const stacked = await page.evaluate(() => [2, 3].map(i => echarts.getInstanceByDom(document.querySelectorAll(".res-col-center .res-chart")[i]).getOption().series.map(s => s.name)));
-            assert(stacked[0].length > 0 && stacked[1].length > 0, `每月來源與去向要有分類：${JSON.stringify(stacked)}`);
+            assert(stacked[0].length > 0 && stacked[1].length > 0, `每月來源與去向要有堆疊的區段：${JSON.stringify(stacked)}`);
+            // 每月來源與去向依「機器與配方」堆疊：遊戲月份（樣本是 1852-7）的上月明細存進瀏覽器
+            assert((await page.locator(".res-col-center .res-panel-title").nth(2).innerText()).includes("依機器與配方"), "每月來源的標題");
+            const snapshots = await page.evaluate(() => localStorage.getItem("coiplanner.sourceSnapshots"));
+            assert(snapshots !== null && snapshots.includes('"1852-6"'), "每個遊戲月把上月的機器明細存進瀏覽器");
             assertEqual(await page.locator(".res-range-on").innerText(), "1 年", "預設的時間範圍");
 
             // 時間範圍：5 種可選，選了存在瀏覽器；兩張圖的標題跟著範圍

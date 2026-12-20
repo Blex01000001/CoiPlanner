@@ -328,6 +328,88 @@ public class ResourceMetricsTests
     }
 
     [Fact]
+    public void SourceSnapshots_AddMonth_StoresPerProductSegmentsWithSharedLabels()
+    {
+        var sources = Sample<SourcesResponse>("products_sources.json");
+        var data = new SourceSnapshotData { GameId = "g" };
+
+        data.AddMonth("1852-6", sources);
+
+        var iron = data.Get("1852-6", "Product_Iron")!;
+        Assert.Contains(iron, w => w.Label.Contains("：") && w.Produced == 360 && w.Consumed == 0);   // 金属铸造机：铁水 → 铁
+        Assert.Contains(iron, w => w.Consumed == 360 && w.Produced == 0);
+        Assert.Equal(data.Labels.Count, data.Labels.Distinct().Count());   // 標籤只存一份
+        Assert.Null(data.Get("1852-5", "Product_Iron"));   // 沒有記錄的月份
+        Assert.Equal("1852-6", data.FirstMonth);
+    }
+
+    [Fact]
+    public void SourceSnapshots_RowsShortOfTotal_AddsUnrecorded_AndSurvivesJsonRoundTrip()
+    {
+        var sources = new SourcesResponse("1-1-1", 1, "lastMonth", new()
+        {
+            ["P"] = new ProductSources(
+                new SourceSide(100, [new SourceRow("recipe", 60, "R", "M", null)]),
+                new SourceSide(5, [new SourceRow("export", 5, null, null, null)])),
+        }, new() { ["R"] = "配方", ["M"] = "機器" }, []);
+        var data = new SourceSnapshotData { GameId = "g" };
+        data.AddMonth("5-3", sources);
+
+        var again = System.Text.Json.JsonSerializer.Deserialize<SourceSnapshotData>(System.Text.Json.JsonSerializer.Serialize(data))!;
+        var who = again.Get("5-3", "P")!;
+
+        Assert.Equal("g", again.GameId);
+        Assert.Contains(who, w => w.Label == "機器：配方" && w.Produced == 60);
+        Assert.Contains(who, w => w.Label == SourceSnapshotData.UnrecordedLabel && w.Produced == 40);
+        Assert.Contains(who, w => w.Label == "出口" && w.Consumed == 5);
+    }
+
+    [Fact]
+    public void SourceSnapshots_OldMonthsArePruned()
+    {
+        var empty = new SourcesResponse("1-1-1", 1, "lastMonth", [], [], []);
+        var data = new SourceSnapshotData();
+
+        for (var i = 0; i < SourceSnapshotData.MaxMonths + 5; i++)
+            data.AddMonth($"{1850 + i / 12}-{i % 12 + 1}", empty);
+
+        Assert.Equal(SourceSnapshotData.MaxMonths, data.Months.Count);
+        Assert.False(data.HasMonth("1850-1"));
+    }
+
+    [Theory]
+    [InlineData("1858-5-1", "1858-4")]
+    [InlineData("1858-1-20", "1857-12")]
+    [InlineData("1-1-5", null)]
+    [InlineData("abc", null)]
+    public void SourceSnapshots_PreviousMonth_RollsOverYear(string date, string? expected) =>
+        Assert.Equal(expected, SourceSnapshotData.PreviousMonth(date));
+
+    [Fact]
+    public void MonthlyWho_UsesSnapshotsThenLiveThisMonth_AndFallsBackToCategories()
+    {
+        var view = new HistoryView(
+            ["1858-3", "1858-4", "1858-5"], [10, 20, 5], [8, 20, 3], ["1858-3", "1858-4", "1858-5"], [0, 0, 0], [0, 0, 0],
+            [new CategorySeries("建築生產", [10, 20, 5])], [new CategorySeries("工廠配方", [8, 20, 3])]);
+        var data = new SourceSnapshotData();
+        data.AddMonth("1858-4", new SourcesResponse("1-1-1", 1, "lastMonth", new()
+        {
+            ["P"] = new ProductSources(new SourceSide(20, [new SourceRow("recipe", 20, "R", "M", null)]), new SourceSide(0, [])),
+        }, new() { ["R"] = "配方", ["M"] = "裝配機 IV" }, []));
+        List<WhoQuantity> live = [new WhoQuantity("裝配機 IV：配方", 5, 0), new WhoQuantity("出口", 0, 3)];
+
+        var chart = MonthlyWho.Build(view, data, "P", "1858-5", live);
+
+        var origin = chart.Origins.Single(s => s.Name == "裝配機 IV：配方");
+        Assert.Equal([0.0, 20.0, 5.0], origin.Values);                          // 3 月沒有快照→分類；4 月快照；5 月即時
+        Assert.Equal([10.0, 0.0, 0.0], chart.Origins.Single(s => s.Name == "建築生產" + MonthlyWho.CategorySuffix).Values);
+        Assert.Equal("出口", chart.Sinks.Single(s => s.Name == "出口").Name);
+        Assert.Equal(1, chart.MonthsWithoutBreakdown);
+        Assert.Equal("1858-4", chart.FirstRecordedMonth);
+        Assert.StartsWith("建築生產", chart.Origins[0].Name);                      // 分類在最底下
+    }
+
+    [Fact]
     public void ServerInfo_AllowsOtherOrigins_OnlyForGetModes()
     {
         Assert.False(new ServerInfo("1-1-1", 1, 3073, "none").AllowsOtherOrigins);

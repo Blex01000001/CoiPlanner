@@ -3,11 +3,16 @@
 @* 「全部」分頁：全部資源。欄位和「釘選」分頁一樣（見 ResourceList）；可搜尋、只看淨產量為負、顯示未解鎖。
    篩選狀態在這個元件；「顯示未解鎖」要重建資料列，所以通知頁面。 *@
 <div class="res-toolbar">
-    <MudTextField T="string" @bind-Value="_search" Immediate="true" Placeholder="搜尋名稱" Clearable="true"
-                  Variant="Variant.Outlined" Margin="Margin.Dense" Class="res-search" aria-label="搜尋名稱" />
-    <MudSwitch T="bool" @bind-Value="_onlyNegative" Color="Color.Error" Label="只看淨產量為負" />
-    <MudSwitch T="bool" Value="IncludeLocked" ValueChanged="IncludeLockedChanged" Color="Color.Warning" Label="顯示未解鎖" />
-    <span class="res-dim">@Filtered.Count / @Rows.Count 項</span>
+    <input class="res-input res-search" type="text" placeholder="搜尋名稱" aria-label="搜尋名稱" @bind="_search" @bind:event="oninput" />
+    <label class="res-toggle">
+        <input type="checkbox" checked="@_onlyNegative" @onchange="e => _onlyNegative = (bool)e.Value!" />
+        <span class="res-toggle-track res-toggle-red"></span> 只看淨產量為負
+    </label>
+    <label class="res-toggle">
+        <input type="checkbox" checked="@IncludeLocked" @onchange="e => IncludeLockedChanged.InvokeAsync((bool)e.Value!)" />
+        <span class="res-toggle-track"></span> 顯示未解鎖
+    </label>
+    <span class="res-dim res-count">@Filtered.Count/@Rows.Count</span>
 </div>
 
 <ResourceList Rows="Filtered" Store="Store" SelectedId="SelectedId" OnSelect="OnSelect" Alerts="Alerts" InitialSortByQuantity="true" />
