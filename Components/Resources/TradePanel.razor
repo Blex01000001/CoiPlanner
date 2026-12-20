@@ -3,6 +3,7 @@
 @using CoiPlanner.Services
 @implements IAsyncDisposable
 @inject IJSRuntime JS
+@inject BrowserStorage Storage
 @* 右欄下方：進出口樹狀圖。方塊大小是這段期間的進口量或出口量，顏色分進口（綠）與出口（紅），方塊上有資源圖示、名稱與數量；
    進口與出口的方塊混在同一張圖裡，依大小由大到小排（左上最大）。點方塊就選取該資源。
    資料來自 stats 的 producedByImport、consumedByExport（沒有金額）；期間可選本月、上月、今年、累計。
@@ -17,7 +18,8 @@
             var p = period;
             <button type="button" class="@("res-range-btn" + (p == _period ? " res-range-on" : ""))" @onclick="() => SetPeriod(p)">@label</button>
         }
-        <span class="res-trade-legend"><i class="res-legend-import"></i>進口 @((_snapshot?.ImportTotal ?? 0).ToString("N0")) <i class="res-legend-export"></i>出口 @((_snapshot?.ExportTotal ?? 0).ToString("N0"))</span>
+        <span class="res-trade-legend" title="樹狀圖每 60 秒更新一次；再按一次目前的期間會馬上更新"><i class="res-legend-import"></i>進口 @((_snapshot?.ImportTotal ?? 0).ToString("N0")) <i class="res-legend-export"></i>出口 @((_snapshot?.ExportTotal ?? 0).ToString("N0"))
+            <em class="res-trade-updated">更新 @_snapshotAt.ToLocalTime().ToString("HH:mm:ss")</em></span>
     </div>
     <div class="res-chart res-trade-chart" @ref="_chartEl"></div>
 </section>
@@ -70,16 +72,26 @@
 
     private string PeriodLabel => Periods.First(p => p.Period == _period).Label;
 
+    // 期間存在瀏覽器：離開頁面再回來、整頁重新畫過，都還是你選的期間（不會跳回「上月」）
+    protected override async Task OnInitializedAsync()
+    {
+        var saved = await Storage.GetJsonAsync(StorageKeys.ResourceTradePeriod, ProductStats.LastMonth);
+        if (Periods.Any(p => p.Period == saved))
+            _period = saved;
+    }
+
     protected override void OnParametersSet()
     {
         if (_snapshot is null || DateTime.UtcNow - _snapshotAt >= RefreshInterval)
             TakeSnapshot();
     }
 
+    // 按期間按鈕：換期間，或再按一次目前的期間＝馬上用最新的資料重畫（平常每 60 秒才自動更新一次）
     private void SetPeriod(int period)
     {
         _period = period;
         TakeSnapshot();
+        _ = Storage.SetJsonAsync(StorageKeys.ResourceTradePeriod, period).AsTask();
     }
 
     // 進口與出口的方塊合在一起，大的在前（同樣大小依名稱，順序固定）

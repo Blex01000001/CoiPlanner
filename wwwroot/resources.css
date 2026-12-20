@@ -1176,3 +1176,14 @@
 .res-flow-row-bad {
     background: linear-gradient(90deg, rgba(239, 68, 68, 0.38) var(--share, 0%), rgba(239, 68, 68, 0.08) var(--share, 0%));
 }
+
+.res-trade-updated {
+    margin-left: auto;
+    color: var(--res-dim);
+    font-size: 0.65rem;
+    font-style: normal;
+}
+
+.res-trade-legend {
+    width: 100%;
+}

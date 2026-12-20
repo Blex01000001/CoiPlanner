@@ -27,6 +27,9 @@ public static class StorageKeys
     /// <summary>資源儀表板：自選分頁的資源 id（依選擇順序的 JSON 字串陣列）。</summary>
     public const string ResourceCustom = "coiplanner.resourceCustom";
 
+    /// <summary>資源儀表板：進出口樹狀圖選的期間（<c>ProductStats</c> 的期間索引：0 本月、1 上月、2 今年、4 累計）。</summary>
+    public const string ResourceTradePeriod = "coiplanner.resourceTradePeriod";
+
     /// <summary>資源儀表板：圖表選的時間範圍（<c>HistoryRange</c> 的名稱）。</summary>
     public const string ResourceRange = "coiplanner.resourceRange";
 
