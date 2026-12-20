@@ -120,6 +120,7 @@ public class ResourceMetricsTests
         Assert.Equal(stats.Products.Values.Sum(s => s.Quantity), summary.UnitsInStock);
         Assert.Equal(stats.Products.Count, summary.UnlockedProducts);   // 未解鎖的不算
         Assert.Equal(stats.Products.Values.Sum(s => s.Produced[4]), summary.LifetimeOutput);
+        Assert.Equal(stats.Products.Values.Sum(s => s.Produced[3]), summary.LastYearOutput);
         Assert.Equal(summary.Stored / summary.StorageCapacity, summary.StorageLoad);
         Assert.InRange(summary.ActiveProducts, 1, summary.UnlockedProducts);
     }

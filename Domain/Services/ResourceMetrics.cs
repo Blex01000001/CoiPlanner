@@ -21,7 +21,8 @@ public sealed record ResourceRow(
     double[]? ImportedByPeriod = null,
     double[]? ExportedByPeriod = null,
     double? ImportedMonthBefore = null,
-    double? ExportedMonthBefore = null)
+    double? ExportedMonthBefore = null,
+    double ProducedLastYear = 0)
 {
     /// <summary>上月淨產量為負（消耗比產出多）。</summary>
     public bool IsNetNegative => NetLastMonth < 0;
@@ -39,7 +40,8 @@ public sealed record FactorySummary(
     int ActiveProducts,
     int UnlockedProducts,
     int NetNegativeProducts,
-    double LifetimeOutput);
+    double LifetimeOutput,
+    double LastYearOutput);
 
 /// <summary>由 stats（與 history）算出資源表。不碰 HTTP 與畫面。</summary>
 public static class ResourceMetrics
@@ -113,7 +115,8 @@ public static class ResourceMetrics
             stats.ProducedByImport,
             stats.ConsumedByExport,
             MonthBefore(recentHistory, product.Id, "producedByImport"),
-            MonthBefore(recentHistory, product.Id, "consumedByExport"));
+            MonthBefore(recentHistory, product.Id, "consumedByExport"),
+            At(stats.Produced, 3));
     }
 
     /// <summary>
@@ -200,7 +203,8 @@ public static class ResourceMetrics
             unlocked.Count(r => r.ProducedLastMonth > 0 || r.ConsumedLastMonth > 0),
             unlocked.Count,
             unlocked.Count(r => r.IsNetNegative),
-            unlocked.Sum(r => r.ProducedLifetime));
+            unlocked.Sum(r => r.ProducedLifetime),
+            unlocked.Sum(r => r.ProducedLastYear));
     }
 
     private static double At(double[] values, int index) => index < values.Length ? values[index] : 0;

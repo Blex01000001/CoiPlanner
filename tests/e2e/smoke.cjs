@@ -475,6 +475,9 @@ async function main() {
             await page.waitForSelector(".res-item");
             assertEqual(await page.locator(".res-item").count(), 13, "釘選清單列數（samples/products_pinned.json）");
             assert((await page.locator(".res-summary").innerText()).includes("庫存總量"), "右上角要有工廠摘要");
+            assertEqual(await page.locator(".res-summary-cell").count(), 4, "工廠摘要是 2×2 共 4 張小卡");
+            await page.locator(".res-flowbook .res-flow-bar").waitFor();
+            assert((await page.locator(".res-flowbook").innerText()).includes("產出 ▲"), "右欄有產出／消耗（上月）橫向長條面板");
             assert((await page.locator(".res-gauge").count()) > 0, "要有倉庫負載圓環");
             assert(!(await page.locator(".res-list-head").innerText()).includes("可撐"), "釘選清單沒有「可撐」欄");
             assert((await root.locator(".res-brand").innerText()).includes("RESOURCE DASHBOARD"), "左上標題是英文");

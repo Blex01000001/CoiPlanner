@@ -59,6 +59,10 @@
 
             <div class="res-col res-col-right">
                 <FactorySummaryPanel Summary="_summary" />
+                @if (Selected is { } flowId)
+                {
+                    <FlowBookPanel ProductId="@flowId" Name="@NameOf(flowId)" />
+                }
                 <TradePanel Rows="_rows" Store="Store" SelectedId="Selected" OnSelect="Select" />
             </div>
         </div>

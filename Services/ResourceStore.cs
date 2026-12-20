@@ -255,6 +255,13 @@ public sealed class ResourceStore(GameApiClient api, SourceSnapshotStore snapsho
         return sources.Products.TryGetValue(productId, out var p) ? SourceSnapshotData.ToWho(p, sources.Names) : [];
     }
 
+    /// <summary>上月這個產品的明細（誰生產、誰消耗），給右欄的產出／消耗面板用；一個遊戲月才重抓。</summary>
+    public async Task<List<WhoQuantity>> GetLastMonthWhoAsync(string productId, CancellationToken ct = default)
+    {
+        var sources = await CachedAsync($"lastMonth|{productId}", MonthKey(Game?.Date ?? ""), () => api.GetSourcesAsync([productId], "lastMonth", ct));
+        return sources.Products.TryGetValue(productId, out var p) ? SourceSnapshotData.ToWho(p, sources.Names) : [];
+    }
+
     /// <summary>
     /// 兩張折線圖（產出與消耗、歷史存量）的資料。30 天的存量用日資料，其他範圍都用月資料（見 <see cref="HistoryRanges"/>）；
     /// 日資料換日才重抓，月資料換月才重抓。

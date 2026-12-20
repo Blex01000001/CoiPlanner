@@ -1,18 +1,28 @@
 @using CoiPlanner.Domain.Services
-@* 工廠摘要（右上角）：全部已解鎖產品加總。數量不分單位直接相加，和遊戲官方儀表板一樣。 *@
+@* 工廠摘要（右上角，仿遊戲官方的 Factory Summary）：2×2 的小卡，每張小卡上面是小標籤、中間是大數字、下面是一行說明。
+   全部已解鎖產品加總；數量不分單位直接相加，和官方一樣。 *@
 <section class="res-panel res-summary">
-    <h3 class="res-panel-title">工廠摘要</h3>
+    <h3 class="res-panel-title">工廠摘要 <span>已解鎖全部資源</span></h3>
     <div class="res-summary-grid">
-        <div><span>庫存總量</span><b>@Summary.UnitsInStock.ToString("N0")</b></div>
-        <div><span>累計產出</span><b>@Summary.LifetimeOutput.ToString("N0")</b></div>
-        <div>
+        <div class="res-summary-cell">
+            <span>庫存總量</span>
+            <b>@Summary.UnitsInStock.ToString("N0")</b>
+            <small>淨產量為負 @Summary.NetNegativeProducts 項</small>
+        </div>
+        <div class="res-summary-cell">
+            <span>累計產出</span>
+            <b>@Summary.LifetimeOutput.ToString("N0")</b>
+            <small>去年 @Summary.LastYearOutput.ToString("N0")</small>
+        </div>
+        <div class="res-summary-cell">
             <span>倉庫負載</span>
             <b class="@(Summary.StorageLoad is > ResourceMetrics.NearFullRatio ? "res-warn-text" : "")">@(Summary.StorageLoad is { } load ? load.ToString("P1") : "—")</b>
             <small>@Summary.Stored.ToString("N0") / @Summary.StorageCapacity.ToString("N0")</small>
         </div>
-        <div>
-            <span>活躍產品</span><b>@Summary.ActiveProducts</b>
-            <small>已解鎖 @Summary.UnlockedProducts 項中上月有產出或消耗的；淨產量為負 @Summary.NetNegativeProducts 項</small>
+        <div class="res-summary-cell">
+            <span>活躍產品</span>
+            <b>@Summary.ActiveProducts</b>
+            <small>已解鎖 @Summary.UnlockedProducts 項中上月有產出或消耗</small>
         </div>
     </div>
 </section>

@@ -1,0 +1,108 @@
+@using CoiPlanner.Domain.Models
+@using CoiPlanner.Domain.Services
+@using CoiPlanner.Services
+@implements IDisposable
+@inject ResourceStore Store
+@* 右欄中間的「產出 / 消耗（上月）」橫向長條面板（仿遊戲官方的 Order Book）：
+   上面一條橫向長條，綠色是產出占比、紅色是消耗占比；下面左欄「產出」、右欄「消耗」，各列出誰（機器與配方、燃料、進口、出口…）和上月的數量，
+   大的在前，產出列淡綠底、消耗列淡紅底。資料是選取資源上月的來源與去向（period=lastMonth，每個遊戲月才重抓）。 *@
+<section class="res-panel res-flowbook">
+    <h3 class="res-panel-title">
+        <img class="res-title-icon" src="@Store.IconUrl(ProductId)" alt="" onerror="this.style.display='none'" />
+        產出 / 消耗 <span>上月 · @Name</span>
+    </h3>
+
+    @if (_error is not null)
+    {
+        <div class="res-empty">@_error</div>
+    }
+    else if (_who is null)
+    {
+        <div class="res-empty">讀取中…</div>
+    }
+    else
+    {
+        <div class="res-flow-ratio">
+            <b class="res-good-text">@ProducedShare.ToString("0.0")%</b>
+            <div class="res-flow-bar" title="產出 @ProducedTotal.ToString("N0")　消耗 @ConsumedTotal.ToString("N0")">
+                <i class="res-flow-good" style="width:@ProducedShareCss%"></i><i class="res-flow-bad"></i>
+            </div>
+            <b class="res-bad-text">@ConsumedShare.ToString("0.0")%</b>
+        </div>
+        <div class="res-flow-columns">
+            <div class="res-flow-col">
+                <div class="res-flow-head res-good-text"><span>產出 ▲</span><b>@ProducedTotal.ToString("N0")</b></div>
+                <div class="res-scroll">@Rows(_who.Where(w => w.Produced > 0).OrderByDescending(w => w.Produced).ToList(), true)</div>
+            </div>
+            <div class="res-flow-col">
+                <div class="res-flow-head res-bad-text"><span>消耗 ▼</span><b>@ConsumedTotal.ToString("N0")</b></div>
+                <div class="res-scroll">@Rows(_who.Where(w => w.Consumed > 0).OrderByDescending(w => w.Consumed).ToList(), false)</div>
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string ProductId { get; set; } = "";
+    [Parameter] public string Name { get; set; } = "";
+
+    private List<WhoQuantity>? _who;
+    private string? _error;
+    private string? _loadedKey;
+    private CancellationTokenSource? _cts = new();
+
+    private double ProducedTotal => _who?.Sum(w => w.Produced) ?? 0;
+    private double ConsumedTotal => _who?.Sum(w => w.Consumed) ?? 0;
+    private double ProducedShare => ProducedTotal + ConsumedTotal > 0 ? ProducedTotal / (ProducedTotal + ConsumedTotal) * 100 : 0;
+    private double ConsumedShare => ProducedTotal + ConsumedTotal > 0 ? 100 - ProducedShare : 0;
+    private string ProducedShareCss => (ProducedTotal + ConsumedTotal > 0 ? ProducedShare : 50).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // 上月的明細一個遊戲月才變一次；換產品、換場次或換月才重抓
+        var key = $"{ProductId}|{Store.Game?.SessionId}|{SourceSnapshotData.CurrentMonth(Store.Game?.Date ?? "")}";
+        if (key == _loadedKey)
+            return;
+        _loadedKey = key;
+        _cts?.Cancel();
+        _cts = new CancellationTokenSource();
+        try
+        {
+            _who = await Store.GetLastMonthWhoAsync(ProductId, _cts.Token);
+            _error = null;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e) when (e is HttpRequestException or TimeoutException or GameApiException or System.Text.Json.JsonException)
+        {
+            _error = "讀不到上月的產出與消耗，下次更新時再試。";
+            _loadedKey = null;
+        }
+    }
+
+    // 一列：名稱（機器：配方只寫機器，完整名稱在滑鼠提示）、小標籤（配方 RCP）、數量
+    private RenderFragment Rows(List<WhoQuantity> rows, bool produced) => __builder =>
+    {
+        if (rows.Count == 0)
+        {
+            <div class="res-empty">沒有</div>
+            return;
+        }
+        foreach (var w in rows)
+        {
+            var isRecipe = w.Label.Contains('：');
+            var machine = isRecipe ? w.Label.Split('：')[0] : w.Label;
+            <div class="@("res-flow-row " + (produced ? "res-flow-row-good" : "res-flow-row-bad"))" title="@w.Label">
+                <span class="res-flow-name">@machine</span>
+                @if (isRecipe)
+                {
+                    <em>配方</em>
+                }
+                <b>@((produced ? w.Produced : w.Consumed).ToString("N0"))</b>
+            </div>
+        }
+    };
+
+    public void Dispose() => _cts?.Cancel();
+}
