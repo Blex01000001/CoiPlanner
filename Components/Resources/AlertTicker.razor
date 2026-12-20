@@ -18,9 +18,9 @@
                         @foreach (var alert in Alerts)
                         {
                             var a = alert;
-                            <button type="button" class="@("res-ticker-item " + (a.Level == AlertLevel.Critical ? "res-bad-text" : "res-warn-text"))" tabindex="@(copy == 1 ? -1 : 0)"
+                            <button type="button" class="@("res-ticker-item " + (a.Level == AlertLevel.Critical ? "res-bad-text" : "res-warn-text"))" title="@($"{(a.Level == AlertLevel.Critical ? "危急" : "警告")}：剩約 {a.MonthsLeft:N1} 個月；▼ 是最近 3 個月平均每月淨消耗（產出減消耗）")" tabindex="@(copy == 1 ? -1 : 0)"
                                     @onclick="() => OnSelect.InvokeAsync(a.Row.Id)">
-                                @(a.Level == AlertLevel.Critical ? "▲ 危急" : "▲ 警告")　@a.Row.Name　剩約 @a.MonthsLeft.ToString("N1") 個月　存量 @a.Row.Quantity.ToString("N0")　淨 @a.AverageNetPerMonth.ToString("N0")/月
+                                @(a.Level == AlertLevel.Critical ? "▲ 危急" : "▲ 警告")　@a.Row.Name　剩約 @a.MonthsLeft.ToString("N1") 個月　存量 @a.Row.Quantity.ToString("N0")　▼@Math.Abs(a.AverageNetPerMonth).ToString("N0")
                             </button>
                         }
                     </div>
