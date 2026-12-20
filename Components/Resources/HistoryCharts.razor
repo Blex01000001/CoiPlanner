@@ -23,7 +23,7 @@
 }
 
 <section class="res-panel res-chart-panel">
-    <h3 class="res-panel-title">產出與消耗
+    <h3 class="res-panel-title"><img class="res-title-icon" src="@Store.IconUrl(ProductId)" alt="" onerror="this.style.display='none'" />產出與消耗 <b>@Name</b>
         @if (HistoryRanges.StockIsDaily(_range))
         {
             <span>遊戲只記錄每月的流量，30 天範圍顯示最近 3 個月</span>
@@ -33,7 +33,7 @@
 </section>
 
 <section class="res-panel res-chart-panel">
-    <h3 class="res-panel-title">歷史存量 <span>@HistoryRanges.Label(_range)@(HistoryRanges.StockIsDaily(_range) ? "，每日" : "，每月")</span></h3>
+    <h3 class="res-panel-title"><img class="res-title-icon" src="@Store.IconUrl(ProductId)" alt="" onerror="this.style.display='none'" />歷史存量 <b>@Name</b> <span>@HistoryRanges.Label(_range)@(HistoryRanges.StockIsDaily(_range) ? "，每日" : "，每月")</span></h3>
     <div class="res-chart" @ref="_stockEl"></div>
 </section>
 

@@ -29,11 +29,11 @@
                     <div class="res-tab-body">
                         @if (_tab == ListTab.Pinned)
                         {
-                            <Watchlist Rows="PinnedRows" Store="Store" SelectedId="Selected" OnSelect="Select" />
+                            <ResourceList Rows="PinnedRows" Store="Store" SelectedId="Selected" OnSelect="Select" EmptyText="遊戲裡還沒有釘選的產品。" />
                         }
                         else
                         {
-                            <AllResourcesTable Rows="_rows" Store="Store" IncludeLocked="_includeLocked" IncludeLockedChanged="SetIncludeLocked" OnSelect="Select" />
+                            <AllResourcesTable Rows="_rows" Store="Store" SelectedId="Selected" IncludeLocked="_includeLocked" IncludeLockedChanged="SetIncludeLocked" OnSelect="Select" />
                         }
                     </div>
                 </section>

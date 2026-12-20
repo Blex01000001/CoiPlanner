@@ -3,7 +3,7 @@
 
 const colors = { produced: "#22c55e", consumed: "#ef4444", quantity: "#38bdf8", stored: "#f5a524" };
 const text = "#8fa6c8";
-const line = "#1c2a44";
+const line = "#131d30";
 const font = "Consolas, 'Cascadia Mono', 'Microsoft JhengHei', monospace";
 
 // 透明底（面板自己有底色）、暗色格線
@@ -12,7 +12,7 @@ function base() {
         backgroundColor: "transparent",
         textStyle: { color: text, fontFamily: font },
         legend: { textStyle: { color: text }, top: 0, right: 0 },
-        tooltip: { backgroundColor: "#0b1220", borderColor: line, textStyle: { color: "#cfe3ff" } },
+        tooltip: { backgroundColor: "#04070c", borderColor: line, textStyle: { color: "#cfe3ff" } },
         grid: { left: 56, right: 12, top: 30, bottom: 28 },
     };
 }

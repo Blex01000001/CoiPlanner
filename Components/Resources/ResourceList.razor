@@ -1,0 +1,100 @@
+@using CoiPlanner.Domain.Services
+@using CoiPlanner.Services
+@* 「釘選」與「全部」共用的清單：欄位一樣（圖示、名稱、存量、淨產量、容量），點欄位標題排序，點一列就選取它。
+   淨產量是上月產出減消耗，負值標紅；容量是倉庫內數量占倉庫容量，超過 90% 標黃。 *@
+<div class="res-list">
+    <div class="res-list-head">
+        <span></span>
+        <button type="button" @onclick="() => SortBy(SortKey.Name)">@Head("名稱", SortKey.Name)</button>
+        <button type="button" class="res-num" @onclick="() => SortBy(SortKey.Quantity)">@Head("存量", SortKey.Quantity)</button>
+        <button type="button" class="res-num" @onclick="() => SortBy(SortKey.Net)">@Head("淨產量", SortKey.Net)</button>
+        <button type="button" class="res-num" @onclick="() => SortBy(SortKey.Capacity)">@Head("容量", SortKey.Capacity)</button>
+    </div>
+    <div class="res-scroll">
+        @foreach (var row in Sorted)
+        {
+            var r = row;
+            <div class="@("res-item" + (r.Id == SelectedId ? " res-selected" : ""))" @onclick="() => OnSelect.InvokeAsync(r.Id)">
+                <img class="res-icon" src="@Store.IconUrl(r.Id)" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />
+                <span class="res-item-name" title="@r.Name">@r.Name@(r.IsUnlocked ? "" : "（未解鎖）")</span>
+                <span class="res-num">@r.Quantity.ToString("N0")</span>
+                <span class="@("res-num " + (r.IsNetNegative ? "res-bad-text" : r.NetLastMonth > 0 ? "res-good-text" : "res-dim"))">@(r.NetLastMonth > 0 ? "▲" : r.NetLastMonth < 0 ? "▼" : "")@Math.Abs(r.NetLastMonth).ToString("N0")</span>
+                <span class="res-cap" title="@(r.CapacityRatio is not null ? $"{r.Stored:N0} / {r.StorageCapacity:N0}" : "沒有倉庫")">
+                    @if (r.CapacityRatio is { } ratio)
+                    {
+                        <em class="@(r.IsNearFull ? "res-warn-text" : "")">@ratio.ToString("P0")</em>
+                        <span class="res-fill"><i class="@(r.IsNearFull ? "res-fill-hot" : "")" style="width:@Math.Clamp(ratio * 100, 0, 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%"></i></span>
+                    }
+                    else
+                    {
+                        <em class="res-dim">—</em>
+                    }
+                </span>
+            </div>
+        }
+        @if (Rows.Count == 0)
+        {
+            <div class="res-empty">@EmptyText</div>
+        }
+    </div>
+</div>
+
+@code {
+    private enum SortKey { None, Name, Quantity, Net, Capacity }
+
+    [Parameter, EditorRequired] public IReadOnlyList<ResourceRow> Rows { get; set; } = [];
+    [Parameter, EditorRequired] public ResourceStore Store { get; set; } = null!;
+    [Parameter] public string? SelectedId { get; set; }
+    [Parameter] public EventCallback<string> OnSelect { get; set; }
+    [Parameter] public string EmptyText { get; set; } = "沒有符合的產品。";
+
+    /// <summary>一開始依存量由大到小；釘選清單則是遊戲裡的釘選順序（不排序）。</summary>
+    [Parameter] public bool InitialSortByQuantity { get; set; }
+
+    private SortKey _key;
+    private bool _descending;
+    private bool _initialized;
+
+    protected override void OnParametersSet()
+    {
+        if (_initialized)
+            return;
+        _initialized = true;
+        if (InitialSortByQuantity)
+        {
+            _key = SortKey.Quantity;
+            _descending = true;
+        }
+    }
+
+    private IEnumerable<ResourceRow> Sorted => _key switch
+    {
+        SortKey.Name => Order(Rows.OrderBy(r => r.Name, StringComparer.CurrentCulture), r => r.Name),
+        SortKey.Quantity => Order(Rows, r => r.Quantity),
+        SortKey.Net => Order(Rows, r => r.NetLastMonth),
+        SortKey.Capacity => Order(Rows, r => r.CapacityRatio ?? -1),
+        _ => Rows,
+    };
+
+    // 名稱用文化排序；其他數字欄位依方向排
+    private IEnumerable<ResourceRow> Order<TKey>(IEnumerable<ResourceRow> rows, Func<ResourceRow, TKey> key) =>
+        _key == SortKey.Name
+            ? (_descending ? rows.Reverse() : rows)
+            : _descending ? rows.OrderByDescending(key) : rows.OrderBy(key);
+
+    private void SortBy(SortKey key)
+    {
+        // 同一欄再點一次反向；換欄時數字欄先由大到小，名稱先由小到大
+        if (_key == key)
+            _descending = !_descending;
+        else
+        {
+            _key = key;
+            _descending = key != SortKey.Name;
+        }
+    }
+
+    // 目前排序的欄位在標題後面加 ▲／▼
+    private string Head(string label, SortKey key) =>
+        _key == key ? label + (_descending ? " ▼" : " ▲") : label;
+}

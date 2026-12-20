@@ -472,35 +472,41 @@ async function main() {
             assert((await root.locator(".res-header").innerText()).includes("1852-7-6"), "狀態列應顯示遊戲日期");
             assert((await root.locator(".res-header").innerText()).includes("暫停中"), "樣本的遊戲是暫停的");
 
-            await page.waitForSelector(".res-watch-row");
-            assertEqual(await page.locator(".res-watch-row").count(), 13, "釘選清單列數（samples/products_pinned.json）");
+            await page.waitForSelector(".res-item");
+            assertEqual(await page.locator(".res-item").count(), 13, "釘選清單列數（samples/products_pinned.json）");
             assert((await page.locator(".res-summary").innerText()).includes("庫存總量"), "右上角要有工廠摘要");
             assert((await page.locator(".res-gauge").count()) > 0, "要有倉庫負載圓環");
-            assert(!(await page.locator(".res-watch-head").innerText()).includes("可撐"), "釘選清單沒有「可撐」欄");
+            assert(!(await page.locator(".res-list-head").innerText()).includes("可撐"), "釘選清單沒有「可撐」欄");
             assert((await root.locator(".res-brand").innerText()).includes("RESOURCE DASHBOARD"), "左上標題是英文");
             const scrolls = await root.evaluate(e => e.scrollHeight > e.clientHeight + 1);
             assert(!scrolls, "儀表板應該是一整頁、不可捲動");
 
+            const headers = async () => (await page.locator(".res-list-head button").allInnerTexts()).map(t => t.replace(/ [▲▼]$/, ""));
+            assertEqual(await headers(), ["名稱", "存量", "淨產量", "容量"], "釘選清單的欄位");
+            assert((await page.locator(".res-chart-panel .res-title-icon").count()) === 2, "兩張折線圖的標題要帶遊戲的圖示");
             await page.click(".res-tab-all");
-            await page.waitForSelector(".res-table tbody tr");
-            assertEqual(await page.locator(".res-table tbody tr").count(), 181, "已解鎖產品數量");
-            assert((await page.locator(".res-table td.res-neg").count()) > 0, "淨產量為負的格子要標紅");
-            assert((await page.locator(".res-table td.res-warn").count()) > 0, "容量超過 90% 的格子要標黃");
+            await page.waitForSelector(".res-item");
+            assertEqual(await headers(), ["名稱", "存量", "淨產量", "容量"], "全部分頁的欄位要和釘選一樣");
+            await page.click('.res-list-head button:has-text("名稱")');
+            assert((await page.locator(".res-list-head button").first().innerText()).includes("▼") === false, "名稱欄先由小到大（▲）");
+            assertEqual(await page.locator(".res-item").count(), 181, "已解鎖產品數量");
+            assert((await page.locator(".res-item .res-bad-text").count()) > 0, "淨產量為負的格子要標紅");
+            assert((await page.locator(".res-item .res-warn-text").count()) > 0, "容量超過 90% 的格子要標黃");
 
             await root.getByPlaceholder("搜尋名稱").fill("柴油");
-            assertEqual(await page.locator(".res-table tbody tr").count(), 1, "搜尋「柴油」的結果");
+            assertEqual(await page.locator(".res-item").count(), 1, "搜尋「柴油」的結果");
             await root.getByPlaceholder("搜尋名稱").fill("");
 
             await root.getByLabel("顯示未解鎖").check();
-            assertEqual(await page.locator(".res-table tbody tr").count(), 215, "顯示未解鎖後的產品數量");
+            assertEqual(await page.locator(".res-item").count(), 215, "顯示未解鎖後的產品數量");
             await root.getByLabel("顯示未解鎖").uncheck();
             await root.getByLabel("只看淨產量為負").check();
-            const negative = await page.locator(".res-table tbody tr").count();
+            const negative = await page.locator(".res-item").count();
             assert(negative > 0 && negative < 181, `只看淨產量為負應該只剩一部分：${negative}`);
-            assertEqual(await page.locator(".res-table tbody td.res-num:last-child:not(.res-neg)").count(), 0, "篩選後每一列的淨產量都是負的");
+            assertEqual(await page.locator(".res-item > span:nth-child(4):not(.res-bad-text)").count(), 0, "篩選後每一列的淨產量都是負的");
             await root.getByLabel("只看淨產量為負").uncheck();
 
-            await page.locator(".res-table tbody tr", { hasText: "柴油" }).click();
+            await page.locator(".res-item", { hasText: "柴油" }).click();
             await page.waitForSelector(".res-chart canvas");
             assertEqual(await page.locator(".res-chart canvas").count(), 2, "產出與消耗、歷史存量兩張折線圖");
             assertEqual(await page.locator(".res-range-on").innerText(), "1 年", "預設的時間範圍");

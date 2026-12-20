@@ -1,10 +1,10 @@
 /* 資源儀表板（/resources）：整頁滿版（固定在視窗內，左側留給換頁按鈕），內容自己捲動。
    深色主題只用在這一頁：這裡覆寫 MudBlazor 的色彩變數，裡面的 Mud 元件（表格、開關、輸入框）就跟著變深色，其他頁不受影響。 */
 .res-page {
-    --res-bg: #05080f;
-    --res-panel: #0b1220;
-    --res-panel-2: #101a2e;
-    --res-border: #1c2a44;
+    --res-bg: #000000;
+    --res-panel: #04070c;
+    --res-panel-2: #090f19;
+    --res-border: #131d30;
     --res-text: #cfe3ff;
     --res-dim: #6f86a8;
     --res-accent: #f5a524;
@@ -286,30 +286,58 @@
     letter-spacing: 0.05em;
 }
 
-/* 釘選清單 */
-.res-watch-head, .res-watch-row {
-    display: grid;
-    grid-template-columns: 22px minmax(0, 1fr) 72px 64px 56px;
-    align-items: center;
-    gap: 6px;
-    padding: 3px 4px;
-    font-size: 0.8rem;
+/* 釘選與全部共用的清單：欄位固定為 圖示、名稱、存量、淨產量、容量；列矮、字小，一屏放得下比較多項 */
+.res-list {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
 }
 
-.res-watch-head {
-    color: var(--res-dim);
-    font-size: 0.65rem;
-    letter-spacing: 0.1em;
+.res-list-head, .res-item {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) 76px 74px 96px;
+    align-items: center;
+    gap: 6px;
+    padding: 0 6px;
+}
+
+.res-list-head {
+    padding-bottom: 2px;
     border-bottom: 1px solid var(--res-border);
 }
 
-.res-watch-row {
+.res-list-head button {
+    padding: 2px 0;
+    border: 0;
+    background: transparent;
+    color: var(--res-accent);
+    font: inherit;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-align: left;
     cursor: pointer;
-    border-left: 2px solid transparent;
-    border-bottom: 1px solid rgba(28, 42, 68, 0.5);
 }
 
-.res-watch-row:hover {
+.res-list-head button.res-num {
+    text-align: right;
+}
+
+.res-list-head button:hover {
+    color: #fff;
+}
+
+.res-item {
+    min-height: 20px;
+    font-size: 0.75rem;
+    line-height: 1.15;
+    cursor: pointer;
+    border-left: 2px solid transparent;
+    border-bottom: 1px solid rgba(28, 42, 68, 0.35);
+}
+
+.res-item:hover {
     background: rgba(245, 165, 36, 0.08);
 }
 
@@ -318,16 +346,42 @@
     background: rgba(245, 165, 36, 0.14);
 }
 
-.res-watch-name {
+.res-item-name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
+.res-cap {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+}
+
+.res-cap em {
+    font-style: normal;
+    min-width: 34px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.res-cap .res-fill {
+    flex: 1;
+}
+
+.res-title-icon {
+    width: 16px;
+    height: 16px;
+    margin-right: 6px;
+    vertical-align: -3px;
+    object-fit: contain;
+}
+
 .res-fill {
     display: block;
-    height: 6px;
-    background: #16233b;
+    height: 5px;
+    background: #0f1a2c;
 }
 
 .res-fill i {
@@ -413,13 +467,13 @@
     border-radius: 50%;
     background:
         radial-gradient(closest-side, var(--res-panel) 74%, transparent 76%),
-        conic-gradient(var(--res-cyan) var(--pct), #16233b 0);
+        conic-gradient(var(--res-cyan) var(--pct), #0f1a2c 0);
 }
 
 .res-ring-hot {
     background:
         radial-gradient(closest-side, var(--res-panel) 74%, transparent 76%),
-        conic-gradient(var(--res-warn) var(--pct), #16233b 0);
+        conic-gradient(var(--res-warn) var(--pct), #0f1a2c 0);
 }
 
 .res-ring b {
@@ -478,48 +532,3 @@
     color: var(--res-text);
 }
 
-/* 表格撐滿分頁剩下的高度，表頭固定、內容在表格裡捲動 */
-.res-table.mud-table {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    background: transparent;
-    color: var(--res-text);
-}
-
-.res-table .mud-table-container {
-    flex: 1;
-    min-height: 0;
-    height: auto !important;
-    overflow: auto;
-}
-
-.res-table th {
-    background: var(--res-panel-2) !important;
-    color: var(--res-dim) !important;
-    font-size: 0.7rem;
-    letter-spacing: 0.1em;
-}
-
-.res-table th, .res-table td {
-    padding: 4px 6px !important;
-    white-space: nowrap;
-    border-bottom-color: var(--res-border) !important;
-}
-
-.res-table .res-row {
-    cursor: pointer;
-}
-
-/* 負值標紅、容量超過 90% 標黃（要壓過 MudBlazor 儲存格的顏色） */
-.res-neg, .res-table td.res-neg {
-    color: var(--res-bad) !important;
-    font-weight: 600;
-}
-
-.res-warn, .res-table td.res-warn {
-    background: rgba(245, 197, 24, 0.16);
-    color: var(--res-warn) !important;
-    font-weight: 600;
-}
