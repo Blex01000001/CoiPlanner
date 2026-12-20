@@ -33,6 +33,7 @@ node tests/e2e/smoke.cjs                  # 瀏覽器冒煙測試（先 dotnet b
 | `Components/Layout/MainLayout.razor` | 共用版面：左側浮動換頁按鈕 |
 | `Components/Pages/Home.razor` | 資料瀏覽（`/data`） |
 | `Components/Pages/Cost.razor` | 配方成本比較（`/cost`，整頁滿版） |
+| `Components/Pages/Resources.razor` | 資源儀表板（`/resources`，整頁滿版）：唯讀連到遊戲內建的本機 Web API（`http://127.0.0.1:3073`，遊戲端要先 `web_api_start isPersistent:true allowOtherOrigins:true`），釘選資源卡片、全部資源表、產品的月產出與消耗圖、日存量圖與來源去向；輪詢與快取在 `Services/ResourceStore.cs`，指標在 `Domain/Services/ResourceMetrics.cs` |
 | `Components/Pages/MachineRelations.razor` | 機器關聯圖（`/graph`，整頁滿版）：機器（可重複加入）與倉庫是圓角矩形卡片（列出輸入與輸出物品），各自選配方，由使用者自己連線並標出傳送的物品，連線互相吸引；圖由 `wwwroot/js/machineGraph.js` 畫 |
 | `Components/Pages/Planner.razor`、`Planner.razor.cs` | 產線規劃頁（節點編輯器）：版面與程式碼 |
 | `Components/Planning/` | 規劃頁的畫面元件：模擬控制列、規劃面板、物料平衡面板 |

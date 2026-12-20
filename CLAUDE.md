@@ -1,6 +1,6 @@
 # CoiPlanner：Captain of Industry 產線規劃工具
 
-Blazor WebAssembly 獨立版（.NET 8，靜態網站、沒有伺服器，程式整個在瀏覽器執行）＋ MudBlazor 的產線規劃與模擬工具。不連線遊戲，資料來自 `Data/*.json`；規劃畫面是 ComfyUI 風格節點編輯器（@comfyorg/litegraph）。
+Blazor WebAssembly 獨立版（.NET 8，靜態網站、沒有伺服器，程式整個在瀏覽器執行）＋ MudBlazor 的產線規劃與模擬工具。規劃與模擬不連線遊戲，資料來自 `Data/*.json`（只有資源儀表板頁會唯讀連到本機遊戲的 Web API）；規劃畫面是 ComfyUI 風格節點編輯器（@comfyorg/litegraph）。
 **JS 只負責畫面，計算一律在 C# `Domain/`（不依賴 UI，附 xUnit 測試）。** 細節以程式碼與檔案開頭註解為準。
 
 ## 檔案地圖
@@ -20,7 +20,8 @@ Blazor WebAssembly 獨立版（.NET 8，靜態網站、沒有伺服器，程式�
 | `Components/Pages/Home.razor` | 資料瀏覽（物品、配方、機器、運輸），路徑 `/data` | 顯示新資料欄位 |
 | `Components/Pages/Cost.razor` | 配方成本頁（`/cost`，整頁滿版）：選物品、原料權重、指定中間物品做法、比較表；狀態都在這個頁面，選擇的物品、權重與指定的做法存瀏覽器 | 成本表的外觀與欄位 |
 | `Components/Pages/MachineRelations.razor`、`.razor.cs` | 機器關聯圖頁（`/graph`，整頁滿版）：圖一開始是空的，右側面板加入機器（同一種可加很多台，編號以「#N」顯示在名稱後，每台只能選一個配方（單選，剛加入時不選；舊存檔選了多個的只留第一個））與倉庫（只存一種物品、吃什麼吐什麼）；連線由使用者從卡片邊框上物品的點拖到另一台建立（右邊輸出點拖到下游、左邊輸入點拖到上游，拖哪個點就連哪個物品；連線從輸出點畫到輸入點，和產線規劃頁一樣），連線上標出物品，點選機器或連線後按 Delete 刪除，面板也列出連線可刪、失效的會標示；全部存瀏覽器 `coiplanner.graphPlan`（`GraphSave`，不屬於規劃檔，不影響規劃與模擬）。圖由 `wwwroot/js/machineGraph.js` 畫（圓角矩形卡片：名稱＋左欄輸入、右欄輸出物品，物品點在邊框上，大小依內容，縮小時只畫名稱；力導向佈局，連線把下游往右拉並對齊物品點高度，亂數種子固定所以初始布局可重現；只管畫面，連線是否可連由 C# 判斷） | 圖的外觀與面板 |
-| `Components/Layout/MainLayout.razor` | 無 App Bar，左側四顆浮動換頁按鈕（產線規劃、資料瀏覽、配方成本、機器關聯圖）。起始頁 `/` 是產線規劃（`/planner` 也可），資料瀏覽是 `/data`，配方成本是 `/cost`，機器關聯圖是 `/graph` | 很少改 |
+| `Components/Pages/Resources.razor`、`Components/Resources/`、`Services/GameApiClient.cs`、`Services/ResourceStore.cs`、`Domain/Services/ResourceMetrics.cs`、`HistoryLabels.cs`、`GameApiJson.cs`、`Domain/Models/GameApi.cs`、`wwwroot/js/resourceCharts.js`、`wwwroot/lib/echarts/` | 資源儀表板頁（`/resources`，整頁滿版）：從遊戲內建的本機 Web API（預設 `http://127.0.0.1:3073`，**只送 GET `/api/v1/*`，不呼叫 `POST /command`**）取資料。`ResourceStore`（Singleton）輪詢：game-info 每 3 秒、stats 每 5 秒（遊戲執行中同一 tick 不重抓，暫停時照抓）；`sessionId` 變了丟掉全部快取；產品目錄與最近月史每個遊戲月重抓一次；點選產品時才抓月／日 history 與 sources（依場次＋日期／月份快取）。連不上時顯示未連線並以 3→6→12→30 秒間隔重試。指標在 Domain：存量用 `quantity`（含運輸中）、容量% ＝ `stored ÷ storageCapacity`（>90% 標黃）、淨產量 ＝ 上月產出−消耗（負值標紅）、可撐月數 ＝ 存量 ÷ 淨消耗，上月產出與消耗都是 0 時改用最近 3 個完整月平均。ECharts 5.5.1 放在 `wwwroot/lib/echarts/`（不用 CDN）。位址不是預設埠時，在瀏覽器 localStorage 設 `coiplanner.gameApiBase`。網站在 GitHub Pages，屬於另一個來源，遊戲端要執行 `web_api_start isPersistent:true allowOtherOrigins:true`（不要加 `allowOtherOriginsPost`） | 儀表板外觀與指標 |
+| `Components/Layout/MainLayout.razor` | 無 App Bar，左側五顆浮動換頁按鈕（產線規劃、資料瀏覽、配方成本、機器關聯圖、資源儀表板）。起始頁 `/` 是產線規劃（`/planner` 也可），資料瀏覽是 `/data`，配方成本是 `/cost`，機器關聯圖是 `/graph`，資源儀表板是 `/resources` | 很少改 |
 | `wwwroot/index.html`、`favicon.svg`／`favicon.png`／`apple-touch-icon.png` | 網頁骨架：`<head>`、CSS、啟動 Blazor 的 script、頁籤圖示（PNG 由 SVG 產生） | 新增 CSS |
 | `Program.cs` | WebAssembly 啟動、DI、提示訊息位置、載入遊戲資料 | 很少改 |
 | `Services/BrowserStorage.cs` | 瀏覽器 `localStorage` 的讀寫（`BrowserStorage`），鍵名集中在 `StorageKeys`；讀 JSON 壞掉時回傳預設值 | 新增要記住的設定時 |
@@ -28,7 +29,7 @@ Blazor WebAssembly 獨立版（.NET 8，靜態網站、沒有伺服器，程式�
 | `wwwroot/lib/litegraph/` | 第三方 litegraph 0.17.2；搜尋預設略過（`.ignore`），查內部實作時明確指定路徑 | **不可修改** |
 | `scripts/assign-colors.cjs`、`scripts/prepare-pages.cjs` | 幫沒有 `color` 的物品自動配色；發佈後整理成 GitHub Pages 內容 | 很少改 |
 | `tsconfig.check.json` | 上面 `tsc` 檢查用的設定（只找名稱與匯出，型別錯誤是雜訊） | 很少改 |
-| `tests/e2e/smoke.cjs`、`tests/e2e/fixtures/` | 瀏覽器冒煙測試與測試用規劃檔（使用實際的機器 id） | 新增畫面功能時補步驟 |
+| `tests/e2e/smoke.cjs`、`tests/e2e/fixtures/`、`samples/` | 瀏覽器冒煙測試與測試用規劃檔（使用實際的機器 id）；`samples/` 是遊戲 Web API 的實際回傳（`GET /routes`、`/api/v1/*`、`/demo-dashboard`），冒煙測試攔截對 `127.0.0.1:3073` 的請求並回傳它們，`ResourceMetricsTests` 也用它驗證解析。遊戲更新 API 時重抓並和舊檔比對 | 新增畫面功能時補步驟 |
 | `tests/CoiPlanner.Domain.Tests/` | xUnit。虛構測試資料只在 `Fixtures/sample.json`（`TestData.Sample` 由它載入）；`RealGameDataTests.cs` 檢查實際的 `Data/*.json` | 每次改 Domain 或資料都補 |
 | `NAMES.md` | 名稱對照表：同義名稱（別名→正式名稱）、名稱相近但不同的物品、名稱寫法規則。`NameMapTests` 會檢查它和 `Data/*.json` 一致 | 使用者貼資料出現別名、確認同義關係時 |
 | `README.md` | 專案說明、執行方式、專案結構 | 結構或執行方式改變時 |

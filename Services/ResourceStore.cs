@@ -1,0 +1,225 @@
+using CoiPlanner.Domain.Models;
+using CoiPlanner.Domain.Services;
+
+namespace CoiPlanner.Services;
+
+public enum ConnectionState { Connecting, Connected, Disconnected }
+
+/// <summary>
+/// 資源儀表板的資料與輪詢：game-info 每 3 秒、stats 每 5 秒；連不上時自動重試（間隔漸增）。
+/// <c>sessionId</c> 一變（開始或載入遊戲）就丟掉所有快取。頁面離開後輪詢繼續到 <see cref="Stop"/>。
+/// 全部只送 GET。事件在 UI 執行緒（WASM 只有一條）觸發。
+/// </summary>
+public sealed class ResourceStore(GameApiClient api) : IDisposable
+{
+    public static readonly TimeSpan InfoInterval = TimeSpan.FromSeconds(3);
+    public static readonly TimeSpan StatsInterval = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan[] RetryDelays = [InfoInterval, TimeSpan.FromSeconds(6), TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(30)];
+
+    private CancellationTokenSource? _cts;
+    private int _failures;
+    private long _statsTick = -1;
+    private string? _catalogMonth;
+    private string? _historyMonth;
+    private bool _statsDirty;
+
+    // 詳細頁的快取：鍵含 sessionId 與日期／月份，換遊戲或換日時自然失效
+    private readonly Dictionary<string, object> _detailCache = [];
+
+    public ConnectionState State { get; private set; } = ConnectionState.Connecting;
+    public string? LastError { get; private set; }
+    public GameInfo? Game { get; private set; }
+    public ServerInfo? Server { get; private set; }
+
+    /// <summary>全部產品（含未解鎖），依名稱排序。</summary>
+    public IReadOnlyList<GameProduct> Catalog { get; private set; } = [];
+
+    /// <summary>遊戲裡釘選的產品 id，依釘選順序。</summary>
+    public IReadOnlyList<string> PinnedIds { get; private set; } = [];
+
+    public StatsResponse? Stats { get; private set; }
+    public HistoryResponse? RecentHistory { get; private set; }
+
+    /// <summary>目前使用的遊戲 Web API 位址。</summary>
+    public string ApiBaseUrl => api.BaseUrl;
+
+    /// <summary>產品圖示網址；沒連上時是空字串（不送請求）。</summary>
+    public string IconUrl(string productId) => Game is null ? "" : api.IconUrl(productId, Game.SessionId);
+
+    /// <summary>換位址（web_api_start 用了別的埠）。要在 <see cref="Start"/> 之前設定。</summary>
+    public void UseBaseUrl(string? url) => api.BaseUrl = string.IsNullOrWhiteSpace(url) ? GameApiClient.DefaultBaseUrl : url.Trim();
+
+    public event Action? Changed;
+
+    public bool IsRunning => _cts is not null;
+
+    public void Start()
+    {
+        if (_cts is not null)
+            return;
+        _cts = new CancellationTokenSource();
+        _ = InfoLoopAsync(_cts.Token);
+        _ = StatsLoopAsync(_cts.Token);
+    }
+
+    public void Stop()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _cts = null;
+    }
+
+    public void Dispose() => Stop();
+
+    /// <summary>目前資料表的列（含未解鎖時，未解鎖的補成全 0）。</summary>
+    public List<ResourceRow> BuildRows(bool includeLocked) =>
+        Stats is null ? [] : ResourceMetrics.BuildAll(Catalog.Where(p => includeLocked || p.IsUnlocked), Stats, RecentHistory, includeLocked);
+
+    private async Task InfoLoopAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await PollInfoAsync(ct);
+                _failures = 0;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception e) when (e is HttpRequestException or TimeoutException or GameApiException or System.Text.Json.JsonException)
+            {
+                _failures++;
+                Disconnect(Describe(e));
+            }
+
+            var delay = _failures == 0 ? InfoInterval : RetryDelays[Math.Min(_failures, RetryDelays.Length - 1)];
+            try { await Task.Delay(delay, ct); } catch (OperationCanceledException) { return; }
+        }
+    }
+
+    private async Task PollInfoAsync(CancellationToken ct)
+    {
+        var info = await api.GetGameInfoAsync(ct);
+        var sessionChanged = Game is not null && Game.SessionId != info.SessionId;
+        var firstConnect = State != ConnectionState.Connected;
+
+        if (sessionChanged)
+            ResetSession();
+
+        Game = info;
+        State = ConnectionState.Connected;
+        LastError = null;
+
+        if (firstConnect || sessionChanged || Server is null)
+            Server = await api.GetServerInfoAsync(ct);
+
+        // 產品會在遊戲中解鎖，所以每個遊戲月重抓一次目錄與最近月史；釘選可能隨時改，隨 stats 一起抓
+        var month = MonthKey(info.Date);
+        if (_catalogMonth != month || Catalog.Count == 0)
+        {
+            var all = await api.GetProductsAsync(includeLocked: true, ct: ct);
+            Catalog = all.Products.OrderBy(p => p.Name, StringComparer.CurrentCulture).ToList();
+            _catalogMonth = month;
+            _statsDirty = true;
+        }
+        if (_historyMonth != month)
+        {
+            RecentHistory = await api.GetHistoryAsync(null, "month", "produced,consumed", ResourceMetrics.RecentMonths, ct);
+            _historyMonth = month;
+            _statsDirty = true;
+        }
+        Changed?.Invoke();
+    }
+
+    private async Task StatsLoopAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            // 第一次資料還沒到時短間隔重試，連上後馬上有畫面
+            try { await Task.Delay(Stats is null ? TimeSpan.FromMilliseconds(500) : StatsInterval, ct); } catch (OperationCanceledException) { return; }
+
+            // 遊戲執行中，同一個 tick 代表同一份資料；暫停時仍可能被指令改變，所以照常抓
+            if (State != ConnectionState.Connected || Game is null || (Game.Tick == _statsTick && !Game.IsPaused && !_statsDirty))
+                continue;
+            try
+            {
+                var tick = Game.Tick;
+                var pinned = await api.GetProductsAsync(pinned: true, ct: ct);
+                Stats = await api.GetStatsAsync(ct);
+                PinnedIds = pinned.Products.Select(p => p.Id).ToList();
+                _statsTick = tick;
+                _statsDirty = false;
+                Changed?.Invoke();
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception e) when (e is HttpRequestException or TimeoutException or GameApiException or System.Text.Json.JsonException)
+            {
+                // 下一輪重試；連線狀態由 game-info 的輪詢判斷
+                LastError = Describe(e);
+            }
+        }
+    }
+
+    private void Disconnect(string reason)
+    {
+        State = ConnectionState.Disconnected;
+        LastError = reason;
+        Changed?.Invoke();
+    }
+
+    private void ResetSession()
+    {
+        Catalog = [];
+        PinnedIds = [];
+        Stats = null;
+        RecentHistory = null;
+        Server = null;
+        _catalogMonth = _historyMonth = null;
+        _statsTick = -1;
+        _detailCache.Clear();
+    }
+
+    private static string Describe(Exception e) => e switch
+    {
+        TimeoutException t => t.Message,
+        GameApiException g => $"遊戲回了錯誤：{g.Message}",
+        System.Text.Json.JsonException => "遊戲的回應格式不對",
+        _ => "連不上遊戲",
+    };
+
+    /// <summary>"年-月-日" 取到月；格式不對時原樣當鍵。</summary>
+    internal static string MonthKey(string date) =>
+        GameApiJson.ParseDate(date) is { } d ? $"{d.Year}-{d.Month}" : date;
+
+    // 詳細頁（點選產品）資料，按需取得並快取
+
+    /// <summary>月產出與消耗（最近 12 個完整月＋本月）。</summary>
+    public Task<HistoryResponse> GetMonthlyHistoryAsync(string productId, CancellationToken ct = default) =>
+        CachedAsync($"month|{productId}", MonthKey(Game?.Date ?? ""), () => api.GetHistoryAsync([productId], "month", "produced,consumed", 12, ct));
+
+    /// <summary>日存量與庫存（最近 30 天）。</summary>
+    public Task<HistoryResponse> GetDailyHistoryAsync(string productId, CancellationToken ct = default) =>
+        CachedAsync($"day|{productId}", Game?.Date ?? "", () => api.GetHistoryAsync([productId], "day", "quantity,stored", 30, ct));
+
+    /// <summary>上月的來源與去向。</summary>
+    public Task<SourcesResponse> GetSourcesAsync(string productId, CancellationToken ct = default) =>
+        CachedAsync($"sources|{productId}", MonthKey(Game?.Date ?? ""), () => api.GetSourcesAsync([productId], "lastMonth", ct));
+
+    private async Task<T> CachedAsync<T>(string key, string stamp, Func<Task<T>> fetch) where T : class
+    {
+        var fullKey = $"{Game?.SessionId}|{key}|{stamp}";
+        if (_detailCache.TryGetValue(fullKey, out var hit))
+            return (T)hit;
+        var value = await fetch();
+        // 同一個產品舊日期的項目沒用了，一起丟掉，避免越積越多
+        foreach (var stale in _detailCache.Keys.Where(k => k.Contains($"|{key}|") && k != fullKey).ToList())
+            _detailCache.Remove(stale);
+        _detailCache[fullKey] = value;
+        return value;
+    }
+}

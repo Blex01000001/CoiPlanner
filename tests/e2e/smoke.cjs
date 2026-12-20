@@ -461,6 +461,57 @@ async function main() {
             await page.waitForSelector(".planner canvas");
         });
 
+        await step("資源儀表板：用 samples/ 的實際回傳假裝遊戲 API；狀態列、釘選卡片、全部資源表（搜尋、只看負值、顯示未解鎖）、點選產品出圖表與來源", async () => {
+            await mockGameApi(page);
+            await page.click('.app-nav [aria-label="資源儀表板"]');
+            const root = page.locator(".res-page");
+            await root.waitFor();
+            assertEqual(new URL(page.url()).pathname, "/resources", "資源儀表板的網址");
+            assertEqual(await page.title(), "資源儀表板 - CoiPlanner", "資源儀表板的頁籤標題");
+            await root.getByText("已連線").waitFor();
+            assert((await root.locator(".res-status").innerText()).includes("1852-7-6"), "狀態列應顯示遊戲日期");
+            assert((await root.locator(".res-status").innerText()).includes("暫停中"), "樣本的遊戲是暫停的");
+
+            await page.waitForSelector(".res-card");
+            assertEqual(await page.locator(".res-card").count(), 13, "釘選卡片數量（samples/products_pinned.json）");
+            await page.waitForSelector(".res-table tbody tr");
+            assertEqual(await page.locator(".res-table tbody tr").count(), 181, "已解鎖產品數量");
+            assert((await page.locator(".res-table td.res-neg").count()) > 0, "淨產量為負的格子要標紅");
+            assert((await page.locator(".res-table td.res-warn").count()) > 0, "容量超過 90% 的格子要標黃");
+
+            await root.getByPlaceholder("搜尋名稱").fill("柴油");
+            assertEqual(await page.locator(".res-table tbody tr").count(), 1, "搜尋「柴油」的結果");
+            await root.getByPlaceholder("搜尋名稱").fill("");
+
+            await root.getByLabel("顯示未解鎖").check();
+            assertEqual(await page.locator(".res-table tbody tr").count(), 215, "顯示未解鎖後的產品數量");
+            await root.getByLabel("顯示未解鎖").uncheck();
+            await root.getByLabel("只看淨產量為負").check();
+            const negative = await page.locator(".res-table tbody tr").count();
+            assert(negative > 0 && negative < 181, `只看淨產量為負應該只剩一部分：${negative}`);
+            assertEqual(await page.locator(".res-table tbody td.res-num:last-child:not(.res-neg)").count(), 0, "篩選後每一列的淨產量都是負的");
+            await root.getByLabel("只看淨產量為負").uncheck();
+
+            await page.locator(".res-table tbody tr", { hasText: "柴油" }).click();
+            await page.waitForSelector(".res-detail .res-chart canvas");
+            assertEqual(await page.locator(".res-detail .res-chart canvas").count(), 2, "月產出長條圖與日存量折線圖");
+            await page.locator(".res-detail .res-sources").getByText("裝配機").first().waitFor();
+        });
+
+        await step("資源儀表板：連不上遊戲時顯示未連線與設定說明", async () => {
+            const before = errors.length;
+            await page.unroute("http://127.0.0.1:3073/**");
+            await page.route("http://127.0.0.1:3073/**", route => route.abort());
+            await page.click('.app-nav [aria-label="產線規劃"]');
+            await page.click('.app-nav [aria-label="資源儀表板"]');
+            await page.locator(".res-page").getByText("未連線").waitFor();
+            assert((await page.locator(".res-page").innerText()).includes("web_api_start isPersistent:true allowOtherOrigins:true"), "要提示怎麼開 Web API");
+            await page.unroute("http://127.0.0.1:3073/**");
+            errors.length = before;   // 連線被拒絕時瀏覽器主控台一定會有錯誤，這是預期的
+            await page.click('.app-nav [aria-label="產線規劃"]');
+            await page.waitForSelector(".planner canvas");
+        });
+
         await step("電力開關：沒有發電機時停擺；停用電力後機器照常運轉，物料平衡的電力仍照算", async () => {
             await dropFile("pump.json");
             await savedPlan(p => p.nodes.length === 1 && p.nodes[0].count === 3);
@@ -626,6 +677,38 @@ async function main() {
 }
 
 // ---- 步驟與斷言 ----
+
+// 資源儀表板用：攔截對遊戲 Web API 的請求，回傳 samples/ 裡的實際回傳（遊戲通常沒開）。只回 GET；其他一律拒絕，確認頁面不會送指令。
+async function mockGameApi(p) {
+    const samples = path.join(ROOT, "samples");
+    const read = name => fs.readFileSync(path.join(samples, `${name}.json`), "utf8");
+    await p.route("http://127.0.0.1:3073/**", route => {
+        const request = route.request();
+        const url = new URL(request.url());
+        const q = url.searchParams;
+        const headers = { "access-control-allow-origin": "*", "content-type": "application/json; charset=utf-8" };
+        if (request.method() !== "GET") {
+            errors.push(`遊戲 API 收到非 GET 請求：${request.method()} ${url.pathname}`);
+            return route.fulfill({ status: 405, headers, body: "{}" });
+        }
+        let body;
+        switch (url.pathname) {
+            case "/api/v1/game-info": body = read("game-info"); break;
+            case "/api/v1/server-info": body = read("server-info"); break;
+            case "/api/v1/products": body = q.get("pinned") ? read("products_pinned") : q.get("includeLocked") ? read("products_locked") : read("products"); break;
+            case "/api/v1/products/stats": body = read("products_stats"); break;
+            case "/api/v1/products/history": body = q.get("resolution") === "day" ? read("products_history_day") : read("products_history_month"); break;
+            case "/api/v1/products/sources": body = read("products_sources"); break;
+            default:
+                // 圖示：1×1 透明 PNG（回 404 會在瀏覽器主控台留下錯誤）
+                if (url.pathname.startsWith("/api/v1/icons/"))
+                    return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "content-type": "image/png" },
+                        body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64") });
+                return route.fulfill({ status: 404, headers, body: read("error_404") });
+        }
+        return route.fulfill({ status: 200, headers, body });
+    });
+}
 
 async function step(name, fn) {
     try {

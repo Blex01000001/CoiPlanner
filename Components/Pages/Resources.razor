@@ -1,0 +1,125 @@
+@page "/resources"
+@using CoiPlanner.Components.Resources
+@using CoiPlanner.Domain.Services
+@implements IDisposable
+@inject ResourceStore Store
+@inject BrowserStorage Storage
+@* 資源儀表板（整頁滿版）：從 Captain of Industry 內建的本機 Web API（只讀、只送 GET）顯示釘選資源卡片與全部資源表，
+   點選產品看月產出與消耗、日存量圖與來源去向。資料與輪詢在 ResourceStore，指標在 Domain 的 ResourceMetrics；這個頁面只管畫面與篩選。 *@
+<PageTitle>資源儀表板 - CoiPlanner</PageTitle>
+
+<div class="res-page">
+    <MudText Typo="Typo.h5" GutterBottom="true">資源儀表板</MudText>
+    <StatusBar Store="Store" />
+
+    @if (Store.State == ConnectionState.Connected && Store.Stats is null)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">讀取資料中…</MudText>
+    }
+    else if (Store.Stats is not null)
+    {
+        <MudText Typo="Typo.subtitle1" Class="mt-3 mb-1">釘選資源</MudText>
+        <PinnedCards Rows="PinnedRows" Store="Store" SelectedId="_selectedId" OnSelect="Select" />
+
+        @if (_selectedId is not null)
+        {
+            <div class="mt-3">
+                <ProductDetail ProductId="@_selectedId" Name="@SelectedName" OnClose="() => _selectedId = null" />
+            </div>
+        }
+
+        <MudText Typo="Typo.subtitle1" Class="mt-3 mb-1">全部資源</MudText>
+        <div class="res-toolbar">
+            <MudTextField T="string" @bind-Value="_search" Immediate="true" Placeholder="搜尋名稱" Clearable="true"
+                          Variant="Variant.Outlined" Margin="Margin.Dense" Class="res-search" aria-label="搜尋名稱" />
+            <MudSwitch T="bool" @bind-Value="_onlyNegative" Color="Color.Error" Label="只看淨產量為負" />
+            <MudSwitch T="bool" Value="_includeLocked" ValueChanged="SetIncludeLocked" Color="Color.Primary" Label="顯示未解鎖" />
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@Filtered.Count / @_rows.Count 項</MudText>
+        </div>
+
+        <MudTable Items="Filtered" Dense="true" Hover="true" Elevation="0" Breakpoint="Breakpoint.None" Class="res-table" T="ResourceRow"
+                  RowClass="res-row" OnRowClick="@(args => Select(args.Item!.Id))" FixedHeader="true" Height="calc(100vh - 340px)">
+            <HeaderContent>
+                <MudTh></MudTh>
+                <MudTh><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.Name))">名稱</MudTableSortLabel></MudTh>
+                <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.Quantity))" InitialDirection="SortDirection.Descending">存量</MudTableSortLabel></MudTh>
+                <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.CapacityRatio ?? -1))">容量%</MudTableSortLabel></MudTh>
+                <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.ProducedLastMonth))">上月產出</MudTableSortLabel></MudTh>
+                <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.ConsumedLastMonth))">上月消耗</MudTableSortLabel></MudTh>
+                <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.NetLastMonth))">淨產量</MudTableSortLabel></MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd><img class="res-icon" src="@Store.IconUrl(context.Id)" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /></MudTd>
+                <MudTd>@context.Name@(context.IsUnlocked ? "" : "（未解鎖）")</MudTd>
+                <MudTd Class="res-num">@context.Quantity.ToString("N0")</MudTd>
+                <MudTd Class="@("res-num" + (context.IsNearFull ? " res-warn" : ""))">@(context.CapacityRatio is { } ratio ? ratio.ToString("P0") : "—")</MudTd>
+                <MudTd Class="res-num">@context.ProducedLastMonth.ToString("N0")</MudTd>
+                <MudTd Class="res-num">@context.ConsumedLastMonth.ToString("N0")</MudTd>
+                <MudTd Class="@("res-num" + (context.IsNetNegative ? " res-neg" : ""))">@(context.NetLastMonth > 0 ? "+" : "")@context.NetLastMonth.ToString("N0")</MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">沒有符合的產品。</MudText>
+            </NoRecordsContent>
+        </MudTable>
+        <MudText Typo="Typo.caption" Class="d-block mud-text-secondary mt-1">
+            存量含運輸中；容量% ＝ 倉庫內數量 ÷ 倉庫容量，超過 90% 標黃。淨產量 ＝ 上月產出 − 上月消耗，負值標紅。上月是遊戲的整個月份。
+        </MudText>
+    }
+</div>
+
+@code {
+    private string? _selectedId;
+    private string _search = "";
+    private bool _onlyNegative;
+    private bool _includeLocked;
+    private List<ResourceRow> _rows = [];
+
+    private List<ResourceRow> PinnedRows
+    {
+        get
+        {
+            var byId = _rows.ToDictionary(r => r.Id);
+            return Store.PinnedIds.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
+        }
+    }
+
+    private List<ResourceRow> Filtered => _rows
+        .Where(r => !_onlyNegative || r.IsNetNegative)
+        .Where(r => string.IsNullOrWhiteSpace(_search) || r.Name.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))
+        .ToList();
+
+    private string SelectedName => _rows.FirstOrDefault(r => r.Id == _selectedId)?.Name ?? _selectedId ?? "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Store.Changed += OnStoreChanged;
+        Refresh();
+        // 位址通常不用設；web_api_start 換了埠時，在瀏覽器 localStorage 設 coiplanner.gameApiBase
+        if (!Store.IsRunning)
+            Store.UseBaseUrl(await Storage.GetStringAsync(StorageKeys.GameApiBase));
+        Store.Start();
+    }
+
+    // 切換「顯示未解鎖」要重建資料列；其他篩選只是過濾
+    private void SetIncludeLocked(bool value)
+    {
+        _includeLocked = value;
+        Refresh();
+    }
+
+    private void Refresh() => _rows = Store.BuildRows(_includeLocked);
+
+    private void OnStoreChanged() => _ = InvokeAsync(() =>
+    {
+        Refresh();
+        StateHasChanged();
+    });
+
+    private void Select(string id) => _selectedId = id;
+
+    public void Dispose()
+    {
+        Store.Changed -= OnStoreChanged;
+        Store.Stop();
+    }
+}
