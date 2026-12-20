@@ -4,8 +4,9 @@
 @implements IDisposable
 @inject ResourceStore Store
 @inject BrowserStorage Storage
-@* 資源儀表板（整頁滿版）：從 Captain of Industry 內建的本機 Web API（只讀、只送 GET）顯示釘選資源卡片與全部資源表，
-   點選產品看月產出與消耗、日存量圖與來源去向。資料與輪詢在 ResourceStore，指標在 Domain 的 ResourceMetrics；這個頁面只管畫面與篩選。 *@
+@* 資源儀表板（整頁滿版、不捲動）：從 Captain of Industry 內建的本機 Web API（只讀、只送 GET）顯示。
+   左：釘選／全部分頁與倉庫負載；中：產出與消耗、歷史存量兩張折線圖（共用時間範圍）；右：工廠摘要與來源去向。
+   資料與輪詢在 ResourceStore，指標在 Domain 的 ResourceMetrics；這個頁面只管版面與選取。 *@
 <PageTitle>資源儀表板 - CoiPlanner</PageTitle>
 
 <div class="res-page">
@@ -17,72 +18,54 @@
     }
     else if (Store.Stats is not null)
     {
+        @* 三欄各自撐滿高度；內容太多的面板在自己裡面捲動，整頁不捲 *@
         <div class="res-grid">
-            <div class="res-area-watch">
-                <Watchlist Rows="PinnedRows" Store="Store" SelectedId="Selected" OnSelect="Select" />
-            </div>
-
-            @if (Selected is { } id)
-            {
-                <ProductDetail ProductId="@id" Name="@NameOf(id)" />
-            }
-
-            <div class="res-area-summary">
-                <FactorySummaryPanel Summary="_summary" />
-            </div>
-
-            <div class="res-area-gauges">
+            <div class="res-col res-col-left">
+                <section class="res-panel res-list-panel">
+                    <div class="res-tabs" role="tablist">
+                        <button type="button" role="tab" class="@("res-tab" + (_tab == ListTab.Pinned ? " res-tab-on" : "")) res-tab-pinned" aria-selected="@(_tab == ListTab.Pinned)" @onclick="() => _tab = ListTab.Pinned">釘選 <span>@PinnedRows.Count</span></button>
+                        <button type="button" role="tab" class="@("res-tab" + (_tab == ListTab.All ? " res-tab-on" : "")) res-tab-all" aria-selected="@(_tab == ListTab.All)" @onclick="() => _tab = ListTab.All">全部 <span>@_rows.Count</span></button>
+                    </div>
+                    <div class="res-tab-body">
+                        @if (_tab == ListTab.Pinned)
+                        {
+                            <Watchlist Rows="PinnedRows" Store="Store" SelectedId="Selected" OnSelect="Select" />
+                        }
+                        else
+                        {
+                            <AllResourcesTable Rows="_rows" Store="Store" IncludeLocked="_includeLocked" IncludeLockedChanged="SetIncludeLocked" OnSelect="Select" />
+                        }
+                    </div>
+                </section>
                 <StorageGauges Rows="PinnedRows" SelectedId="Selected" OnSelect="Select" />
             </div>
 
-            <section class="res-panel res-area-table">
-                <h3 class="res-panel-title">全部資源 <span>@Filtered.Count / @_rows.Count 項</span></h3>
-                <div class="res-toolbar">
-                    <MudTextField T="string" @bind-Value="_search" Immediate="true" Placeholder="搜尋名稱" Clearable="true"
-                                  Variant="Variant.Outlined" Margin="Margin.Dense" Class="res-search" aria-label="搜尋名稱" />
-                    <MudSwitch T="bool" @bind-Value="_onlyNegative" Color="Color.Error" Label="只看淨產量為負" />
-                    <MudSwitch T="bool" Value="_includeLocked" ValueChanged="SetIncludeLocked" Color="Color.Warning" Label="顯示未解鎖" />
-                </div>
+            <div class="res-col res-col-center">
+                @if (Selected is { } id)
+                {
+                    <HistoryCharts ProductId="@id" Name="@NameOf(id)" />
+                }
+            </div>
 
-                <MudTable Items="Filtered" Dense="true" Hover="true" Elevation="0" Breakpoint="Breakpoint.None" Class="res-table" T="ResourceRow"
-                          RowClass="res-row" OnRowClick="@(args => Select(args.Item!.Id))" FixedHeader="true" Height="420px">
-                    <HeaderContent>
-                        <MudTh></MudTh>
-                        <MudTh><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.Name))">名稱</MudTableSortLabel></MudTh>
-                        <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.Quantity))" InitialDirection="SortDirection.Descending">存量</MudTableSortLabel></MudTh>
-                        <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.CapacityRatio ?? -1))">容量%</MudTableSortLabel></MudTh>
-                        <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.ProducedLastMonth))">上月產出</MudTableSortLabel></MudTh>
-                        <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.ConsumedLastMonth))">上月消耗</MudTableSortLabel></MudTh>
-                        <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.NetLastMonth))">淨產量</MudTableSortLabel></MudTh>
-                    </HeaderContent>
-                    <RowTemplate>
-                        <MudTd><img class="res-icon" src="@Store.IconUrl(context.Id)" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /></MudTd>
-                        <MudTd>@context.Name@(context.IsUnlocked ? "" : "（未解鎖）")</MudTd>
-                        <MudTd Class="res-num">@context.Quantity.ToString("N0")</MudTd>
-                        <MudTd Class="@("res-num" + (context.IsNearFull ? " res-warn" : ""))">@(context.CapacityRatio is { } ratio ? ratio.ToString("P0") : "—")</MudTd>
-                        <MudTd Class="res-num">@context.ProducedLastMonth.ToString("N0")</MudTd>
-                        <MudTd Class="res-num">@context.ConsumedLastMonth.ToString("N0")</MudTd>
-                        <MudTd Class="@("res-num" + (context.IsNetNegative ? " res-neg" : ""))">@(context.NetLastMonth > 0 ? "+" : "")@context.NetLastMonth.ToString("N0")</MudTd>
-                    </RowTemplate>
-                    <NoRecordsContent>
-                        <div class="res-empty">沒有符合的產品。</div>
-                    </NoRecordsContent>
-                </MudTable>
-                <div class="res-note">
-                    存量含運輸中；容量% ＝ 倉庫內數量 ÷ 倉庫容量，超過 90% 標黃。淨產量 ＝ 上月產出 − 上月消耗，負值標紅。上月是遊戲的整個月份。
-                    更新頻率：狀態列每 3 秒，數字每 5 秒。
-                </div>
-            </section>
+            <div class="res-col res-col-right">
+                <FactorySummaryPanel Summary="_summary" />
+                @if (Selected is { } sid)
+                {
+                    <SourcesPanel ProductId="@sid" Name="@NameOf(sid)" />
+                }
+            </div>
         </div>
     }
 </div>
 
 @code {
+    private enum ListTab { Pinned, All }
+
     private string? _selectedId;
-    private string _search = "";
-    private bool _onlyNegative;
+    private ListTab _tab = ListTab.Pinned;
     private bool _includeLocked;
     private List<ResourceRow> _rows = [];
+    private FactorySummary _summary = ResourceMetrics.Summarize([]);
 
     private List<ResourceRow> PinnedRows
     {
@@ -93,17 +76,10 @@
         }
     }
 
-    private List<ResourceRow> Filtered => _rows
-        .Where(r => !_onlyNegative || r.IsNetNegative)
-        .Where(r => string.IsNullOrWhiteSpace(_search) || r.Name.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))
-        .ToList();
-
     // 沒有點選過時，預設是第一個釘選的產品，頁面一開始就有圖
     private string? Selected => _selectedId ?? Store.PinnedIds.FirstOrDefault();
 
     private string NameOf(string id) => _rows.FirstOrDefault(r => r.Id == id)?.Name ?? id;
-
-    private FactorySummary _summary = ResourceMetrics.Summarize([]);
 
     protected override async Task OnInitializedAsync()
     {

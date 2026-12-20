@@ -134,6 +134,56 @@ public class ResourceMetricsTests
     }
 
     [Fact]
+    public void HistoryRanges_MonthlyRanges_UseOneMonthlyResponseForBothCharts()
+    {
+        var monthly = Sample<HistoryResponse>("products_history_month_with_stock.json");
+
+        var view = HistoryRanges.Build(HistoryRange.Year1, "Product_Iron", monthly, null);
+
+        Assert.Equal(13, view.Produced.Length);   // 12 個完成的月＋本月
+        Assert.Equal(view.Produced.Length, view.Quantity.Length);
+        Assert.Equal(view.FlowLabels, view.StockLabels);   // 同一個橫軸
+        Assert.Equal("1854-1", view.StockLabels[0]);
+        Assert.Equal("produced,consumed,quantity,stored", HistoryRanges.MonthSeries(HistoryRange.Year1));
+    }
+
+    [Fact]
+    public void HistoryRanges_Days30_StockFromDailyFlowsFromMonthly()
+    {
+        var monthly = Sample<HistoryResponse>("products_history_month.json");
+        var daily = Sample<HistoryResponse>("products_history_day.json");
+
+        var view = HistoryRanges.Build(HistoryRange.Days30, "Product_Iron", monthly, daily);
+
+        Assert.Equal(31, view.Quantity.Length);   // 30 天＋今天
+        Assert.Equal("今天", view.StockLabels[^1]);
+        Assert.Equal(13, view.Produced.Length);
+        Assert.Equal("produced,consumed", HistoryRanges.MonthSeries(HistoryRange.Days30));
+        Assert.True(HistoryRanges.StockIsDaily(HistoryRange.Days30));
+    }
+
+    [Fact]
+    public void HistoryRanges_UnknownProduct_GivesEmptySeries()
+    {
+        var monthly = Sample<HistoryResponse>("products_history_month_with_stock.json");
+
+        var view = HistoryRanges.Build(HistoryRange.Year5, "Product_Nope", monthly, null);
+
+        Assert.Empty(view.Produced);
+        Assert.Empty(view.Quantity);
+    }
+
+    [Fact]
+    public void HistoryRanges_MonthCount_GrowsWithRange()
+    {
+        var counts = HistoryRanges.All.Select(HistoryRanges.MonthCount).ToList();
+
+        Assert.Equal(counts.OrderBy(c => c), counts);
+        Assert.Equal(120, HistoryRanges.MonthCount(HistoryRange.Year10));
+        Assert.Equal(["30 天", "180 天", "1 年", "5 年", "10 年"], HistoryRanges.All.Select(HistoryRanges.Label));
+    }
+
+    [Fact]
     public void ServerInfo_AllowsOtherOrigins_OnlyForGetModes()
     {
         Assert.False(new ServerInfo("1-1-1", 1, 3073, "none").AllowsOtherOrigins);

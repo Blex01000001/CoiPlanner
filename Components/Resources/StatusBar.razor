@@ -2,7 +2,7 @@
 @* 頂部狀態列（仿遊戲官方儀表板的標頭）：遊戲日期、tick、速度、運行狀態、連線狀態與場次 id。
    沒連上時說明怎麼開 Web API，並自動重試（間隔由 ResourceStore 決定）。 *@
 <header class="res-header">
-    <div class="res-brand">資源儀表板<small>RESOURCE DASHBOARD</small></div>
+    <div class="res-brand"><MudIcon Icon="@Icons.Material.Filled.Inventory2" Class="res-brand-icon" />RESOURCE DASHBOARD</div>
     <div class="res-stat"><span>遊戲日期</span><b>@(Store.Game?.Date ?? "—")</b></div>
     <div class="res-stat"><span>TICK</span><b>@(Store.Game?.Tick.ToString("N0") ?? "—")</b></div>
     <div class="res-stat"><span>速度</span><b>@(Store.Game is { } g ? $"▶ ×{g.Speed:0.##}" : "—")</b></div>

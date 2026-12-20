@@ -198,13 +198,19 @@ public sealed class ResourceStore(GameApiClient api) : IDisposable
 
     // 詳細頁（點選產品）資料，按需取得並快取
 
-    /// <summary>月產出與消耗（最近 12 個完整月＋本月）。</summary>
-    public Task<HistoryResponse> GetMonthlyHistoryAsync(string productId, CancellationToken ct = default) =>
-        CachedAsync($"month|{productId}", MonthKey(Game?.Date ?? ""), () => api.GetHistoryAsync([productId], "month", "produced,consumed", 12, ct));
-
-    /// <summary>日存量與庫存（最近 30 天）。</summary>
-    public Task<HistoryResponse> GetDailyHistoryAsync(string productId, CancellationToken ct = default) =>
-        CachedAsync($"day|{productId}", Game?.Date ?? "", () => api.GetHistoryAsync([productId], "day", "quantity,stored", 30, ct));
+    /// <summary>
+    /// 兩張折線圖（產出與消耗、歷史存量）的資料。30 天的存量用日資料，其他範圍都用月資料（見 <see cref="HistoryRanges"/>）；
+    /// 日資料換日才重抓，月資料換月才重抓。
+    /// </summary>
+    public Task<HistoryView> GetHistoryViewAsync(string productId, HistoryRange range, CancellationToken ct = default) =>
+        CachedAsync($"history|{productId}|{range}", HistoryRanges.StockIsDaily(range) ? Game?.Date ?? "" : MonthKey(Game?.Date ?? ""), async () =>
+        {
+            var monthly = await api.GetHistoryAsync([productId], "month", HistoryRanges.MonthSeries(range), HistoryRanges.MonthCount(range), ct);
+            var daily = HistoryRanges.StockIsDaily(range)
+                ? await api.GetHistoryAsync([productId], "day", "quantity,stored", HistoryRanges.DailyCount, ct)
+                : null;
+            return HistoryRanges.Build(range, productId, monthly, daily);
+        });
 
     /// <summary>上月的來源與去向。</summary>
     public Task<SourcesResponse> GetSourcesAsync(string productId, CancellationToken ct = default) =>

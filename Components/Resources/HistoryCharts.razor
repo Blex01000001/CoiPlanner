@@ -1,0 +1,127 @@
+@using CoiPlanner.Domain.Services
+@using CoiPlanner.Services
+@implements IAsyncDisposable
+@inject ResourceStore Store
+@inject BrowserStorage Storage
+@inject IJSRuntime JS
+@* 中間欄：時間範圍按鈕，上面是產出與消耗折線圖，下面是歷史存量折線圖，兩張圖用同一個範圍。
+   資料按需向遊戲取得並由 ResourceStore 快取；範圍存在瀏覽器。 *@
+<div class="res-range">
+    <span class="res-range-name">@Name</span>
+    <span class="res-range-buttons">
+        @foreach (var r in HistoryRanges.All)
+        {
+            var range = r;
+            <button type="button" class="@("res-range-btn" + (range == _range ? " res-range-on" : ""))" @onclick="() => SetRange(range)">@HistoryRanges.Label(range)</button>
+        }
+    </span>
+</div>
+
+@if (_error is not null)
+{
+    <div class="res-alert">@_error</div>
+}
+
+<section class="res-panel res-chart-panel">
+    <h3 class="res-panel-title">產出與消耗
+        @if (HistoryRanges.StockIsDaily(_range))
+        {
+            <span>遊戲只記錄每月的流量，30 天範圍顯示最近 3 個月</span>
+        }
+    </h3>
+    <div class="res-chart" @ref="_flowsEl"></div>
+</section>
+
+<section class="res-panel res-chart-panel">
+    <h3 class="res-panel-title">歷史存量 <span>@HistoryRanges.Label(_range)@(HistoryRanges.StockIsDaily(_range) ? "，每日" : "，每月")</span></h3>
+    <div class="res-chart" @ref="_stockEl"></div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string ProductId { get; set; } = "";
+    [Parameter] public string Name { get; set; } = "";
+
+    private ElementReference _flowsEl;
+    private ElementReference _stockEl;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _flows;
+    private IJSObjectReference? _stock;
+    private HistoryView? _view;
+    private HistoryRange _range = HistoryRanges.Default;
+    private string? _error;
+    private string? _loadedKey;
+    private bool _dirty;
+    private CancellationTokenSource? _cts;
+
+    private static readonly string ScriptVersion =
+        System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(HistoryCharts).Assembly)?.InformationalVersion ?? "dev";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var saved = await Storage.GetStringAsync(StorageKeys.ResourceRange);
+        if (Enum.TryParse<HistoryRange>(saved, out var range) && HistoryRanges.All.Contains(range))
+            _range = range;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = $"{ProductId}|{_range}|{Store.Game?.SessionId}|{Store.Game?.Date}";
+        if (key == _loadedKey)
+            return;
+        _loadedKey = key;
+        _cts?.Cancel();
+        _cts = new CancellationTokenSource();
+        try
+        {
+            _view = await Store.GetHistoryViewAsync(ProductId, _range, _cts.Token);
+            _error = null;
+            _dirty = true;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e) when (e is HttpRequestException or TimeoutException or GameApiException or System.Text.Json.JsonException)
+        {
+            _error = "讀不到這個產品的歷史資料，下次更新時再試。";
+            _loadedKey = null;   // 下次參數更新時重試
+        }
+    }
+
+    private async Task SetRange(HistoryRange range)
+    {
+        if (range == _range)
+            return;
+        _range = range;
+        await Storage.SetStringAsync(StorageKeys.ResourceRange, range.ToString());
+        await OnParametersSetAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", $"./js/resourceCharts.js?v={Uri.EscapeDataString(ScriptVersion)}");
+            _flows = await _module.InvokeAsync<IJSObjectReference>("createChart", _flowsEl);
+            _stock = await _module.InvokeAsync<IJSObjectReference>("createChart", _stockEl);
+        }
+        if (!_dirty || _view is null || _flows is null || _stock is null)
+            return;
+        _dirty = false;
+        await _flows.InvokeVoidAsync("showFlows", new { labels = _view.FlowLabels, produced = _view.Produced, consumed = _view.Consumed });
+        await _stock.InvokeVoidAsync("showStock", new { labels = _view.StockLabels, quantity = _view.Quantity, stored = _view.Stored });
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _cts?.Cancel();
+        try
+        {
+            if (_flows is not null) { await _flows.InvokeVoidAsync("dispose"); await _flows.DisposeAsync(); }
+            if (_stock is not null) { await _stock.InvokeVoidAsync("dispose"); await _stock.DisposeAsync(); }
+            if (_module is not null) await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

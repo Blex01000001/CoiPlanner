@@ -27,8 +27,11 @@
     inset: 0;
     z-index: 1;
     box-sizing: border-box;
-    padding: 0 12px 16px 60px;
-    overflow-y: auto;
+    padding: 0 12px 10px 60px;
+    /* 一整頁不捲動：標頭固定，下面的格線撐滿剩下的高度（窄螢幕才改成可捲動，見檔尾） */
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
     background: var(--res-bg);
     color: var(--res-text);
     font-family: Consolas, "Cascadia Mono", "Microsoft JhengHei", monospace;
@@ -51,11 +54,19 @@
     text-shadow: 0 0 12px rgba(245, 165, 36, 0.35);
 }
 
-.res-brand small {
-    display: block;
-    font-size: 0.6rem;
-    letter-spacing: 0.25em;
-    color: var(--res-dim);
+.res-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.res-brand-icon {
+    width: 34px !important;
+    height: 34px !important;
+    padding: 5px;
+    border: 1px solid var(--res-accent);
+    background: rgba(245, 165, 36, 0.12);
+    color: var(--res-accent);
 }
 
 .res-stat span {
@@ -117,43 +128,141 @@
     color: var(--res-dim);
 }
 
-/* 主格線：左邊釘選清單與倉庫負載，中間圖表與資源表，右邊摘要與來源去向 */
+/* 主格線：左邊釘選／全部分頁與倉庫負載，中間兩張折線圖，右邊摘要與來源去向。三欄各自撐滿高度，面板內容太多就在面板裡捲動 */
 .res-grid {
     display: grid;
-    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr) minmax(280px, 360px);
-    grid-template-areas:
-        "watch stock summary"
-        "watch monthly sources"
-        "gauges table table";
+    grid-template-columns: minmax(380px, 580px) minmax(0, 1fr) minmax(260px, 340px);
     gap: 10px;
     margin-top: 10px;
-    align-items: start;
+    flex: 1;
+    min-height: 0;
 }
 
-.res-area-watch { grid-area: watch; }
-.res-area-stock { grid-area: stock; }
-.res-area-monthly { grid-area: monthly; }
-.res-area-summary { grid-area: summary; }
-.res-area-sources { grid-area: sources; }
-.res-area-gauges { grid-area: gauges; }
-.res-area-table { grid-area: table; }
+.res-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    min-height: 0;
+}
 
+/* 窄螢幕放不下三欄：改成單欄，這時整頁才可捲動 */
 @media (max-width: 1100px) {
+    .res-page {
+        overflow-y: auto;
+        display: block;
+    }
+
     .res-grid {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: "summary" "watch" "stock" "monthly" "sources" "gauges" "table";
+    }
+
+    .res-list-panel {
+        height: 480px;
+    }
+
+    .res-chart-panel {
+        height: 280px;
+        flex: none !important;
+    }
+
+    .res-sources-panel {
+        max-height: 360px;
     }
 }
 
-.res-contents {
-    display: contents;
-}
-
 .res-panel {
+    display: flex;
+    flex-direction: column;
     background: var(--res-panel);
     border: 1px solid var(--res-border);
     padding: 8px 10px 10px;
     min-width: 0;
+    min-height: 0;
+}
+
+.res-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+/* 釘選／全部分頁 */
+.res-list-panel {
+    flex: 1;
+}
+
+.res-tabs {
+    display: flex;
+    gap: 2px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--res-border);
+}
+
+.res-tab, .res-range-btn {
+    padding: 4px 14px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--res-dim);
+    font: inherit;
+    font-size: 0.8rem;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+}
+
+.res-tab:hover, .res-range-btn:hover {
+    color: var(--res-text);
+}
+
+.res-tab span {
+    margin-left: 4px;
+    font-size: 0.7rem;
+    opacity: 0.7;
+}
+
+.res-tab-on {
+    color: var(--res-accent);
+    border-bottom-color: var(--res-accent);
+}
+
+.res-tab-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* 時間範圍 */
+.res-range {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 4px;
+}
+
+.res-range-name {
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+
+.res-range-btn {
+    padding: 4px 12px;
+    border: 1px solid var(--res-border);
+    border-bottom-width: 1px;
+    margin-left: 4px;
+}
+
+.res-range-on {
+    color: #000;
+    background: var(--res-accent);
+    border-color: var(--res-accent);
+    font-weight: 700;
+}
+
+.res-chart-panel {
+    flex: 1;
 }
 
 .res-panel-title {
@@ -180,7 +289,7 @@
 /* 釘選清單 */
 .res-watch-head, .res-watch-row {
     display: grid;
-    grid-template-columns: 22px minmax(0, 1fr) 70px 64px 56px 48px;
+    grid-template-columns: 22px minmax(0, 1fr) 72px 64px 56px;
     align-items: center;
     gap: 6px;
     padding: 3px 4px;
@@ -270,9 +379,10 @@
 
 /* 倉庫負載圓環 */
 .res-gauge-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-    gap: 10px 6px;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
 }
 
 .res-gauge {
@@ -280,6 +390,8 @@
     flex-direction: column;
     align-items: center;
     gap: 4px;
+    flex: none;
+    width: 68px;
     padding: 4px 0;
     cursor: pointer;
     font-size: 0.65rem;
@@ -296,8 +408,8 @@
     --pct: 0%;
     display: grid;
     place-items: center;
-    width: 56px;
-    height: 56px;
+    width: 48px;
+    height: 48px;
     border-radius: 50%;
     background:
         radial-gradient(closest-side, var(--res-panel) 74%, transparent 76%),
@@ -317,23 +429,18 @@
 
 /* 圖表與來源去向 */
 .res-chart {
+    flex: 1;
+    min-height: 120px;
     width: 100%;
-    height: 240px;
 }
 
-.res-chart-tall {
-    height: 300px;
-}
-
-.res-sources {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 10px;
+.res-sources-panel {
+    flex: 1;
 }
 
 .res-sources-title {
+    margin: 6px 0 2px;
     font-size: 0.75rem;
-    margin-bottom: 2px;
 }
 
 .res-source-table {
@@ -357,7 +464,7 @@
 }
 
 .res-search {
-    max-width: 240px;
+    max-width: 150px;
 }
 
 .res-page .mud-input,
@@ -371,9 +478,21 @@
     color: var(--res-text);
 }
 
+/* 表格撐滿分頁剩下的高度，表頭固定、內容在表格裡捲動 */
 .res-table.mud-table {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
     background: transparent;
     color: var(--res-text);
+}
+
+.res-table .mud-table-container {
+    flex: 1;
+    min-height: 0;
+    height: auto !important;
+    overflow: auto;
 }
 
 .res-table th {
@@ -384,6 +503,7 @@
 }
 
 .res-table th, .res-table td {
+    padding: 4px 6px !important;
     white-space: nowrap;
     border-bottom-color: var(--res-border) !important;
 }

@@ -25,24 +25,24 @@ function create(el) {
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(el);
     return {
-        // 月產出與消耗長條圖：data = { labels, produced, consumed }
-        showMonthly(data) {
+        // 產出與消耗折線圖（月資料）：data = { labels, produced, consumed }
+        showFlows(data) {
             const b = base();
             chart.setOption({
                 ...b,
                 color: [colors.produced, colors.consumed],
-                tooltip: { ...b.tooltip, trigger: "axis", axisPointer: { type: "shadow" } },
+                tooltip: { ...b.tooltip, trigger: "axis" },
                 legend: { ...b.legend, data: ["產出", "消耗"] },
-                xAxis: { type: "category", data: data.labels, ...categoryAxis },
+                xAxis: { type: "category", data: data.labels, boundaryGap: false, ...categoryAxis },
                 yAxis: { type: "value", ...axisStyle },
                 series: [
-                    { name: "產出", type: "bar", data: data.produced, itemStyle: { shadowBlur: 6, shadowColor: "rgba(34,197,94,0.5)" } },
-                    { name: "消耗", type: "bar", data: data.consumed, itemStyle: { shadowBlur: 6, shadowColor: "rgba(239,68,68,0.5)" } },
+                    { name: "產出", type: "line", showSymbol: false, data: data.produced, lineStyle: { width: 2, shadowBlur: 6, shadowColor: "rgba(34,197,94,0.5)" } },
+                    { name: "消耗", type: "line", showSymbol: false, data: data.consumed, lineStyle: { width: 2, shadowBlur: 6, shadowColor: "rgba(239,68,68,0.5)" } },
                 ],
             }, true);
         },
-        // 日存量折線圖：data = { labels, quantity, stored }
-        showDaily(data) {
+        // 歷史存量折線圖：data = { labels, quantity, stored }
+        showStock(data) {
             const b = base();
             chart.setOption({
                 ...b,
@@ -65,11 +65,6 @@ function create(el) {
             chart.dispose();
         },
     };
-}
-
-// 點選產品後（例如在最下面的資源表）捲回頁面頂端，圖表才看得到
-export function reveal() {
-    document.querySelector(".res-page")?.scrollTo({ top: 0 });
 }
 
 export function createChart(el) {

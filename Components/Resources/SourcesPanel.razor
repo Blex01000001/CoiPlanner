@@ -1,0 +1,90 @@
+@using CoiPlanner.Domain.Models
+@using CoiPlanner.Services
+@inject ResourceStore Store
+@* 右欄下方：選取產品上月的來源與去向。資料按需取得並由 ResourceStore 快取，換月才重抓。 *@
+<section class="res-panel res-sources-panel">
+    <h3 class="res-panel-title">上月來源與去向 <b>@Name</b></h3>
+    <div class="res-scroll">
+        @if (_error is not null)
+        {
+            <div class="res-empty">@_error</div>
+        }
+        else if (_sources is { } sources && sources.Products.TryGetValue(ProductId, out var product))
+        {
+            <div class="res-sources-title res-good-text">產出　@product.Produced.Total.ToString("N0")</div>
+            @SourceTable(product.Produced, sources.Names)
+            <div class="res-sources-title res-bad-text">消耗　@product.Consumed.Total.ToString("N0")</div>
+            @SourceTable(product.Consumed, sources.Names)
+            <div class="res-note">列的合計可能和總量不同：有些數量沒有記錄來源，有些列計入不屬於總量的數量。</div>
+        }
+        else
+        {
+            <div class="res-empty">讀取中…</div>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string ProductId { get; set; } = "";
+    [Parameter] public string Name { get; set; } = "";
+
+    private SourcesResponse? _sources;
+    private string? _error;
+    private string? _loadedKey;
+    private CancellationTokenSource? _cts;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = $"{ProductId}|{Store.Game?.SessionId}|{Store.Game?.Date}";
+        if (key == _loadedKey)
+            return;
+        _loadedKey = key;
+        _cts?.Cancel();
+        _cts = new CancellationTokenSource();
+        try
+        {
+            _sources = await Store.GetSourcesAsync(ProductId, _cts.Token);
+            _error = null;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e) when (e is HttpRequestException or TimeoutException or GameApiException or System.Text.Json.JsonException)
+        {
+            _error = "讀不到來源與去向，下次更新時再試。";
+            _loadedKey = null;
+        }
+    }
+
+    private RenderFragment SourceTable(SourceSide side, Dictionary<string, string> names) => __builder =>
+    {
+        if (side.Rows.Count == 0)
+        {
+            <div class="res-empty">沒有</div>
+            return;
+        }
+        <table class="res-source-table">
+            <tbody>
+                @foreach (var row in side.Rows)
+                {
+                    <tr>
+                        <td>@Describe(row, names)</td>
+                        <td class="res-num">@row.Quantity.ToString("N0")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    };
+
+    private static string Describe(SourceRow row, Dictionary<string, string> names)
+    {
+        string Name(string? id) => id is not null && names.TryGetValue(id, out var n) ? n : id ?? "";
+        return row.Type switch
+        {
+            "recipe" => $"{Name(row.Machine)}：{Name(row.Recipe)}",
+            "fuel" => "燃料",
+            "entity" => string.IsNullOrEmpty(row.Entity) ? "其他實體" : Name(row.Entity),
+            _ => row.Type,
+        };
+    }
+}

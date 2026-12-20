@@ -1,0 +1,52 @@
+@using CoiPlanner.Domain.Services
+@using CoiPlanner.Services
+@* 「全部」分頁：全部資源表。圖示、名稱、存量、容量%、上月產出、上月消耗、淨產量；可排序、搜尋、只看淨產量為負、顯示未解鎖。
+   負值標紅、容量超過 90% 標黃。篩選狀態在這個元件；「顯示未解鎖」要重建資料列，所以通知頁面。 *@
+<div class="res-toolbar">
+    <MudTextField T="string" @bind-Value="_search" Immediate="true" Placeholder="搜尋名稱" Clearable="true"
+                  Variant="Variant.Outlined" Margin="Margin.Dense" Class="res-search" aria-label="搜尋名稱" />
+    <MudSwitch T="bool" @bind-Value="_onlyNegative" Color="Color.Error" Label="只看淨產量為負" />
+    <MudSwitch T="bool" Value="IncludeLocked" ValueChanged="IncludeLockedChanged" Color="Color.Warning" Label="顯示未解鎖" />
+    <span class="res-dim">@Filtered.Count / @Rows.Count 項</span>
+</div>
+
+<MudTable Items="Filtered" Dense="true" Hover="true" Elevation="0" Breakpoint="Breakpoint.None" Class="res-table" T="ResourceRow"
+          RowClass="res-row" OnRowClick="@(args => OnSelect.InvokeAsync(args.Item!.Id))" FixedHeader="true" Height="100%">
+    <HeaderContent>
+        <MudTh></MudTh>
+        <MudTh><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.Name))">名稱</MudTableSortLabel></MudTh>
+        <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.Quantity))" InitialDirection="SortDirection.Descending">存量</MudTableSortLabel></MudTh>
+        <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.CapacityRatio ?? -1))">容量%</MudTableSortLabel></MudTh>
+        <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.ProducedLastMonth))">上月產出</MudTableSortLabel></MudTh>
+        <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.ConsumedLastMonth))">上月消耗</MudTableSortLabel></MudTh>
+        <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.NetLastMonth))">淨產量</MudTableSortLabel></MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd><img class="res-icon" src="@Store.IconUrl(context.Id)" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /></MudTd>
+        <MudTd>@context.Name@(context.IsUnlocked ? "" : "（未解鎖）")</MudTd>
+        <MudTd Class="res-num">@context.Quantity.ToString("N0")</MudTd>
+        <MudTd Class="@("res-num" + (context.IsNearFull ? " res-warn" : ""))">@(context.CapacityRatio is { } ratio ? ratio.ToString("P0") : "—")</MudTd>
+        <MudTd Class="res-num">@context.ProducedLastMonth.ToString("N0")</MudTd>
+        <MudTd Class="res-num">@context.ConsumedLastMonth.ToString("N0")</MudTd>
+        <MudTd Class="@("res-num" + (context.IsNetNegative ? " res-neg" : ""))">@(context.NetLastMonth > 0 ? "+" : "")@context.NetLastMonth.ToString("N0")</MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <div class="res-empty">沒有符合的產品。</div>
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ResourceRow> Rows { get; set; } = [];
+    [Parameter, EditorRequired] public ResourceStore Store { get; set; } = null!;
+    [Parameter] public bool IncludeLocked { get; set; }
+    [Parameter] public EventCallback<bool> IncludeLockedChanged { get; set; }
+    [Parameter] public EventCallback<string> OnSelect { get; set; }
+
+    private string _search = "";
+    private bool _onlyNegative;
+
+    private List<ResourceRow> Filtered => Rows
+        .Where(r => !_onlyNegative || r.IsNetNegative)
+        .Where(r => string.IsNullOrWhiteSpace(_search) || r.Name.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))
+        .ToList();
+}

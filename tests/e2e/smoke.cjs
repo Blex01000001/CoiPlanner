@@ -476,6 +476,12 @@ async function main() {
             assertEqual(await page.locator(".res-watch-row").count(), 13, "釘選清單列數（samples/products_pinned.json）");
             assert((await page.locator(".res-summary").innerText()).includes("庫存總量"), "右上角要有工廠摘要");
             assert((await page.locator(".res-gauge").count()) > 0, "要有倉庫負載圓環");
+            assert(!(await page.locator(".res-watch-head").innerText()).includes("可撐"), "釘選清單沒有「可撐」欄");
+            assert((await root.locator(".res-brand").innerText()).includes("RESOURCE DASHBOARD"), "左上標題是英文");
+            const scrolls = await root.evaluate(e => e.scrollHeight > e.clientHeight + 1);
+            assert(!scrolls, "儀表板應該是一整頁、不可捲動");
+
+            await page.click(".res-tab-all");
             await page.waitForSelector(".res-table tbody tr");
             assertEqual(await page.locator(".res-table tbody tr").count(), 181, "已解鎖產品數量");
             assert((await page.locator(".res-table td.res-neg").count()) > 0, "淨產量為負的格子要標紅");
@@ -496,8 +502,17 @@ async function main() {
 
             await page.locator(".res-table tbody tr", { hasText: "柴油" }).click();
             await page.waitForSelector(".res-chart canvas");
-            assertEqual(await page.locator(".res-chart canvas").count(), 2, "月產出長條圖與日存量折線圖");
-            await page.locator(".res-sources").getByText("裝配機").first().waitFor();
+            assertEqual(await page.locator(".res-chart canvas").count(), 2, "產出與消耗、歷史存量兩張折線圖");
+            assertEqual(await page.locator(".res-range-on").innerText(), "1 年", "預設的時間範圍");
+            await page.locator(".res-sources-panel").getByText("装配机").first().waitFor();
+
+            // 時間範圍：5 種可選，選了存在瀏覽器；兩張圖的標題跟著範圍
+            assertEqual(await page.locator(".res-range-btn").allInnerTexts(), ["30 天", "180 天", "1 年", "5 年", "10 年"], "時間範圍按鈕");
+            await page.click('.res-range-btn:has-text("10 年")');
+            await page.locator(".res-chart-panel .res-panel-title", { hasText: "10 年" }).waitFor();
+            assertEqual(await page.evaluate(() => localStorage.getItem("coiplanner.resourceRange")), "Year10", "範圍存在瀏覽器");
+            await page.click('.res-range-btn:has-text("30 天")');
+            await page.locator(".res-chart-panel .res-panel-title", { hasText: "最近 3 個月" }).waitFor();
         });
 
         await step("資源儀表板：連不上遊戲時顯示未連線與設定說明", async () => {
@@ -699,7 +714,10 @@ async function mockGameApi(p) {
             case "/api/v1/server-info": body = read("server-info"); break;
             case "/api/v1/products": body = q.get("pinned") ? read("products_pinned") : q.get("includeLocked") ? read("products_locked") : read("products"); break;
             case "/api/v1/products/stats": body = read("products_stats"); break;
-            case "/api/v1/products/history": body = q.get("resolution") === "day" ? read("products_history_day") : read("products_history_month"); break;
+            case "/api/v1/products/history":
+                body = q.get("resolution") === "day" ? read("products_history_day")
+                    : (q.get("series") ?? "").includes("quantity") ? read("products_history_month_with_stock") : read("products_history_month");
+                break;
             case "/api/v1/products/sources": body = read("products_sources"); break;
             default:
                 // 圖示：1×1 透明 PNG（回 404 會在瀏覽器主控台留下錯誤）
