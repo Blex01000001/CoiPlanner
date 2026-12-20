@@ -37,15 +37,30 @@
     <div class="res-chart" @ref="_stockEl"></div>
 </section>
 
+@* 每月來源與去向：每個月一根堆疊長條，分類見 FlowCategories（進口、出口、維修都在裡面） *@
+<section class="res-panel res-chart-panel res-chart-panel-small">
+    <h3 class="res-panel-title"><img class="res-title-icon" src="@Store.IconUrl(ProductId)" alt="" onerror="this.style.display='none'" />每月來源 <b>@Name</b> <span>@HistoryRanges.Label(_range)，依來源分類</span></h3>
+    <div class="res-chart" @ref="_originsEl"></div>
+</section>
+
+<section class="res-panel res-chart-panel res-chart-panel-small">
+    <h3 class="res-panel-title"><img class="res-title-icon" src="@Store.IconUrl(ProductId)" alt="" onerror="this.style.display='none'" />每月去向 <b>@Name</b> <span>@HistoryRanges.Label(_range)，依用途分類</span></h3>
+    <div class="res-chart" @ref="_sinksEl"></div>
+</section>
+
 @code {
     [Parameter, EditorRequired] public string ProductId { get; set; } = "";
     [Parameter] public string Name { get; set; } = "";
 
     private ElementReference _flowsEl;
     private ElementReference _stockEl;
+    private ElementReference _originsEl;
+    private ElementReference _sinksEl;
     private IJSObjectReference? _module;
     private IJSObjectReference? _flows;
     private IJSObjectReference? _stock;
+    private IJSObjectReference? _origins;
+    private IJSObjectReference? _sinks;
     private HistoryView? _view;
     private HistoryRange _range = HistoryRanges.Default;
     private string? _error;
@@ -103,10 +118,14 @@
             _module = await JS.InvokeAsync<IJSObjectReference>("import", $"./js/resourceCharts.js?v={Uri.EscapeDataString(ScriptVersion)}");
             _flows = await _module.InvokeAsync<IJSObjectReference>("createChart", _flowsEl);
             _stock = await _module.InvokeAsync<IJSObjectReference>("createChart", _stockEl);
+            _origins = await _module.InvokeAsync<IJSObjectReference>("createChart", _originsEl);
+            _sinks = await _module.InvokeAsync<IJSObjectReference>("createChart", _sinksEl);
         }
-        if (!_dirty || _view is null || _flows is null || _stock is null)
+        if (!_dirty || _view is null || _flows is null || _stock is null || _origins is null || _sinks is null)
             return;
         _dirty = false;
+        await _origins.InvokeVoidAsync("showStacked", new { labels = _view.FlowLabels, series = _view.Origins.Select(s => new { name = s.Name, values = s.Values }), kind = "origins" });
+        await _sinks.InvokeVoidAsync("showStacked", new { labels = _view.FlowLabels, series = _view.Sinks.Select(s => new { name = s.Name, values = s.Values }), kind = "sinks" });
         await _flows.InvokeVoidAsync("showFlows", new { labels = _view.FlowLabels, produced = _view.Produced, consumed = _view.Consumed });
         await _stock.InvokeVoidAsync("showStock", new { labels = _view.StockLabels, quantity = _view.Quantity, stored = _view.Stored });
     }
@@ -118,6 +137,8 @@
         {
             if (_flows is not null) { await _flows.InvokeVoidAsync("dispose"); await _flows.DisposeAsync(); }
             if (_stock is not null) { await _stock.InvokeVoidAsync("dispose"); await _stock.DisposeAsync(); }
+            if (_origins is not null) { await _origins.InvokeVoidAsync("dispose"); await _origins.DisposeAsync(); }
+            if (_sinks is not null) { await _sinks.InvokeVoidAsync("dispose"); await _sinks.DisposeAsync(); }
             if (_module is not null) await _module.DisposeAsync();
         }
         catch (JSDisconnectedException)

@@ -484,6 +484,23 @@ async function main() {
             const headers = async () => (await page.locator(".res-list-head button").allInnerTexts()).map(t => t.replace(/ [▲▼]$/, ""));
             assertEqual(await headers(), ["名稱", "存量", "淨產量", "容量"], "釘選清單的欄位");
             assert((await page.locator(".res-chart-panel .res-title-icon").count()) === 2, "兩張折線圖的標題要帶遊戲的圖示");
+            // 上面的區塊（資源清單）永遠佔左欄 7 成高度，下面的倉庫負載 3 成；圓環裡有資源圖示
+            const [listH, gaugeH] = await page.evaluate(() => [".res-list-panel", ".res-gauges"].map(s => document.querySelector(s).getBoundingClientRect().height));
+            const share = listH / (listH + gaugeH);
+            assert(share > 0.67 && share < 0.73, `資源清單應佔左欄約 7 成高度：${share.toFixed(2)}`);
+            assert((await page.locator(".res-ring .res-ring-icon").count()) > 0, "倉庫負載圓環要帶資源圖示");
+            assertEqual(await page.locator(".res-list-panel .res-panel-title").innerText(), "資源清單", "清單區塊有標題");
+
+            // 自選分頁：搜尋並加入、列尾移除，選擇存在瀏覽器
+            await page.click(".res-tab-custom");
+            await page.fill(".res-input", "柴油");
+            await page.click(".res-suggest-item");
+            assertEqual(await page.locator(".res-item").count(), 1, "自選加入一項");
+            assertEqual(await headers(), ["名稱", "存量", "淨產量", "容量"], "自選分頁的欄位也一樣");
+            assertEqual(await page.evaluate(() => localStorage.getItem("coiplanner.resourceCustom")), '["Product_Diesel"]', "自選存在瀏覽器");
+            await page.click(".res-remove");
+            assertEqual(await page.locator(".res-item").count(), 0, "移除後自選是空的");
+
             await page.click(".res-tab-all");
             await page.waitForSelector(".res-item");
             assertEqual(await headers(), ["名稱", "存量", "淨產量", "容量"], "全部分頁的欄位要和釘選一樣");
@@ -508,7 +525,10 @@ async function main() {
 
             await page.locator(".res-item", { hasText: "柴油" }).click();
             await page.waitForSelector(".res-chart canvas");
-            assertEqual(await page.locator(".res-chart canvas").count(), 2, "產出與消耗、歷史存量兩張折線圖");
+            // 中欄四張圖（產出與消耗、歷史存量、每月來源、每月去向）加右欄的來源與去向長條圖
+            assertEqual(await page.locator(".res-col-center canvas").count(), 4, "中欄的四張圖");
+            const stacked = await page.evaluate(() => [2, 3].map(i => echarts.getInstanceByDom(document.querySelectorAll(".res-col-center .res-chart")[i]).getOption().series.map(s => s.name)));
+            assert(stacked[0].length > 0 && stacked[1].length > 0, `每月來源與去向要有分類：${JSON.stringify(stacked)}`);
             assertEqual(await page.locator(".res-range-on").innerText(), "1 年", "預設的時間範圍");
             // 上月來源與去向是堆疊長條圖（canvas），從圖表的設定檢查區段名稱：柴油的消耗有「装配机」配方
             await page.waitForSelector(".res-sources-panel .res-chart canvas");
@@ -725,7 +745,7 @@ async function mockGameApi(p) {
             case "/api/v1/products/stats": body = read("products_stats"); break;
             case "/api/v1/products/history":
                 body = q.get("resolution") === "day" ? read("products_history_day")
-                    : (q.get("series") ?? "").includes("quantity") ? read("products_history_month_with_stock") : read("products_history_month");
+                    : (q.get("series") ?? "").includes("producedBy") ? read("products_history_month_with_stock") : read("products_history_month");
                 break;
             case "/api/v1/products/sources": body = read("products_sources"); break;
             default:

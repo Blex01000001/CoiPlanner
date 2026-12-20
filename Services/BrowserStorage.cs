@@ -21,6 +21,9 @@ public static class StorageKeys
     /// <summary>機器關聯圖：使用者加入的機器（各自選用的配方）、倉庫與連線（<c>GraphSave</c> 的 JSON）。</summary>
     public const string GraphPlan = "coiplanner.graphPlan";
 
+    /// <summary>資源儀表板：自選分頁的資源 id（依選擇順序的 JSON 字串陣列）。</summary>
+    public const string ResourceCustom = "coiplanner.resourceCustom";
+
     /// <summary>資源儀表板：圖表選的時間範圍（<c>HistoryRange</c> 的名稱）。</summary>
     public const string ResourceRange = "coiplanner.resourceRange";
 

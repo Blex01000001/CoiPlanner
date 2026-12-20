@@ -1,0 +1,67 @@
+@using CoiPlanner.Domain.Services
+@using CoiPlanner.Services
+@* 「自選」分頁：使用者自己挑的資源（不一定是遊戲裡釘選的），欄位和其他分頁一樣。
+   用上方的輸入框搜尋並加入，列尾的 ✕ 移除。挑選的項目和順序存在瀏覽器（頁面負責存取，這裡只回報變更）。
+   搜尋結果自己畫（不用 MudBlazor 的彈出選單），這樣深色主題下不會跳出白色選單。 *@
+<div class="res-custom-add">
+    <input class="res-input" type="text" placeholder="輸入名稱，新增自選項目" aria-label="新增自選項目"
+           @bind="_query" @bind:event="oninput" @onkeydown="OnKeyDown" />
+    @if (Suggestions.Count > 0)
+    {
+        <div class="res-suggest">
+            @foreach (var row in Suggestions)
+            {
+                var r = row;
+                <button type="button" class="res-suggest-item" @onclick="() => AddAsync(r.Id)">
+                    <img class="res-icon" src="@Store.IconUrl(r.Id)" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />
+                    <span>@r.Name</span>
+                </button>
+            }
+        </div>
+    }
+</div>
+
+<ResourceList Rows="ChosenRows" Store="Store" SelectedId="SelectedId" OnSelect="OnSelect" OnRemove="OnRemove"
+              EmptyText="還沒有自選項目。用上面的輸入框搜尋名稱，點一下就加入。" />
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ResourceRow> AllRows { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<string> ChosenIds { get; set; } = [];
+    [Parameter, EditorRequired] public ResourceStore Store { get; set; } = null!;
+    [Parameter] public string? SelectedId { get; set; }
+    [Parameter] public EventCallback<string> OnSelect { get; set; }
+    [Parameter] public EventCallback<string> OnAdd { get; set; }
+    [Parameter] public EventCallback<string> OnRemove { get; set; }
+
+    private string _query = "";
+
+    // 依自選的順序；遊戲裡已經不存在的項目（換了存檔、模組不同）不顯示，但不從儲存裡刪掉
+    private List<ResourceRow> ChosenRows
+    {
+        get
+        {
+            var byId = AllRows.ToDictionary(r => r.Id);
+            return ChosenIds.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
+        }
+    }
+
+    // 已解鎖、還沒選的、名稱包含輸入的文字；最多 8 筆
+    private List<ResourceRow> Suggestions => string.IsNullOrWhiteSpace(_query)
+        ? []
+        : AllRows.Where(r => r.IsUnlocked && !ChosenIds.Contains(r.Id)
+                             && r.Name.Contains(_query.Trim(), StringComparison.CurrentCultureIgnoreCase))
+            .Take(8).ToList();
+
+    private async Task AddAsync(string id)
+    {
+        await OnAdd.InvokeAsync(id);
+        _query = "";
+    }
+
+    // Enter 加入第一筆符合的項目
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && Suggestions.FirstOrDefault() is { } first)
+            await AddAsync(first.Id);
+    }
+}

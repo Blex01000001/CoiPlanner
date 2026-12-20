@@ -3,6 +3,12 @@
 
 const colors = { produced: "#22c55e", consumed: "#ef4444", quantity: "#38bdf8", stored: "#f5a524" };
 const text = "#8fa6c8";
+
+// 來源與去向的分類顏色（名稱對應 Domain 的 FlowCategories）
+const categoryColors = {
+    "建築生產": "#38bdf8", "採礦": "#a16207", "回收": "#2dd4bf", "研究": "#a78bfa", "聚落": "#f472b6", "進口": "#22c55e", "拆除": "#94a3b8",
+    "工廠配方": "#38bdf8", "建設": "#f59e0b", "維修": "#fb923c", "農場": "#84cc16", "出口": "#ef4444", "燃料": "#facc15", "丟棄": "#6b7280",
+};
 const line = "#131d30";
 const font = "Consolas, 'Cascadia Mono', 'Microsoft JhengHei', monospace";
 
@@ -58,6 +64,24 @@ function create(el) {
                     },
                     { name: "倉庫", type: "line", showSymbol: false, data: data.stored, lineStyle: { width: 1.5, type: "dashed" } },
                 ],
+            }, true);
+        },
+        // 每月來源／去向堆疊長條圖：data = { labels, series: [{ name, values }], kind: "origins" | "sinks" }
+        // 每個分類固定一個顏色（進口、出口、維修在來源與去向的圖裡顏色一致），沒有資料時顯示「沒有資料」
+        showStacked(data) {
+            const b = base();
+            chart.setOption({
+                ...b,
+                color: data.series.map(s => categoryColors[s.name] ?? "#64748b"),
+                legend: { ...b.legend, data: data.series.map(s => s.name), top: 0, right: 0, itemWidth: 10, itemHeight: 8, textStyle: { color: text, fontSize: 10 } },
+                tooltip: { ...b.tooltip, trigger: "axis", axisPointer: { type: "shadow" }, confine: true },
+                grid: { left: 52, right: 8, top: 28, bottom: 24 },
+                xAxis: { type: "category", data: data.labels, ...categoryAxis },
+                yAxis: { type: "value", ...axisStyle },
+                graphic: data.series.length === 0
+                    ? { type: "text", left: "center", top: "middle", style: { text: "這段期間沒有資料", fill: text, fontSize: 13 } }
+                    : [],
+                series: data.series.map(s => ({ name: s.name, type: "bar", stack: data.kind, data: s.values, emphasis: { focus: "series" } })),
             }, true);
         },
         // 上月來源與去向堆疊長條圖：data = { categories: [產出, 消耗], series: [{ name, values: [產出量, 消耗量] }] }

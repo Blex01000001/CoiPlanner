@@ -188,15 +188,13 @@
 }
 
 /* 釘選／全部分頁 */
-/* 釘選項目少時清單只佔它需要的高度，剩下的給倉庫負載；「全部」項目多時清單佔滿，倉庫負載縮到最小高度 */
+/* 左欄：上面的清單永遠佔 7 成高度、下面的倉庫負載佔 3 成；內容太多的各自在裡面捲動 */
 .res-list-panel {
-    flex: 0 1 auto;
-    min-height: 200px;
+    flex: 7 1 0;
 }
 
 .res-gauges {
-    flex: 1 1 0;
-    min-height: 150px;
+    flex: 3 1 0;
 }
 
 .res-tabs {
@@ -269,6 +267,10 @@
 }
 
 .res-chart-panel {
+    flex: 1.3;
+}
+
+.res-chart-panel-small {
     flex: 1;
 }
 
@@ -303,7 +305,7 @@
 
 .res-list-head, .res-item {
     display: grid;
-    grid-template-columns: 18px minmax(0, 1fr) 76px 74px 96px;
+    grid-template-columns: 18px 9.5em 72px 68px minmax(90px, 1fr);
     align-items: center;
     gap: 6px;
     padding: 0 6px;
@@ -312,6 +314,23 @@
 .res-list-head {
     padding-bottom: 2px;
     border-bottom: 1px solid var(--res-border);
+}
+
+.res-list-removable .res-list-head, .res-list-removable .res-item {
+    grid-template-columns: 18px 9.5em 72px 68px minmax(90px, 1fr) 20px;
+}
+
+.res-remove {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--res-dim);
+    font-size: 0.7rem;
+    cursor: pointer;
+}
+
+.res-remove:hover {
+    color: var(--res-bad);
 }
 
 .res-list-head button {
@@ -443,7 +462,7 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
     grid-auto-rows: max-content;
     gap: 8px 4px;
     overflow-y: auto;
@@ -470,9 +489,11 @@
     --pct: 0%;
     display: grid;
     place-items: center;
-    width: 60px;
-    height: 60px;
+    width: 68px;
+    height: 68px;
     border-radius: 50%;
+    align-content: center;
+    gap: 1px;
     background:
         radial-gradient(closest-side, var(--res-panel) 74%, transparent 76%),
         conic-gradient(var(--res-cyan) var(--pct), #0f1a2c 0);
@@ -485,8 +506,67 @@
 }
 
 .res-ring b {
-    font-size: 0.75rem;
+    font-size: 0.72rem;
+    line-height: 1;
     color: var(--res-text);
+}
+
+.res-ring-icon {
+    width: 22px;
+    height: 22px;
+    margin: 0 auto;
+    object-fit: contain;
+}
+
+/* 自選分頁的新增輸入框與搜尋結果 */
+.res-custom-add {
+    position: relative;
+    margin-bottom: 4px;
+}
+
+.res-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 4px 8px;
+    border: 1px solid var(--res-border);
+    background: #000;
+    color: var(--res-text);
+    font: inherit;
+    font-size: 0.8rem;
+}
+
+.res-input:focus {
+    outline: none;
+    border-color: var(--res-accent);
+}
+
+.res-suggest {
+    position: absolute;
+    z-index: 5;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--res-accent);
+    background: #05080d;
+}
+
+.res-suggest-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 8px;
+    border: 0;
+    background: transparent;
+    color: var(--res-text);
+    font: inherit;
+    font-size: 0.8rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.res-suggest-item:hover {
+    background: rgba(245, 165, 36, 0.18);
 }
 
 /* 圖表與來源去向 */
@@ -540,3 +620,25 @@
     color: var(--res-text);
 }
 
+/* 清單工具列：搜尋框與兩個開關的字一樣大（0.8rem），不用 MudBlazor 預設的 1rem */
+.res-toolbar .mud-input-slot,
+.res-toolbar input,
+.res-toolbar .mud-input-label,
+.res-toolbar .mud-switch-label,
+.res-toolbar .mud-typography {
+    font-size: 0.8rem !important;
+    font-family: inherit !important;
+}
+
+.res-toolbar input::placeholder {
+    font-size: 0.8rem;
+}
+
+.res-toolbar .mud-input-outlined .mud-input-slot {
+    padding: 4px 8px !important;
+    height: auto !important;
+}
+
+.res-toolbar .mud-switch {
+    margin: 0;
+}

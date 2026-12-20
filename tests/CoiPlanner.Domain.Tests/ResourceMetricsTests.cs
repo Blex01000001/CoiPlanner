@@ -143,8 +143,10 @@ public class ResourceMetricsTests
         Assert.Equal(13, view.Produced.Length);   // 12 個完成的月＋本月
         Assert.Equal(view.Produced.Length, view.Quantity.Length);
         Assert.Equal(view.FlowLabels, view.StockLabels);   // 同一個橫軸
-        Assert.Equal("1854-1", view.StockLabels[0]);
-        Assert.Equal("produced,consumed,quantity,stored", HistoryRanges.MonthSeries(HistoryRange.Year1));
+        var start = GameApiJson.ParseDate(monthly.Start)!.Value;
+        Assert.Equal($"{start.Year}-{start.Month}", view.StockLabels[0]);
+        Assert.StartsWith("produced,consumed,quantity,stored,", HistoryRanges.MonthSeries(HistoryRange.Year1));
+        Assert.Contains("consumedByExport", HistoryRanges.MonthSeries(HistoryRange.Year1));
     }
 
     [Fact]
@@ -158,7 +160,8 @@ public class ResourceMetricsTests
         Assert.Equal(31, view.Quantity.Length);   // 30 天＋今天
         Assert.Equal("今天", view.StockLabels[^1]);
         Assert.Equal(13, view.Produced.Length);
-        Assert.Equal("produced,consumed", HistoryRanges.MonthSeries(HistoryRange.Days30));
+        Assert.StartsWith("produced,consumed,producedBy", HistoryRanges.MonthSeries(HistoryRange.Days30));
+        Assert.DoesNotContain("quantity", HistoryRanges.MonthSeries(HistoryRange.Days30));
         Assert.True(HistoryRanges.StockIsDaily(HistoryRange.Days30));
     }
 
@@ -223,6 +226,59 @@ public class ResourceMetricsTests
 
         var only = Assert.Single(result.Series);
         Assert.Equal([10.0, 4.0], only.Values);
+    }
+
+    [Fact]
+    public void HistoryRanges_RealSample_OriginsAndSinksSumToTotals()
+    {
+        var monthly = Sample<HistoryResponse>("products_history_month_with_stock.json");
+
+        foreach (var id in monthly.Products.Keys)
+        {
+            var view = HistoryRanges.Build(HistoryRange.Year1, id, monthly, null);
+
+            for (var i = 0; i < view.Produced.Length; i++)
+                Assert.Equal(view.Produced[i], view.Origins.Sum(s => s.Values[i]), 6);   // 來源各類加起來就是總產出
+
+            // 去向：各類（不含丟棄）加起來等於總消耗；每個月的總消耗大於等於其他各類
+            for (var i = 0; i < view.Consumed.Length; i++)
+            {
+                var withoutDumped = view.Sinks.Where(s => s.Name != FlowCategories.DumpedLabel).Sum(s => s.Values[i]);
+                Assert.Equal(view.Consumed[i], withoutDumped, 6);
+            }
+        }
+    }
+
+    [Fact]
+    public void HistoryRanges_Categories_DropAllZeroSeries_AndLabelInChinese()
+    {
+        var monthly = Sample<HistoryResponse>("products_history_month_with_stock.json");
+
+        var diesel = HistoryRanges.Build(HistoryRange.Year1, "Product_Diesel", monthly, null);
+
+        Assert.Equal(["建築生產"], diesel.Origins.Select(o => o.Name));   // 柴油只有建築生產，其他類別全是 0
+        Assert.Contains(diesel.Sinks, s => s.Name == FlowCategories.RecipesLabel);
+        Assert.Contains(diesel.Sinks, s => s.Name == "燃料");
+        Assert.DoesNotContain(diesel.Sinks, s => s.Name == "出口");
+    }
+
+    [Fact]
+    public void HistoryRanges_RecipesSink_IsConsumedMinusOtherParts_NeverNegative()
+    {
+        var monthly = new HistoryResponse("1-1-1", 1, "month", "1-1-1", new()
+        {
+            ["P"] = new()
+            {
+                ["produced"] = [10, 10], ["consumed"] = [10, 5],
+                ["consumedByExport"] = [4, 9],   // 第二個月比總消耗還多（不該發生），工廠配方不能變負
+                ["consumedAsFuel"] = [1, 0], ["dumped"] = [3, 0],
+            },
+        }, []);
+
+        var view = HistoryRanges.Build(HistoryRange.Days180, "P", monthly, null);
+
+        Assert.Equal([5.0, 0.0], view.Sinks.Single(s => s.Name == FlowCategories.RecipesLabel).Values);
+        Assert.Equal([3.0, 0.0], view.Sinks.Single(s => s.Name == FlowCategories.DumpedLabel).Values);
     }
 
     [Fact]

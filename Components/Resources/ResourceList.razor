@@ -2,13 +2,17 @@
 @using CoiPlanner.Services
 @* 「釘選」與「全部」共用的清單：欄位一樣（圖示、名稱、存量、淨產量、容量），點欄位標題排序，點一列就選取它。
    淨產量是上月產出減消耗，負值標紅；容量是倉庫內數量占倉庫容量，超過 90% 標黃。 *@
-<div class="res-list">
+<div class="@("res-list" + (OnRemove.HasDelegate ? " res-list-removable" : ""))">
     <div class="res-list-head">
         <span></span>
         <button type="button" @onclick="() => SortBy(SortKey.Name)">@Head("名稱", SortKey.Name)</button>
         <button type="button" class="res-num" @onclick="() => SortBy(SortKey.Quantity)">@Head("存量", SortKey.Quantity)</button>
         <button type="button" class="res-num" @onclick="() => SortBy(SortKey.Net)">@Head("淨產量", SortKey.Net)</button>
         <button type="button" class="res-num" @onclick="() => SortBy(SortKey.Capacity)">@Head("容量", SortKey.Capacity)</button>
+        @if (OnRemove.HasDelegate)
+        {
+            <span></span>
+        }
     </div>
     <div class="res-scroll">
         @foreach (var row in Sorted)
@@ -30,6 +34,10 @@
                         <em class="res-dim">—</em>
                     }
                 </span>
+                @if (OnRemove.HasDelegate)
+                {
+                    <button type="button" class="res-remove" title="從自選移除" aria-label="從自選移除" @onclick="() => OnRemove.InvokeAsync(r.Id)" @onclick:stopPropagation="true">✕</button>
+                }
             </div>
         }
         @if (Rows.Count == 0)
@@ -46,6 +54,8 @@
     [Parameter, EditorRequired] public ResourceStore Store { get; set; } = null!;
     [Parameter] public string? SelectedId { get; set; }
     [Parameter] public EventCallback<string> OnSelect { get; set; }
+    /// <summary>有設定時每列最後多一個移除按鈕（自選分頁用）；欄位還是同樣那四欄。</summary>
+    [Parameter] public EventCallback<string> OnRemove { get; set; }
     [Parameter] public string EmptyText { get; set; } = "沒有符合的產品。";
 
     /// <summary>一開始依存量由大到小；釘選清單則是遊戲裡的釘選順序（不排序）。</summary>

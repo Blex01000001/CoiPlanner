@@ -21,9 +21,12 @@
         @* 三欄各自撐滿高度；內容太多的面板在自己裡面捲動，整頁不捲 *@
         <div class="res-grid">
             <div class="res-col res-col-left">
+                @* 上面的區塊永遠佔左欄 7 成高度，下面的倉庫負載佔 3 成（見 resources.css） *@
                 <section class="res-panel res-list-panel">
+                    <h3 class="res-panel-title">資源清單</h3>
                     <div class="res-tabs" role="tablist">
                         <button type="button" role="tab" class="@("res-tab" + (_tab == ListTab.Pinned ? " res-tab-on" : "")) res-tab-pinned" aria-selected="@(_tab == ListTab.Pinned)" @onclick="() => _tab = ListTab.Pinned">釘選 <span>@PinnedRows.Count</span></button>
+                        <button type="button" role="tab" class="@("res-tab" + (_tab == ListTab.Custom ? " res-tab-on" : "")) res-tab-custom" aria-selected="@(_tab == ListTab.Custom)" @onclick="() => _tab = ListTab.Custom">自選 <span>@CustomRows.Count</span></button>
                         <button type="button" role="tab" class="@("res-tab" + (_tab == ListTab.All ? " res-tab-on" : "")) res-tab-all" aria-selected="@(_tab == ListTab.All)" @onclick="() => _tab = ListTab.All">全部 <span>@_rows.Count</span></button>
                     </div>
                     <div class="res-tab-body">
@@ -31,13 +34,17 @@
                         {
                             <ResourceList Rows="PinnedRows" Store="Store" SelectedId="Selected" OnSelect="Select" EmptyText="遊戲裡還沒有釘選的產品。" />
                         }
+                        else if (_tab == ListTab.Custom)
+                        {
+                            <CustomList AllRows="_rows" ChosenIds="_custom" Store="Store" SelectedId="Selected" OnSelect="Select" OnAdd="AddCustomAsync" OnRemove="RemoveCustomAsync" />
+                        }
                         else
                         {
                             <AllResourcesTable Rows="_rows" Store="Store" SelectedId="Selected" IncludeLocked="_includeLocked" IncludeLockedChanged="SetIncludeLocked" OnSelect="Select" />
                         }
                     </div>
                 </section>
-                <StorageGauges Rows="PinnedRows" SelectedId="Selected" OnSelect="Select" />
+                <StorageGauges Rows="PinnedRows" Store="Store"SelectedId="Selected" OnSelect="Select" />
             </div>
 
             <div class="res-col res-col-center">
@@ -59,13 +66,37 @@
 </div>
 
 @code {
-    private enum ListTab { Pinned, All }
+    private enum ListTab { Pinned, Custom, All }
 
     private string? _selectedId;
     private ListTab _tab = ListTab.Pinned;
     private bool _includeLocked;
     private List<ResourceRow> _rows = [];
+    private List<string> _custom = [];   // 自選的資源 id（依選擇順序），存在瀏覽器
     private FactorySummary _summary = ResourceMetrics.Summarize([]);
+
+    private List<ResourceRow> CustomRows
+    {
+        get
+        {
+            var byId = _rows.ToDictionary(r => r.Id);
+            return _custom.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
+        }
+    }
+
+    private async Task AddCustomAsync(string id)
+    {
+        if (_custom.Contains(id))
+            return;
+        _custom = [.. _custom, id];
+        await Storage.SetJsonAsync(StorageKeys.ResourceCustom, _custom);
+    }
+
+    private async Task RemoveCustomAsync(string id)
+    {
+        _custom = _custom.Where(c => c != id).ToList();
+        await Storage.SetJsonAsync(StorageKeys.ResourceCustom, _custom);
+    }
 
     private List<ResourceRow> PinnedRows
     {
@@ -85,6 +116,7 @@
     {
         Store.Changed += OnStoreChanged;
         Refresh();
+        _custom = await Storage.GetJsonAsync(StorageKeys.ResourceCustom, new List<string>());
         // 位址通常不用設；web_api_start 換了埠時，在瀏覽器 localStorage 設 coiplanner.gameApiBase
         if (!Store.IsRunning)
             Store.UseBaseUrl(await Storage.GetStringAsync(StorageKeys.GameApiBase));
