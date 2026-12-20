@@ -65,20 +65,51 @@ function changeText(d) {
     return (d.ratio >= 0 ? "▲" : "▼") + percent.toFixed(percent < 100 ? 1 : 0) + "%";
 }
 
+// 一個方塊的內容（圖示、英文縮寫、數量、▲▼百分比）：整組在方塊正中央，水平置中、垂直置中；
+// 方塊太小時依序省略：先圖示、再百分比、再數量、最後連縮寫都不寫。
+// 文字寬度用字數估計（ECharts 的 graphic 文字不會自動縮短），放不下就省略那一行。
+function tileLabel(tile, layout) {
+    const { x, y, width, height } = layout;
+    const cx = x + width / 2;
+    const cy = y + height / 2;
+    const percent = changeText(tile);
+    const lines = [{ text: tile.code, size: 11, weight: "bold", fill: "#fff", h: 14 }];
+    lines.push({ text: Number(tile.value).toLocaleString(), size: 10, weight: "normal", fill: "rgba(255,255,255,0.85)", h: 12 });
+    if (percent) lines.push({ text: percent, size: 10, weight: "bold", fill: "#fff", h: 12 });
+
+    const fits = line => line.text.length * line.size * 0.62 <= width - 6;
+    // 由下往上省略：放不下寬度或高度的行
+    let shown = lines.filter(fits);
+    const ICON = 22;
+    const GAP = 3;
+    const blockHeight = (list, icon) => list.reduce((sum, l) => sum + l.h, 0) + (icon ? ICON + GAP : 0);
+    let icon = width >= 56 && height >= blockHeight(shown, true) + 10;
+    while (shown.length > 0 && blockHeight(shown, icon) + 6 > height) {
+        if (icon) { icon = false; continue; }
+        shown = shown.slice(0, -1);   // 從最下面的一行（百分比、再來是數量）開始省略
+    }
+    if (shown.length === 0) return [];
+
+    const elements = [];
+    let top = cy - blockHeight(shown, icon) / 2;
+    if (icon) {
+        elements.push({ type: "image", silent: true, z: 10, x: cx - ICON / 2, y: top, style: { image: tile.icon, width: ICON, height: ICON } });
+        top += ICON + GAP;
+    }
+    for (const line of shown) {
+        elements.push({
+            type: "text", silent: true, z: 10, x: cx, y: top,
+            style: { text: line.text, fill: line.fill, fontSize: line.size, fontWeight: line.weight, fontFamily: font, textAlign: "center", textVerticalAlign: "top" },
+        });
+        top += line.h;
+    }
+    return elements;
+}
+
 function create(el) {
     const chart = echarts.init(el);
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(el);
-
-    // 樹狀圖方塊排好版之後的大小（像素），讓方塊太小時省略圖示與文字；拿不到時當成很大（不省略）
-    const tileSize = p => {
-        try {
-            const layout = chart.getModel().getSeriesByIndex(0).getData().getItemLayout(p.dataIndex);
-            return { w: layout.width, h: layout.height };
-        } catch {
-            return { w: 999, h: 999 };
-        }
-    };
     return {
         // 產出與消耗折線圖（月資料）：data = { labels, produced, consumed }
         showFlows(data) {
@@ -143,35 +174,58 @@ function create(el) {
                 }),
             }, true);
         },
-        // 進出口樹狀圖：data = { items: [{ id, name, value, icon, kind: "import" | "export" }] }（呼叫端已依數量由大到小排好）
-        // 進口與出口的方塊混在同一張圖，大小是數量，顏色分進口（綠）與出口（紅），方塊之間有明顯的黑色分隔；
-        // 方塊上畫資源圖示、名稱與數量；點方塊回報給 .NET（dotnetRef.OnTileClicked）
+        // 進出口樹狀圖：data = { items: [{ id, name, code, value, icon, kind: "import" | "export", change, ratio }] }（呼叫端已依數量由大到小排好）
+        // 進口與出口的方塊混在同一張圖，大小是數量，顏色分進口（綠）與出口（紅）、深淺是和上一期比的變化幅度，方塊之間有明顯的黑色分隔；
+        // 點方塊回報給 .NET（dotnetRef.OnTileClicked）。
+        // 方塊上的內容（圖示、英文縮寫、數量、▲▼百分比）不用 ECharts 自己的 label（它固定靠上），而是排好版之後依每個方塊的位置，
+        // 用 graphic 在方塊正中央（上下左右都置中）一一畫上去；方塊太小時依序省略圖示、百分比、數量、縮寫。
         showTrade(data, dotnetRef) {
-            const rich = {
-                n: { fontSize: 11, color: "#fff", lineHeight: 14 },
-                q: { fontSize: 10, color: "rgba(255,255,255,0.85)", lineHeight: 12 },
-                c: { fontSize: 10, color: "#fff", fontWeight: "bold", lineHeight: 12 },
-            };
-            const tiles = data.items.map((item, index) => {
-                const key = "ic" + index;
-                rich[key] = { width: 22, height: 22, align: "center", backgroundColor: { image: item.icon } };
-                return {
-                    id: item.id, name: item.name, code: item.code, value: item.value, rk: key, kind: item.kind, change: item.change, ratio: item.ratio,
-                    itemStyle: { color: tradeShade(item.kind, item.change, item.ratio) },
-                };
-            });
+            const tiles = data.items.map(item => ({
+                id: item.id, name: item.name, code: item.code, value: item.value, kind: item.kind, change: item.change, ratio: item.ratio,
+                icon: item.icon,
+                itemStyle: { color: tradeShade(item.kind, item.change, item.ratio) },
+            }));
             chart.off("click");
             chart.on("click", p => { if (p.data && p.data.id && dotnetRef) dotnetRef.invokeMethodAsync("OnTileClicked", p.data.id); });
+
+            let placedKey = "";
+            // 方塊排好版之後（第一次畫、或視窗大小改變重新排版時）把內容擺到每個方塊的正中央
+            const place = () => {
+              try {
+                const series = chart.getModel().getSeriesByIndex(0);
+                if (!series) return;
+                const list = series.getData();
+                const elements = [];
+                const layoutKey = [];
+                tiles.forEach((tile, index) => {
+                    const layout = list.getItemLayout(index + 1);   // 第 0 個是整張圖的根節點
+                    if (!layout) return;
+                    layoutKey.push(Math.round(layout.x) + "," + Math.round(layout.y) + "," + Math.round(layout.width) + "," + Math.round(layout.height));
+                    elements.push(...tileLabel(tile, layout));
+                });
+                if (layoutKey.length === 0) return;   // 還沒排好版，等下一次
+                const key = layoutKey.join(";") + "|" + tiles.map(t => t.id + t.kind + t.value).join(",");
+                if (key === placedKey) return;   // 排版沒變就不要再重畫（避免 finished 事件一直觸發）
+                placedKey = key;
+                chart.setOption({ graphic: { elements } });
+              } catch (e) {
+                console.error("treemap labels", e);
+              }
+            };
+            // 重畫完（含視窗大小改變後重新排版）就檢查一次；排版沒變時 place 什麼都不做
+            chart.off("rendered");
+            chart.on("rendered", place);
+
             chart.setOption({
                 backgroundColor: "transparent",
                 textStyle: { fontFamily: font },
                 tooltip: {
                     backgroundColor: "#04070c", borderColor: line, textStyle: { color: "#cfe3ff" }, confine: true,
                     formatter: p => p.data.id
-                        ? `${p.data.name}<br/>${p.data.kind === "import" ? "進口" : "出口"}：<b>${Number(p.value).toLocaleString()}</b>` + (changeText(p.data) ? `<br/>和上一期比：<b>${changeText(p.data)}</b>` : "")
+                        ? `${p.data.name}（${p.data.code}）<br/>${p.data.kind === "import" ? "進口" : "出口"}：<b>${Number(p.value).toLocaleString()}</b>` + (changeText(p.data) ? `<br/>和上一期比：<b>${changeText(p.data)}</b>` : "")
                         : p.name,
                 },
-                graphic: tiles.length === 0 ? { type: "text", left: "center", top: "middle", style: { text: "這段期間沒有進口或出口", fill: text, fontSize: 13 } } : [],
+                graphic: { elements: tiles.length === 0 ? [{ type: "text", left: "center", top: "middle", silent: true, style: { text: "這段期間沒有進口或出口", fill: text, fontSize: 13 } }] : [] },
                 series: tiles.length === 0 ? [] : [{
                     type: "treemap",
                     data: tiles,
@@ -185,27 +239,14 @@ function create(el) {
                     itemStyle: { borderColor: "#000", borderWidth: 2, gapWidth: 3 },
                     levels: [{ itemStyle: { borderColor: "#000", borderWidth: 2, gapWidth: 3 } }],
                     upperLabel: { show: false },
+                    label: { show: false },
+                    // 不要動畫：方塊一排好版就把內容擺上去，切換期間時不會先看到空方塊
+                    animation: false,
                     emphasis: { itemStyle: { borderColor: "#fff", borderWidth: 2 } },
-                    label: {
-                        show: true,
-                        position: "inside",
-                        align: "center",
-                        verticalAlign: "middle",
-                        overflow: "truncate",
-                        // 方塊上寫英文縮寫（像官方那樣）、數量與百分比；方塊越小省略越多：太小只寫縮寫、更小什麼都不寫，圖示要夠大的方塊才畫
-                        formatter: p => {
-                            if (!p.data || !p.data.rk) return "";
-                            const { w, h } = tileSize(p);
-                            if (h < 20 || w < 30) return "";
-                            let text = (h >= 72 && w >= 56 ? `{${p.data.rk}|}\n` : "") + `{n|${p.data.code}}`;
-                            if (h >= 36) text += `\n{q|${Number(p.value).toLocaleString()}}`;
-                            if (h >= 50 && changeText(p.data)) text += `\n{c|${changeText(p.data)}}`;
-                            return text;
-                        },
-                        rich,
-                    },
                 }],
             }, true);
+            // 排版在 setOption 時已經完成，下一個畫面就擺內容（rendered 事件也會再檢查一次）
+            if (tiles.length > 0) requestAnimationFrame(place);
         },
         dispose() {
             observer.disconnect();
