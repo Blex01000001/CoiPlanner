@@ -69,6 +69,46 @@ public class ResourceMetricsTests
     }
 
     [Fact]
+    public void BuildAll_LockedProducts_OnlyWhenRequested_AsZeros()
+    {
+        var locked = new GameProduct("Product_MoxRod", "MOX", "countable", false);
+        var stats = new StatsResponse("1-1-1", 1, new() { [Iron.Id] = Stats([0, 0, 0, 0, 0], [0, 0, 0, 0, 0]) }, []);
+
+        var without = ResourceMetrics.BuildAll([Iron, locked], stats, null);
+        var with = ResourceMetrics.BuildAll([Iron, locked], stats, null, includeLocked: true);
+
+        Assert.Single(without);
+        Assert.Equal([Iron.Id, locked.Id], with.Select(r => r.Id));
+        Assert.Equal(0, with[1].Quantity);
+        Assert.Null(with[1].CapacityRatio);
+        Assert.Null(with[1].MonthsLeft);
+    }
+
+    [Fact]
+    public void HistoryLabels_RealSamples_MatchSeriesLength()
+    {
+        var month = Sample<HistoryResponse>("products_history_month.json");
+        var day = Sample<HistoryResponse>("products_history_day.json");
+        var monthLength = month.Products["Product_Iron"]["produced"].Length;
+        var dayLength = day.Products["Product_Iron"]["quantity"].Length;
+
+        var months = HistoryLabels.Months(month.Start, monthLength);
+        var days = HistoryLabels.Days(dayLength);
+
+        Assert.Equal("1851-7", months[0]);
+        Assert.Equal("1852-7", months[^1]);   // 最後一格是本月（遊戲日期 1852-7-6）
+        Assert.Equal("今天", days[^1]);
+        Assert.Equal("-30 天", days[0]);
+    }
+
+    [Fact]
+    public void HistoryLabels_Months_RollOverYear()
+    {
+        Assert.Equal(["5-11", "5-12", "6-1"], HistoryLabels.Months("5-11-1", 3));
+        Assert.Equal(["1", "2"], HistoryLabels.Months("?", 2));
+    }
+
+    [Fact]
     public void ServerInfo_AllowsOtherOrigins_OnlyForGetModes()
     {
         Assert.False(new ServerInfo("1-1-1", 1, 3073, "none").AllowsOtherOrigins);

@@ -96,14 +96,22 @@ public static class ResourceMetrics
     }
 
     /// <summary>
-    /// 合併產品目錄與 stats。目錄裡有、stats 沒有的產品略過；順序依目錄。
+    /// 合併產品目錄與 stats，順序依目錄。stats 只含已解鎖的產品；未解鎖的（includeLocked 時才列）數量一定是 0，
+    /// 直接用全 0 補上，不必再向遊戲要。目錄裡有、stats 沒有的已解鎖產品（剛解鎖、目錄還沒更新）略過。
     /// </summary>
     public static List<ResourceRow> BuildAll(
-        IEnumerable<GameProduct> catalog, StatsResponse stats, HistoryResponse? recentHistory) =>
-        catalog
-            .Where(p => stats.Products.ContainsKey(p.Id))
-            .Select(p => Build(p, stats.Products[p.Id], recentHistory))
-            .ToList();
+        IEnumerable<GameProduct> catalog, StatsResponse stats, HistoryResponse? recentHistory, bool includeLocked = false)
+    {
+        var rows = new List<ResourceRow>();
+        foreach (var product in catalog)
+        {
+            if (stats.Products.TryGetValue(product.Id, out var s))
+                rows.Add(Build(product, s, recentHistory));
+            else if (includeLocked && !product.IsUnlocked)
+                rows.Add(Build(product, new ProductStats(0, 0, 0, new double[5], new double[5]), null));
+        }
+        return rows;
+    }
 
     private static double At(double[] values, int index) => index < values.Length ? values[index] : 0;
 }
