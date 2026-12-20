@@ -109,6 +109,31 @@ public class ResourceMetricsTests
     }
 
     [Fact]
+    public void Summarize_RealSamples_SumsUnlockedRows()
+    {
+        var catalog = Sample<ProductListResponse>("products_locked.json");
+        var stats = Sample<StatsResponse>("products_stats.json");
+        var rows = ResourceMetrics.BuildAll(catalog.Products, stats, null, includeLocked: true);
+
+        var summary = ResourceMetrics.Summarize(rows);
+
+        Assert.Equal(stats.Products.Values.Sum(s => s.Quantity), summary.UnitsInStock);
+        Assert.Equal(stats.Products.Count, summary.UnlockedProducts);   // 未解鎖的不算
+        Assert.Equal(stats.Products.Values.Sum(s => s.Produced[4]), summary.LifetimeOutput);
+        Assert.Equal(summary.Stored / summary.StorageCapacity, summary.StorageLoad);
+        Assert.InRange(summary.ActiveProducts, 1, summary.UnlockedProducts);
+    }
+
+    [Fact]
+    public void Summarize_Empty_HasNoStorageLoad()
+    {
+        var summary = ResourceMetrics.Summarize([]);
+
+        Assert.Null(summary.StorageLoad);
+        Assert.Equal(0, summary.ActiveProducts);
+    }
+
+    [Fact]
     public void ServerInfo_AllowsOtherOrigins_OnlyForGetModes()
     {
         Assert.False(new ServerInfo("1-1-1", 1, 3073, "none").AllowsOtherOrigins);

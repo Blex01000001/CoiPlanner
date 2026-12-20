@@ -1,0 +1,405 @@
+/* 資源儀表板（/resources）：整頁滿版（固定在視窗內，左側留給換頁按鈕），內容自己捲動。
+   深色主題只用在這一頁：這裡覆寫 MudBlazor 的色彩變數，裡面的 Mud 元件（表格、開關、輸入框）就跟著變深色，其他頁不受影響。 */
+.res-page {
+    --res-bg: #05080f;
+    --res-panel: #0b1220;
+    --res-panel-2: #101a2e;
+    --res-border: #1c2a44;
+    --res-text: #cfe3ff;
+    --res-dim: #6f86a8;
+    --res-accent: #f5a524;
+    --res-good: #22c55e;
+    --res-bad: #ef4444;
+    --res-warn: #f5c518;
+    --res-cyan: #38bdf8;
+
+    --mud-palette-surface: var(--res-panel);
+    --mud-palette-background: var(--res-bg);
+    --mud-palette-text-primary: var(--res-text);
+    --mud-palette-text-secondary: var(--res-dim);
+    --mud-palette-lines-default: var(--res-border);
+    --mud-palette-table-lines: var(--res-border);
+    --mud-palette-table-hover: rgba(245, 165, 36, 0.10);
+    --mud-palette-action-default: var(--res-dim);
+    --mud-palette-divider: var(--res-border);
+
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    padding: 0 12px 16px 60px;
+    overflow-y: auto;
+    background: var(--res-bg);
+    color: var(--res-text);
+    font-family: Consolas, "Cascadia Mono", "Microsoft JhengHei", monospace;
+}
+
+.res-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 32px;
+    padding: 12px 4px;
+    border-bottom: 1px solid var(--res-border);
+}
+
+.res-brand {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--res-accent);
+    text-shadow: 0 0 12px rgba(245, 165, 36, 0.35);
+}
+
+.res-brand small {
+    display: block;
+    font-size: 0.6rem;
+    letter-spacing: 0.25em;
+    color: var(--res-dim);
+}
+
+.res-stat span {
+    display: block;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    color: var(--res-dim);
+}
+
+.res-stat b {
+    font-size: 1.35rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.res-header-ids {
+    margin-left: auto;
+    font-size: 0.65rem;
+    color: var(--res-dim);
+    text-align: right;
+}
+
+.res-good-text { color: var(--res-good); }
+.res-bad-text { color: var(--res-bad); }
+.res-warn-text { color: var(--res-warn); }
+.res-dim { color: var(--res-dim); }
+
+.res-alert {
+    margin: 10px 0;
+    padding: 10px 14px;
+    border: 1px solid #6b4e08;
+    background: #231a05;
+    color: #f3d98a;
+    font-size: 0.85rem;
+}
+
+.res-code {
+    display: block;
+    margin: 4px 0;
+    padding: 4px 8px;
+    background: #000;
+    color: var(--res-cyan);
+    user-select: all;
+}
+
+.res-empty {
+    padding: 12px;
+    color: var(--res-dim);
+    font-size: 0.85rem;
+}
+
+.res-loading {
+    margin-top: 16px;
+}
+
+.res-note {
+    margin-top: 6px;
+    font-size: 0.7rem;
+    color: var(--res-dim);
+}
+
+/* 主格線：左邊釘選清單與倉庫負載，中間圖表與資源表，右邊摘要與來源去向 */
+.res-grid {
+    display: grid;
+    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr) minmax(280px, 360px);
+    grid-template-areas:
+        "watch stock summary"
+        "watch monthly sources"
+        "gauges table table";
+    gap: 10px;
+    margin-top: 10px;
+    align-items: start;
+}
+
+.res-area-watch { grid-area: watch; }
+.res-area-stock { grid-area: stock; }
+.res-area-monthly { grid-area: monthly; }
+.res-area-summary { grid-area: summary; }
+.res-area-sources { grid-area: sources; }
+.res-area-gauges { grid-area: gauges; }
+.res-area-table { grid-area: table; }
+
+@media (max-width: 1100px) {
+    .res-grid {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "summary" "watch" "stock" "monthly" "sources" "gauges" "table";
+    }
+}
+
+.res-contents {
+    display: contents;
+}
+
+.res-panel {
+    background: var(--res-panel);
+    border: 1px solid var(--res-border);
+    padding: 8px 10px 10px;
+    min-width: 0;
+}
+
+.res-panel-title {
+    margin: 0 0 6px;
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    color: var(--res-accent);
+    text-transform: uppercase;
+}
+
+.res-panel-title span {
+    margin-left: 8px;
+    color: var(--res-dim);
+    letter-spacing: 0.05em;
+}
+
+.res-panel-title b {
+    margin-left: 8px;
+    color: var(--res-text);
+    letter-spacing: 0.05em;
+}
+
+/* 釘選清單 */
+.res-watch-head, .res-watch-row {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) 70px 64px 56px 48px;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 4px;
+    font-size: 0.8rem;
+}
+
+.res-watch-head {
+    color: var(--res-dim);
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    border-bottom: 1px solid var(--res-border);
+}
+
+.res-watch-row {
+    cursor: pointer;
+    border-left: 2px solid transparent;
+    border-bottom: 1px solid rgba(28, 42, 68, 0.5);
+}
+
+.res-watch-row:hover {
+    background: rgba(245, 165, 36, 0.08);
+}
+
+.res-selected {
+    border-color: var(--res-accent) !important;
+    background: rgba(245, 165, 36, 0.14);
+}
+
+.res-watch-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.res-fill {
+    display: block;
+    height: 6px;
+    background: #16233b;
+}
+
+.res-fill i {
+    display: block;
+    height: 100%;
+    background: var(--res-cyan);
+}
+
+.res-fill i.res-fill-hot {
+    background: var(--res-warn);
+}
+
+.res-icon {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+}
+
+.res-num {
+    text-align: right !important;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 工廠摘要 */
+.res-summary-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.res-summary-grid span {
+    display: block;
+    font-size: 0.6rem;
+    letter-spacing: 0.15em;
+    color: var(--res-dim);
+}
+
+.res-summary-grid b {
+    font-size: 1.6rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.res-summary-grid small {
+    display: block;
+    font-size: 0.6rem;
+    color: var(--res-dim);
+}
+
+/* 倉庫負載圓環 */
+.res-gauge-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 10px 6px;
+}
+
+.res-gauge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 0;
+    cursor: pointer;
+    font-size: 0.65rem;
+    color: var(--res-dim);
+    text-align: center;
+    border: 1px solid transparent;
+}
+
+.res-gauge.res-selected {
+    border-color: var(--res-accent);
+}
+
+.res-ring {
+    --pct: 0%;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background:
+        radial-gradient(closest-side, var(--res-panel) 74%, transparent 76%),
+        conic-gradient(var(--res-cyan) var(--pct), #16233b 0);
+}
+
+.res-ring-hot {
+    background:
+        radial-gradient(closest-side, var(--res-panel) 74%, transparent 76%),
+        conic-gradient(var(--res-warn) var(--pct), #16233b 0);
+}
+
+.res-ring b {
+    font-size: 0.75rem;
+    color: var(--res-text);
+}
+
+/* 圖表與來源去向 */
+.res-chart {
+    width: 100%;
+    height: 240px;
+}
+
+.res-chart-tall {
+    height: 300px;
+}
+
+.res-sources {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+}
+
+.res-sources-title {
+    font-size: 0.75rem;
+    margin-bottom: 2px;
+}
+
+.res-source-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.75rem;
+}
+
+.res-source-table td {
+    padding: 2px 4px;
+    border-bottom: 1px solid rgba(28, 42, 68, 0.6);
+}
+
+/* 全部資源表 */
+.res-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    margin-bottom: 4px;
+}
+
+.res-search {
+    max-width: 240px;
+}
+
+.res-page .mud-input,
+.res-page .mud-input-outlined-border {
+    color: var(--res-text);
+    border-color: var(--res-border);
+}
+
+.res-page .mud-switch-label,
+.res-page .mud-input-label {
+    color: var(--res-text);
+}
+
+.res-table.mud-table {
+    background: transparent;
+    color: var(--res-text);
+}
+
+.res-table th {
+    background: var(--res-panel-2) !important;
+    color: var(--res-dim) !important;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+}
+
+.res-table th, .res-table td {
+    white-space: nowrap;
+    border-bottom-color: var(--res-border) !important;
+}
+
+.res-table .res-row {
+    cursor: pointer;
+}
+
+/* 負值標紅、容量超過 90% 標黃（要壓過 MudBlazor 儲存格的顏色） */
+.res-neg, .res-table td.res-neg {
+    color: var(--res-bad) !important;
+    font-weight: 600;
+}
+
+.res-warn, .res-table td.res-warn {
+    background: rgba(245, 197, 24, 0.16);
+    color: var(--res-warn) !important;
+    font-weight: 600;
+}

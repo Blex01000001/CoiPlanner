@@ -9,61 +9,71 @@
 <PageTitle>資源儀表板 - CoiPlanner</PageTitle>
 
 <div class="res-page">
-    <MudText Typo="Typo.h5" GutterBottom="true">資源儀表板</MudText>
     <StatusBar Store="Store" />
 
     @if (Store.State == ConnectionState.Connected && Store.Stats is null)
     {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">讀取資料中…</MudText>
+        <div class="res-empty res-loading">讀取資料中…</div>
     }
     else if (Store.Stats is not null)
     {
-        <MudText Typo="Typo.subtitle1" Class="mt-3 mb-1">釘選資源</MudText>
-        <PinnedCards Rows="PinnedRows" Store="Store" SelectedId="_selectedId" OnSelect="Select" />
-
-        @if (_selectedId is not null)
-        {
-            <div class="mt-3">
-                <ProductDetail ProductId="@_selectedId" Name="@SelectedName" OnClose="() => _selectedId = null" />
+        <div class="res-grid">
+            <div class="res-area-watch">
+                <Watchlist Rows="PinnedRows" Store="Store" SelectedId="Selected" OnSelect="Select" />
             </div>
-        }
 
-        <MudText Typo="Typo.subtitle1" Class="mt-3 mb-1">全部資源</MudText>
-        <div class="res-toolbar">
-            <MudTextField T="string" @bind-Value="_search" Immediate="true" Placeholder="搜尋名稱" Clearable="true"
-                          Variant="Variant.Outlined" Margin="Margin.Dense" Class="res-search" aria-label="搜尋名稱" />
-            <MudSwitch T="bool" @bind-Value="_onlyNegative" Color="Color.Error" Label="只看淨產量為負" />
-            <MudSwitch T="bool" Value="_includeLocked" ValueChanged="SetIncludeLocked" Color="Color.Primary" Label="顯示未解鎖" />
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">@Filtered.Count / @_rows.Count 項</MudText>
+            @if (Selected is { } id)
+            {
+                <ProductDetail ProductId="@id" Name="@NameOf(id)" />
+            }
+
+            <div class="res-area-summary">
+                <FactorySummaryPanel Summary="_summary" />
+            </div>
+
+            <div class="res-area-gauges">
+                <StorageGauges Rows="PinnedRows" SelectedId="Selected" OnSelect="Select" />
+            </div>
+
+            <section class="res-panel res-area-table">
+                <h3 class="res-panel-title">全部資源 <span>@Filtered.Count / @_rows.Count 項</span></h3>
+                <div class="res-toolbar">
+                    <MudTextField T="string" @bind-Value="_search" Immediate="true" Placeholder="搜尋名稱" Clearable="true"
+                                  Variant="Variant.Outlined" Margin="Margin.Dense" Class="res-search" aria-label="搜尋名稱" />
+                    <MudSwitch T="bool" @bind-Value="_onlyNegative" Color="Color.Error" Label="只看淨產量為負" />
+                    <MudSwitch T="bool" Value="_includeLocked" ValueChanged="SetIncludeLocked" Color="Color.Warning" Label="顯示未解鎖" />
+                </div>
+
+                <MudTable Items="Filtered" Dense="true" Hover="true" Elevation="0" Breakpoint="Breakpoint.None" Class="res-table" T="ResourceRow"
+                          RowClass="res-row" OnRowClick="@(args => Select(args.Item!.Id))" FixedHeader="true" Height="420px">
+                    <HeaderContent>
+                        <MudTh></MudTh>
+                        <MudTh><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.Name))">名稱</MudTableSortLabel></MudTh>
+                        <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.Quantity))" InitialDirection="SortDirection.Descending">存量</MudTableSortLabel></MudTh>
+                        <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.CapacityRatio ?? -1))">容量%</MudTableSortLabel></MudTh>
+                        <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.ProducedLastMonth))">上月產出</MudTableSortLabel></MudTh>
+                        <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.ConsumedLastMonth))">上月消耗</MudTableSortLabel></MudTh>
+                        <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.NetLastMonth))">淨產量</MudTableSortLabel></MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd><img class="res-icon" src="@Store.IconUrl(context.Id)" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /></MudTd>
+                        <MudTd>@context.Name@(context.IsUnlocked ? "" : "（未解鎖）")</MudTd>
+                        <MudTd Class="res-num">@context.Quantity.ToString("N0")</MudTd>
+                        <MudTd Class="@("res-num" + (context.IsNearFull ? " res-warn" : ""))">@(context.CapacityRatio is { } ratio ? ratio.ToString("P0") : "—")</MudTd>
+                        <MudTd Class="res-num">@context.ProducedLastMonth.ToString("N0")</MudTd>
+                        <MudTd Class="res-num">@context.ConsumedLastMonth.ToString("N0")</MudTd>
+                        <MudTd Class="@("res-num" + (context.IsNetNegative ? " res-neg" : ""))">@(context.NetLastMonth > 0 ? "+" : "")@context.NetLastMonth.ToString("N0")</MudTd>
+                    </RowTemplate>
+                    <NoRecordsContent>
+                        <div class="res-empty">沒有符合的產品。</div>
+                    </NoRecordsContent>
+                </MudTable>
+                <div class="res-note">
+                    存量含運輸中；容量% ＝ 倉庫內數量 ÷ 倉庫容量，超過 90% 標黃。淨產量 ＝ 上月產出 − 上月消耗，負值標紅。上月是遊戲的整個月份。
+                    更新頻率：狀態列每 3 秒，數字每 5 秒。
+                </div>
+            </section>
         </div>
-
-        <MudTable Items="Filtered" Dense="true" Hover="true" Elevation="0" Breakpoint="Breakpoint.None" Class="res-table" T="ResourceRow"
-                  RowClass="res-row" OnRowClick="@(args => Select(args.Item!.Id))" FixedHeader="true" Height="calc(100vh - 340px)">
-            <HeaderContent>
-                <MudTh></MudTh>
-                <MudTh><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.Name))">名稱</MudTableSortLabel></MudTh>
-                <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.Quantity))" InitialDirection="SortDirection.Descending">存量</MudTableSortLabel></MudTh>
-                <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.CapacityRatio ?? -1))">容量%</MudTableSortLabel></MudTh>
-                <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.ProducedLastMonth))">上月產出</MudTableSortLabel></MudTh>
-                <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.ConsumedLastMonth))">上月消耗</MudTableSortLabel></MudTh>
-                <MudTh Class="res-num"><MudTableSortLabel SortBy="@(new Func<ResourceRow, object>(r => r.NetLastMonth))">淨產量</MudTableSortLabel></MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd><img class="res-icon" src="@Store.IconUrl(context.Id)" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /></MudTd>
-                <MudTd>@context.Name@(context.IsUnlocked ? "" : "（未解鎖）")</MudTd>
-                <MudTd Class="res-num">@context.Quantity.ToString("N0")</MudTd>
-                <MudTd Class="@("res-num" + (context.IsNearFull ? " res-warn" : ""))">@(context.CapacityRatio is { } ratio ? ratio.ToString("P0") : "—")</MudTd>
-                <MudTd Class="res-num">@context.ProducedLastMonth.ToString("N0")</MudTd>
-                <MudTd Class="res-num">@context.ConsumedLastMonth.ToString("N0")</MudTd>
-                <MudTd Class="@("res-num" + (context.IsNetNegative ? " res-neg" : ""))">@(context.NetLastMonth > 0 ? "+" : "")@context.NetLastMonth.ToString("N0")</MudTd>
-            </RowTemplate>
-            <NoRecordsContent>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">沒有符合的產品。</MudText>
-            </NoRecordsContent>
-        </MudTable>
-        <MudText Typo="Typo.caption" Class="d-block mud-text-secondary mt-1">
-            存量含運輸中；容量% ＝ 倉庫內數量 ÷ 倉庫容量，超過 90% 標黃。淨產量 ＝ 上月產出 − 上月消耗，負值標紅。上月是遊戲的整個月份。
-        </MudText>
     }
 </div>
 
@@ -88,7 +98,12 @@
         .Where(r => string.IsNullOrWhiteSpace(_search) || r.Name.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))
         .ToList();
 
-    private string SelectedName => _rows.FirstOrDefault(r => r.Id == _selectedId)?.Name ?? _selectedId ?? "";
+    // 沒有點選過時，預設是第一個釘選的產品，頁面一開始就有圖
+    private string? Selected => _selectedId ?? Store.PinnedIds.FirstOrDefault();
+
+    private string NameOf(string id) => _rows.FirstOrDefault(r => r.Id == id)?.Name ?? id;
+
+    private FactorySummary _summary = ResourceMetrics.Summarize([]);
 
     protected override async Task OnInitializedAsync()
     {
@@ -107,7 +122,12 @@
         Refresh();
     }
 
-    private void Refresh() => _rows = Store.BuildRows(_includeLocked);
+    private void Refresh()
+    {
+        _rows = Store.BuildRows(_includeLocked);
+        // 摘要只看已解鎖的產品，不受「顯示未解鎖」影響
+        _summary = ResourceMetrics.Summarize(_rows);
+    }
 
     private void OnStoreChanged() => _ = InvokeAsync(() =>
     {

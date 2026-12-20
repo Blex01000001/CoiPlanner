@@ -16,7 +16,8 @@ public sealed record ResourceRow(
     double NetLastMonth,
     double? CapacityRatio,
     double? MonthsLeft,
-    bool MonthsLeftUsesAverage)
+    bool MonthsLeftUsesAverage,
+    double ProducedLifetime = 0)
 {
     /// <summary>上月淨產量為負（消耗比產出多）。</summary>
     public bool IsNetNegative => NetLastMonth < 0;
@@ -24,6 +25,17 @@ public sealed record ResourceRow(
     /// <summary>倉庫容量使用率超過 90%（快滿了）。</summary>
     public bool IsNearFull => CapacityRatio is > ResourceMetrics.NearFullRatio;
 }
+
+/// <summary>全部資源加總出來的工廠摘要（儀表板右上角）。數量不分單位，和遊戲自己的儀表板一樣直接相加。</summary>
+public sealed record FactorySummary(
+    double UnitsInStock,
+    double Stored,
+    double StorageCapacity,
+    double? StorageLoad,
+    int ActiveProducts,
+    int UnlockedProducts,
+    int NetNegativeProducts,
+    double LifetimeOutput);
 
 /// <summary>由 stats（與 history）算出資源表。不碰 HTTP 與畫面。</summary>
 public static class ResourceMetrics
@@ -92,7 +104,8 @@ public static class ResourceMetrics
             produced, consumed, net,
             CapacityRatio(stats.Stored, stats.StorageCapacity),
             MonthsLeft(stats.Quantity, basisNet),
-            usesAverage);
+            usesAverage,
+            At(stats.Produced, ProductStats.Lifetime));
     }
 
     /// <summary>
@@ -111,6 +124,25 @@ public static class ResourceMetrics
                 rows.Add(Build(product, new ProductStats(0, 0, 0, new double[5], new double[5]), null));
         }
         return rows;
+    }
+
+    /// <summary>
+    /// 工廠摘要。「活躍」＝上月有產出或消耗的已解鎖產品。
+    /// </summary>
+    public static FactorySummary Summarize(IReadOnlyCollection<ResourceRow> rows)
+    {
+        var unlocked = rows.Where(r => r.IsUnlocked).ToList();
+        var stored = unlocked.Sum(r => r.Stored);
+        var capacity = unlocked.Sum(r => r.StorageCapacity);
+        return new FactorySummary(
+            unlocked.Sum(r => r.Quantity),
+            stored,
+            capacity,
+            CapacityRatio(stored, capacity),
+            unlocked.Count(r => r.ProducedLastMonth > 0 || r.ConsumedLastMonth > 0),
+            unlocked.Count,
+            unlocked.Count(r => r.IsNetNegative),
+            unlocked.Sum(r => r.ProducedLifetime));
     }
 
     private static double At(double[] values, int index) => index < values.Length ? values[index] : 0;

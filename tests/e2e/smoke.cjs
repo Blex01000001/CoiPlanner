@@ -461,7 +461,7 @@ async function main() {
             await page.waitForSelector(".planner canvas");
         });
 
-        await step("資源儀表板：用 samples/ 的實際回傳假裝遊戲 API；狀態列、釘選卡片、全部資源表（搜尋、只看負值、顯示未解鎖）、點選產品出圖表與來源", async () => {
+        await step("資源儀表板：用 samples/ 的實際回傳假裝遊戲 API；狀態列、釘選清單與工廠摘要、全部資源表（搜尋、只看負值、顯示未解鎖）、點選產品出圖表與來源", async () => {
             await mockGameApi(page);
             await page.click('.app-nav [aria-label="資源儀表板"]');
             const root = page.locator(".res-page");
@@ -469,11 +469,13 @@ async function main() {
             assertEqual(new URL(page.url()).pathname, "/resources", "資源儀表板的網址");
             assertEqual(await page.title(), "資源儀表板 - CoiPlanner", "資源儀表板的頁籤標題");
             await root.getByText("已連線").waitFor();
-            assert((await root.locator(".res-status").innerText()).includes("1852-7-6"), "狀態列應顯示遊戲日期");
-            assert((await root.locator(".res-status").innerText()).includes("暫停中"), "樣本的遊戲是暫停的");
+            assert((await root.locator(".res-header").innerText()).includes("1852-7-6"), "狀態列應顯示遊戲日期");
+            assert((await root.locator(".res-header").innerText()).includes("暫停中"), "樣本的遊戲是暫停的");
 
-            await page.waitForSelector(".res-card");
-            assertEqual(await page.locator(".res-card").count(), 13, "釘選卡片數量（samples/products_pinned.json）");
+            await page.waitForSelector(".res-watch-row");
+            assertEqual(await page.locator(".res-watch-row").count(), 13, "釘選清單列數（samples/products_pinned.json）");
+            assert((await page.locator(".res-summary").innerText()).includes("庫存總量"), "右上角要有工廠摘要");
+            assert((await page.locator(".res-gauge").count()) > 0, "要有倉庫負載圓環");
             await page.waitForSelector(".res-table tbody tr");
             assertEqual(await page.locator(".res-table tbody tr").count(), 181, "已解鎖產品數量");
             assert((await page.locator(".res-table td.res-neg").count()) > 0, "淨產量為負的格子要標紅");
@@ -493,9 +495,9 @@ async function main() {
             await root.getByLabel("只看淨產量為負").uncheck();
 
             await page.locator(".res-table tbody tr", { hasText: "柴油" }).click();
-            await page.waitForSelector(".res-detail .res-chart canvas");
-            assertEqual(await page.locator(".res-detail .res-chart canvas").count(), 2, "月產出長條圖與日存量折線圖");
-            await page.locator(".res-detail .res-sources").getByText("裝配機").first().waitFor();
+            await page.waitForSelector(".res-chart canvas");
+            assertEqual(await page.locator(".res-chart canvas").count(), 2, "月產出長條圖與日存量折線圖");
+            await page.locator(".res-sources").getByText("裝配機").first().waitFor();
         });
 
         await step("資源儀表板：連不上遊戲時顯示未連線與設定說明", async () => {

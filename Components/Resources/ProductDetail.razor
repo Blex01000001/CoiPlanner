@@ -6,53 +6,48 @@
 @inject IJSRuntime JS
 @* 點選產品的詳細：月產出與消耗長條圖、日存量折線圖（ECharts），以及上月的來源與去向。
    資料按需向遊戲取得並由 ResourceStore 快取；遊戲日期或場次（sessionId）變了才重抓。 *@
-<div @ref="_rootEl">
-<MudPaper Elevation="2" Class="res-detail pa-3 mb-3">
-    <div class="res-detail-head">
-        <MudText Typo="Typo.h6">@Name</MudText>
-        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => OnClose.InvokeAsync()" aria-label="關閉" />
-    </div>
+@* display: contents：三個面板直接成為頁面格線的格子（stock、monthly、sources） *@
+<div @ref="_rootEl" class="res-contents">
+    <section class="res-panel res-area-stock">
+        <h3 class="res-panel-title">存量 <b>@Name</b> <span>最近 30 天</span></h3>
+        @if (_error is not null)
+        {
+            <div class="res-alert">@_error</div>
+        }
+        <div class="res-chart res-chart-tall" @ref="_dailyEl"></div>
+    </section>
 
-    @if (_error is not null)
-    {
-        <MudAlert Severity="Severity.Warning" Dense="true">@_error</MudAlert>
-    }
+    <section class="res-panel res-area-monthly">
+        <h3 class="res-panel-title">每月產出與消耗 <span>最近 12 個月＋本月</span></h3>
+        <div class="res-chart" @ref="_monthlyEl"></div>
+    </section>
 
-    <div class="res-charts">
-        <div>
-            <MudText Typo="Typo.subtitle2">每月產出與消耗（最近 12 個月＋本月）</MudText>
-            <div class="res-chart" @ref="_monthlyEl"></div>
-        </div>
-        <div>
-            <MudText Typo="Typo.subtitle2">存量（最近 30 天）</MudText>
-            <div class="res-chart" @ref="_dailyEl"></div>
-        </div>
-    </div>
-
-    @if (_sources is { } sources && sources.Products.TryGetValue(ProductId, out var product))
-    {
-        <MudText Typo="Typo.subtitle2" Class="mt-2">上月來源與去向</MudText>
-        <div class="res-sources">
-            <div>
-                <MudText Typo="Typo.caption">產出 @product.Produced.Total.ToString("N0")</MudText>
-                @SourceTable(product.Produced, sources.Names)
+    <section class="res-panel res-area-sources">
+        <h3 class="res-panel-title">上月來源與去向 <b>@Name</b></h3>
+        @if (_sources is { } sources && sources.Products.TryGetValue(ProductId, out var product))
+        {
+            <div class="res-sources">
+                <div>
+                    <div class="res-sources-title res-good-text">產出　@product.Produced.Total.ToString("N0")</div>
+                    @SourceTable(product.Produced, sources.Names)
+                </div>
+                <div>
+                    <div class="res-sources-title res-bad-text">消耗　@product.Consumed.Total.ToString("N0")</div>
+                    @SourceTable(product.Consumed, sources.Names)
+                </div>
             </div>
-            <div>
-                <MudText Typo="Typo.caption">消耗 @product.Consumed.Total.ToString("N0")</MudText>
-                @SourceTable(product.Consumed, sources.Names)
-            </div>
-        </div>
-        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
-            列的合計可能和總量不同：有些數量沒有記錄來源，有些列計入不屬於總量的數量。
-        </MudText>
-    }
-</MudPaper>
+            <div class="res-note">列的合計可能和總量不同：有些數量沒有記錄來源，有些列計入不屬於總量的數量。</div>
+        }
+        else
+        {
+            <div class="res-empty">讀取中…</div>
+        }
+    </section>
 </div>
 
 @code {
     [Parameter, EditorRequired] public string ProductId { get; set; } = "";
     [Parameter] public string Name { get; set; } = "";
-    [Parameter] public EventCallback OnClose { get; set; }
 
     private ElementReference _rootEl;
     private bool _reveal;
@@ -116,7 +111,7 @@
         if (_reveal)
         {
             _reveal = false;
-            await _module!.InvokeVoidAsync("reveal", _rootEl);
+            await _module!.InvokeVoidAsync("reveal");
         }
 
         if (_monthlyData?.Products.TryGetValue(ProductId, out var m) == true)
@@ -148,10 +143,10 @@
     {
         if (side.Rows.Count == 0)
         {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">沒有</MudText>
+            <div class="res-empty">沒有</div>
             return;
         }
-        <MudSimpleTable Dense="true" Elevation="0" Class="res-source-table">
+        <table class="res-source-table">
             <tbody>
                 @foreach (var row in side.Rows)
                 {
@@ -161,7 +156,7 @@
                     </tr>
                 }
             </tbody>
-        </MudSimpleTable>
+        </table>
     };
 
     private static string Describe(SourceRow row, Dictionary<string, string> names)

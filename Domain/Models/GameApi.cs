@@ -40,6 +40,7 @@ public sealed record ProductStats(
 {
     public const int ThisMonth = 0;
     public const int LastMonth = 1;
+    public const int Lifetime = 4;
 }
 
 public sealed record StatsResponse(
