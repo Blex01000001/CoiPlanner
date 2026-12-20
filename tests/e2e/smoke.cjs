@@ -496,10 +496,12 @@ async function main() {
             assert((await page.locator(".res-trade-panel").innerText()).includes("進口"), "右下角是進出口面板");
             await page.click('.res-trade-panel .res-range-btn:has-text("累計")');
             await page.locator(".res-trade-panel .res-range-on", { hasText: "累計" }).waitFor();
-            // 上面的區塊（資源清單）永遠佔左欄 7 成高度，下面的倉庫負載 3 成；圓環裡有資源圖示
+            // 下面的倉庫負載剛好兩列圓環，其餘高度都給上面的資源清單；圓環裡有資源圖示
             const [listH, gaugeH] = await page.evaluate(() => [".res-list-panel", ".res-gauges"].map(s => document.querySelector(s).getBoundingClientRect().height));
             const share = listH / (listH + gaugeH);
-            assert(share > 0.67 && share < 0.73, `資源清單應佔左欄約 7 成高度：${share.toFixed(2)}`);
+            assert(share >= 0.7, `資源清單應佔左欄 7 成以上高度（倉庫負載只有兩列的高度）：${share.toFixed(2)}`);
+            const gaugeRows = await page.evaluate(() => new Set([...document.querySelectorAll(".res-gauge")].map(e => Math.round(e.getBoundingClientRect().top))).size);
+            assert(gaugeRows <= 2, `倉庫負載的圓環最多兩列：${gaugeRows}`);
             assert((await page.locator(".res-ring .res-ring-icon").count()) > 0, "倉庫負載圓環要帶資源圖示");
             assertEqual(await page.locator(".res-list-panel .res-panel-title").innerText(), "資源清單", "清單區塊有標題");
 

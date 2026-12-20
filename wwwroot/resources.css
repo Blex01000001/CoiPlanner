@@ -188,13 +188,13 @@
 }
 
 /* 釘選／全部分頁 */
-/* 左欄：上面的清單永遠佔 7 成高度、下面的倉庫負載佔 3 成；內容太多的各自在裡面捲動 */
+/* 左欄：下面的倉庫負載高度剛好是兩列圓環（見 .res-gauge-grid），其餘的高度都給上面的清單；內容太多的各自在裡面捲動 */
 .res-list-panel {
-    flex: 7 1 0;
+    flex: 1 1 0;
 }
 
 .res-gauges {
-    flex: 3 1 0;
+    flex: none;
 }
 
 .res-tabs {
@@ -457,13 +457,15 @@
 }
 
 /* 倉庫負載圓環 */
+/* 每個小卡固定 --gauge-h 高（圓環＋一行名稱），格線高度剛好兩列；釘選超過兩列的部分在裡面捲動 */
 .res-gauge-grid {
-    flex: 1;
-    min-height: 0;
+    --gauge-h: 76px;
+    --gauge-gap: 6px;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
-    grid-auto-rows: max-content;
-    gap: 8px 4px;
+    grid-auto-rows: var(--gauge-h);
+    gap: var(--gauge-gap) 4px;
+    height: calc(var(--gauge-h) * 2 + var(--gauge-gap));
     overflow-y: auto;
 }
 
@@ -472,12 +474,21 @@
     flex-direction: column;
     align-items: center;
     gap: 4px;
-    padding: 4px 0;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 3px 0;
     cursor: pointer;
     font-size: 0.65rem;
     color: var(--res-dim);
     text-align: center;
     border: 1px solid transparent;
+}
+
+.res-gauge > span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .res-gauge.res-selected {
