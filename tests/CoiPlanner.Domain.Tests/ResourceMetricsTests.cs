@@ -225,6 +225,80 @@ public class ResourceMetricsTests
     }
 
     [Fact]
+    public void TradeChanges_CompletePeriod_ComparesDirectly()
+    {
+        var change = TradeChanges.Compute(150, 100, 1);
+
+        Assert.Equal(TradeChangeKind.Change, change.Kind);
+        Assert.Equal(0.5, change.Ratio, 6);
+        Assert.Equal(-0.25, TradeChanges.Compute(75, 100, 1).Ratio, 6);
+    }
+
+    [Fact]
+    public void TradeChanges_InProgressPeriod_ScalesThePreviousByElapsedShare()
+    {
+        // 本月過了一半：上月 100 按一半算是 50，現在 75 → 比同期多 50%
+        var change = TradeChanges.Compute(75, 100, 0.5);
+
+        Assert.Equal(0.5, change.Ratio, 6);
+    }
+
+    [Fact]
+    public void TradeChanges_MissingOrEmptyPrevious_AndTooEarly()
+    {
+        Assert.Equal(TradeChangeKind.None, TradeChanges.Compute(10, null, 1).Kind);                 // 拿不到上一期
+        Assert.Equal(TradeChangeKind.None, TradeChanges.Compute(10, 100, null).Kind);               // 日期不對
+        Assert.Equal(TradeChangeKind.New, TradeChanges.Compute(10, 0, 1).Kind);                     // 上一期是 0
+        Assert.Equal(TradeChangeKind.None, TradeChanges.Compute(0, 0, 1).Kind);                     // 兩期都是 0
+        Assert.Equal(TradeChangeKind.Insufficient, TradeChanges.Compute(10, 100, 0.05).Kind);       // 月初太早
+    }
+
+    [Theory]
+    [InlineData("1858-5-1", 0.5 / 30)]
+    [InlineData("1858-5-30", 29.5 / 30)]
+    [InlineData("abc", null)]
+    public void TradeChanges_MonthFraction(string date, double? expected)
+    {
+        var actual = TradeChanges.MonthFraction(date);
+
+        if (expected is null)
+            Assert.Null(actual);
+        else
+            Assert.Equal(expected.Value, actual!.Value, 6);
+    }
+
+    [Fact]
+    public void TradeChanges_YearFraction_CountsThirtyDayMonths()
+    {
+        Assert.Equal((3 * 30 + 10 - 0.5) / 360, TradeChanges.YearFraction("1858-4-10")!.Value, 6);
+    }
+
+    [Fact]
+    public void TradeLines_ChangePerPeriod_UsesMonthBeforeFromHistory()
+    {
+        var iron = new GameProduct("Product_Iron", "鐵", "countable", true);
+        var stats = new ProductStats(0, 0, 0, [0, 0, 0, 0, 0], [0, 0, 0, 0, 0],
+            ProducedByImport: [30, 120, 500, 400, 9000], ConsumedByExport: null);
+        // 近期月史 [三個月前, 兩個月前, 上月, 本月]：兩個月前進口 100
+        var history = new HistoryResponse("1-1-1", 1, "month", "1-1-1", new()
+        {
+            [iron.Id] = new() { ["producedByImport"] = [90, 100, 120, 30] },
+        }, []);
+        var row = ResourceMetrics.Build(iron, stats, history);
+
+        var lastMonth = ResourceMetrics.Imports([row], ProductStats.LastMonth, "1858-5-15").Single();
+        var thisMonth = ResourceMetrics.Imports([row], ProductStats.ThisMonth, "1858-5-15").Single();
+        var thisYear = ResourceMetrics.Imports([row], ProductStats.ThisYear, "1858-5-15").Single();
+        var lifetime = ResourceMetrics.Imports([row], ProductStats.Lifetime, "1858-5-15").Single();
+
+        Assert.Equal(0.2, lastMonth.Change.Ratio, 6);                       // 120 比 100 多 20%
+        Assert.Equal(30 / (120 * (14.5 / 30)) - 1, thisMonth.Change.Ratio, 6); // 本月按已過的 14.5 天換算
+        Assert.Equal(TradeChangeKind.Change, thisYear.Change.Kind);            // 500 比去年 400（按比例）
+        Assert.Equal(TradeChangeKind.None, lifetime.Change.Kind);              // 累計沒有上一期
+        Assert.Equal(TradeChangeKind.None, ResourceMetrics.Imports([row], ProductStats.ThisMonth).Single().Change.Kind);   // 沒有遊戲日期
+    }
+
+    [Fact]
     public void Sparkline_ScalesToBox_TopIsMax()
     {
         var points = Sparkline.Points([0, 5, 10], 100, 10, padding: 0);

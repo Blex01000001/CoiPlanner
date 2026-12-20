@@ -4,22 +4,30 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 @* 右欄下方：進出口樹狀圖。方塊大小是這段期間的進口量或出口量，顏色分進口（綠）與出口（紅），方塊上有資源圖示、名稱與數量；
-   點方塊就選取該資源。資料來自 stats 的 producedByImport、consumedByExport（沒有金額）；期間可選本月、上月、今年、累計。 *@
+   進口與出口的方塊混在同一張圖裡，依大小由大到小排（左上最大）。點方塊就選取該資源。
+   資料來自 stats 的 producedByImport、consumedByExport（沒有金額）；期間可選本月、上月、今年、累計。
+   樹狀圖不需要即時：資料每 60 秒才更新一次（切換期間時馬上更新），畫面才不會一直重排。 *@
 <section class="res-panel res-trade-panel">
-    <h3 class="res-panel-title">進出口 <span>@PeriodLabel，方塊大小＝數量</span></h3>
+    <h3 class="res-panel-title">進出口 <span>@PeriodLabel，方塊大小＝數量，由大到小排列</span></h3>
     <div class="res-trade-periods">
         @foreach (var (period, label) in Periods)
         {
             var p = period;
-            <button type="button" class="@("res-range-btn" + (p == _period ? " res-range-on" : ""))" @onclick="() => _period = p">@label</button>
+            <button type="button" class="@("res-range-btn" + (p == _period ? " res-range-on" : ""))" @onclick="() => SetPeriod(p)">@label</button>
         }
-        <span class="res-trade-legend"><i class="res-legend-import"></i>進口 @ImportTotal.ToString("N0") <i class="res-legend-export"></i>出口 @ExportTotal.ToString("N0")</span>
+        <span class="res-trade-legend"><i class="res-legend-import"></i>進口 @((_snapshot?.ImportTotal ?? 0).ToString("N0")) <i class="res-legend-export"></i>出口 @((_snapshot?.ExportTotal ?? 0).ToString("N0"))</span>
     </div>
     <div class="res-chart res-trade-chart" @ref="_chartEl"></div>
-    <div class="res-note">數量不分單位直接相加；遊戲沒有提供金額。</div>
+    <div class="res-note">
+        綠色進口、紅色出口；顏色越深，和上一期比的變化越大（▲增加、▼減少，百分比在方塊上）。
+        @ComparisonNote 數量不分單位直接相加；遊戲沒有提供金額。
+    </div>
 </section>
 
 @code {
+    /// <summary>樹狀圖資料的更新間隔：stats 每 5 秒更新，但方塊每次更新都會重新排列，所以這張圖只每 60 秒取一次新資料（切換期間或第一次顯示時馬上更新）。</summary>
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(60);
+
     private static readonly (int Period, string Label)[] Periods =
     [
         (ProductStats.ThisMonth, "本月"), (ProductStats.LastMonth, "上月"), (ProductStats.ThisYear, "今年"), (ProductStats.Lifetime, "累計"),
@@ -33,18 +41,59 @@
     [Parameter] public string? SelectedId { get; set; }
     [Parameter] public EventCallback<string> OnSelect { get; set; }
 
+    // change：和上一期比較（none／change／new／insufficient），ratio 是變化幅度（0.12 ＝ 增加 12%）
+    private sealed record Tile(string id, string name, double value, string icon, string kind, string change, double ratio);
+
+    private sealed record Snapshot(List<Tile> Tiles, double ImportTotal, double ExportTotal);
+
     private ElementReference _chartEl;
     private IJSObjectReference? _module;
     private IJSObjectReference? _chart;
     private DotNetObjectReference<TradePanel>? _self;
     private int _period = ProductStats.LastMonth;
-    private string? _drawn;
+    private Snapshot? _snapshot;
+    private Snapshot? _drawn;
+    private DateTime _snapshotAt = DateTime.MinValue;
 
-    // 兩個分組的總量（顯示在圖例旁）
-    private double ImportTotal => ResourceMetrics.Imports(Rows, _period).Sum(l => l.Quantity);
-    private double ExportTotal => ResourceMetrics.Exports(Rows, _period).Sum(l => l.Quantity);
+    // 每個期間和誰比：本月、今年還沒過完，上一期按已過的比例縮小；累計沒有上一期，顏色固定、不顯示百分比
+    private string ComparisonNote => _period switch
+    {
+        ProductStats.ThisMonth => "本月和上月同期（按已過的天數換算）比。",
+        ProductStats.LastMonth => "上月和再上個月比。",
+        ProductStats.ThisYear => "今年和去年同期（按已過的時間換算）比。",
+        _ => "累計沒有上一期，不比較。",
+    };
 
     private string PeriodLabel => Periods.First(p => p.Period == _period).Label;
+
+    protected override void OnParametersSet()
+    {
+        if (_snapshot is null || DateTime.UtcNow - _snapshotAt >= RefreshInterval)
+            TakeSnapshot();
+    }
+
+    private void SetPeriod(int period)
+    {
+        _period = period;
+        TakeSnapshot();
+    }
+
+    // 進口與出口的方塊合在一起，大的在前（同樣大小依名稱，順序固定）
+    private void TakeSnapshot()
+    {
+        var date = Store.Game?.Date ?? "";
+        var imports = ResourceMetrics.Imports(Rows, _period, date);
+        var exports = ResourceMetrics.Exports(Rows, _period, date);
+        Tile ToTile(ResourceMetrics.TradeLine l, string kind) =>
+            new(l.Row.Id, l.Row.Name, l.Quantity, Store.IconUrl(l.Row.Id), kind, l.Change.Kind.ToString().ToLowerInvariant(), l.Change.Ratio);
+        var tiles = imports.Select(l => ToTile(l, "import"))
+            .Concat(exports.Select(l => ToTile(l, "export")))
+            .OrderByDescending(t => t.value)
+            .ThenBy(t => t.name, StringComparer.CurrentCulture)
+            .ToList();
+        _snapshot = new Snapshot(tiles, imports.Sum(l => l.Quantity), exports.Sum(l => l.Quantity));
+        _snapshotAt = DateTime.UtcNow;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -54,30 +103,11 @@
             _module = await JS.InvokeAsync<IJSObjectReference>("import", $"./js/resourceCharts.js?v={Uri.EscapeDataString(ScriptVersion)}");
             _chart = await _module.InvokeAsync<IJSObjectReference>("createChart", _chartEl);
         }
-        if (_chart is null)
+        if (_chart is null || _snapshot is null || ReferenceEquals(_snapshot, _drawn))
             return;
-
-        var imports = ResourceMetrics.Imports(Rows, _period);
-        var exports = ResourceMetrics.Exports(Rows, _period);
-        Item ToItem(ResourceMetrics.TradeLine l) => new(l.Row.Id, l.Row.Name, l.Quantity, Store.IconUrl(l.Row.Id));
-        var data = new
-        {
-            groups = new[]
-            {
-                new { name = "進口", kind = "import", total = imports.Sum(l => l.Quantity), items = imports.Select(ToItem).ToList() },
-                new { name = "出口", kind = "export", total = exports.Sum(l => l.Quantity), items = exports.Select(ToItem).ToList() },
-            },
-        };
-
-        // 輪詢每 5 秒重畫一次元件；資料沒變就不要重畫樹狀圖，免得閃動
-        var signature = string.Join('|', data.groups.SelectMany(g => g.items.Select(i => $"{g.kind}:{i.id}:{i.value}")));
-        if (signature == _drawn)
-            return;
-        _drawn = signature;
-        await _chart.InvokeVoidAsync("showTrade", data, _self);
+        _drawn = _snapshot;
+        await _chart.InvokeVoidAsync("showTrade", new { items = _snapshot.Tiles }, _self);
     }
-
-    private sealed record Item(string id, string name, double value, string icon);
 
     /// <summary>JS：點了樹狀圖的一個方塊。</summary>
     [JSInvokable]

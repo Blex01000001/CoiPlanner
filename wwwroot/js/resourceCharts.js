@@ -46,6 +46,25 @@ function base() {
 const axisStyle = { axisLine: { lineStyle: { color: line } }, axisLabel: { color: text }, splitLine: { lineStyle: { color: line } } };
 const categoryAxis = { ...axisStyle, splitLine: { show: false } };
 
+// 進出口樹狀圖的顏色：綠色是進口、紅色是出口；顏色越深（越飽和）代表和上一期比的變化幅度越大（不分增減，增減看方塊上的 ▲▼）。
+// 沒有比較（累計、資料不足）用固定的中間色，新出現的（上一期是 0）用最深的顏色。
+const tradeTones = { import: { dim: [22, 52, 38], vivid: [22, 163, 74] }, export: { dim: [60, 26, 26], vivid: [220, 38, 38] } };
+
+function tradeShade(kind, change, ratio) {
+    const tone = tradeTones[kind];
+    const t = change === "change" ? 0.15 + 0.85 * Math.min(Math.sqrt(Math.abs(ratio)), 1) : change === "new" ? 1 : 0.45;
+    const mix = i => Math.round(tone.dim[i] + (tone.vivid[i] - tone.dim[i]) * t);
+    return `rgb(${mix(0)},${mix(1)},${mix(2)})`;
+}
+
+// 方塊上和上一期比的文字：▲12.3%（增加）、▼5%（減少）、新（上一期是 0）；沒有比較時是空字串
+function changeText(d) {
+    if (d.change === "new") return "新";
+    if (d.change !== "change") return "";
+    const percent = Math.abs(d.ratio) * 100;
+    return (d.ratio >= 0 ? "▲" : "▼") + percent.toFixed(percent < 100 ? 1 : 0) + "%";
+}
+
 function create(el) {
     const chart = echarts.init(el);
     const observer = new ResizeObserver(() => chart.resize());
@@ -114,21 +133,23 @@ function create(el) {
                 }),
             }, true);
         },
-        // 進出口樹狀圖：data = { groups: [{ name, kind: "import" | "export", total, items: [{ id, name, value, icon }] }] }
-        // 方塊大小是數量，顏色分進口（綠）與出口（紅），方塊上畫資源圖示、名稱與數量；點方塊回報給 .NET（dotnetRef.OnTileClicked）
+        // 進出口樹狀圖：data = { items: [{ id, name, value, icon, kind: "import" | "export" }] }（呼叫端已依數量由大到小排好）
+        // 進口與出口的方塊混在同一張圖，大小是數量，顏色分進口（綠）與出口（紅），方塊之間有明顯的黑色分隔；
+        // 方塊上畫資源圖示、名稱與數量；點方塊回報給 .NET（dotnetRef.OnTileClicked）
         showTrade(data, dotnetRef) {
-            const tone = { import: "#15803d", export: "#b91c1c" };
-            const rich = { n: { fontSize: 11, color: "#fff", lineHeight: 14 }, q: { fontSize: 10, color: "rgba(255,255,255,0.8)", lineHeight: 12 } };
-            let index = 0;
-            const tree = data.groups.filter(g => g.items.length > 0).map(g => ({
-                name: g.name + "　" + Number(g.total).toLocaleString(),
-                kind: g.kind,
-                children: g.items.map(item => {
-                    const key = "ic" + index++;
-                    rich[key] = { width: 22, height: 22, align: "center", backgroundColor: { image: item.icon } };
-                    return { id: item.id, name: item.name, value: item.value, rk: key, kind: g.kind, itemStyle: { color: tone[g.kind] } };
-                }),
-            }));
+            const rich = {
+                n: { fontSize: 11, color: "#fff", lineHeight: 14 },
+                q: { fontSize: 10, color: "rgba(255,255,255,0.85)", lineHeight: 12 },
+                c: { fontSize: 10, color: "#fff", fontWeight: "bold", lineHeight: 12 },
+            };
+            const tiles = data.items.map((item, index) => {
+                const key = "ic" + index;
+                rich[key] = { width: 22, height: 22, align: "center", backgroundColor: { image: item.icon } };
+                return {
+                    id: item.id, name: item.name, value: item.value, rk: key, kind: item.kind, change: item.change, ratio: item.ratio,
+                    itemStyle: { color: tradeShade(item.kind, item.change, item.ratio) },
+                };
+            });
             chart.off("click");
             chart.on("click", p => { if (p.data && p.data.id && dotnetRef) dotnetRef.invokeMethodAsync("OnTileClicked", p.data.id); });
             chart.setOption({
@@ -136,31 +157,34 @@ function create(el) {
                 textStyle: { fontFamily: font },
                 tooltip: {
                     backgroundColor: "#04070c", borderColor: line, textStyle: { color: "#cfe3ff" }, confine: true,
-                    formatter: p => p.data.id ? `${p.data.name}<br/>${p.data.kind === "import" ? "進口" : "出口"}：<b>${Number(p.value).toLocaleString()}</b>` : p.name,
+                    formatter: p => p.data.id
+                        ? `${p.data.name}<br/>${p.data.kind === "import" ? "進口" : "出口"}：<b>${Number(p.value).toLocaleString()}</b>` + (changeText(p.data) ? `<br/>和上一期比：<b>${changeText(p.data)}</b>` : "")
+                        : p.name,
                 },
-                graphic: tree.length === 0 ? { type: "text", left: "center", top: "middle", style: { text: "這段期間沒有進口或出口", fill: text, fontSize: 13 } } : [],
-                series: tree.length === 0 ? [] : [{
+                graphic: tiles.length === 0 ? { type: "text", left: "center", top: "middle", style: { text: "這段期間沒有進口或出口", fill: text, fontSize: 13 } } : [],
+                series: tiles.length === 0 ? [] : [{
                     type: "treemap",
-                    data: tree,
+                    data: tiles,
                     left: 0, right: 0, top: 0, bottom: 0,
                     roam: false,
                     nodeClick: false,
                     breadcrumb: { show: false },
                     squareRatio: 1,
                     visibleMin: 60,
-                    // 第一層：進口／出口分組（總量顯示在圖外的圖例旁）；第二層：各資源的方塊
-                    levels: [
-                        { itemStyle: { borderColor: "#000", borderWidth: 0, gapWidth: 4 }, upperLabel: { show: false } },
-                        { itemStyle: { borderColor: "#04070c", borderWidth: 1, gapWidth: 1 } },
-                    ],
+                    // 方塊之間留 3px 的間隙、每個方塊再加 2px 的黑邊（黑底上看起來是一條粗的分隔線），邊界一眼就看得出來
+                    itemStyle: { borderColor: "#000", borderWidth: 2, gapWidth: 3 },
+                    levels: [{ itemStyle: { borderColor: "#000", borderWidth: 2, gapWidth: 3 } }],
                     upperLabel: { show: false },
+                    emphasis: { itemStyle: { borderColor: "#fff", borderWidth: 2 } },
                     label: {
                         show: true,
                         position: "inside",
                         align: "center",
                         verticalAlign: "middle",
                         overflow: "truncate",
-                        formatter: p => (p.data && p.data.rk) ? `{${p.data.rk}|}\n{n|${p.data.name}}\n{q|${Number(p.value).toLocaleString()}}` : "",
+                        formatter: p => (p.data && p.data.rk)
+                            ? `{${p.data.rk}|}\n{n|${p.data.name}}\n{q|${Number(p.value).toLocaleString()}}` + (changeText(p.data) ? `\n{c|${changeText(p.data)}}` : "")
+                            : "",
                         rich,
                     },
                 }],

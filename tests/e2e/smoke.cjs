@@ -761,7 +761,7 @@ async function mockGameApi(p) {
             case "/api/v1/products": body = q.get("pinned") ? read("products_pinned") : q.get("includeLocked") ? read("products_locked") : read("products"); break;
             case "/api/v1/products/stats": body = read("products_stats"); break;
             case "/api/v1/products/history":
-                if (q.get("series") === "produced,consumed,quantity") {
+                if ((q.get("series") ?? "").startsWith("produced,consumed,quantity")) {
                     // 警報用的近期月史：讓鐵每月淨消耗 5000（剩約 1 個月，危急）、鋼每月 1000（約 10 個月，警告），存量逐月下降
                     const d = JSON.parse(read("products_history_month_with_stock"));
                     const n = Object.values(d.products)[0].produced.length;

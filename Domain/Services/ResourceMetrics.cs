@@ -19,7 +19,9 @@ public sealed record ResourceRow(
     bool MonthsLeftUsesAverage,
     double ProducedLifetime = 0,
     double[]? ImportedByPeriod = null,
-    double[]? ExportedByPeriod = null)
+    double[]? ExportedByPeriod = null,
+    double? ImportedMonthBefore = null,
+    double? ExportedMonthBefore = null)
 {
     /// <summary>上月淨產量為負（消耗比產出多）。</summary>
     public bool IsNetNegative => NetLastMonth < 0;
@@ -109,7 +111,9 @@ public static class ResourceMetrics
             usesAverage,
             At(stats.Produced, ProductStats.Lifetime),
             stats.ProducedByImport,
-            stats.ConsumedByExport);
+            stats.ConsumedByExport,
+            MonthBefore(recentHistory, product.Id, "producedByImport"),
+            MonthBefore(recentHistory, product.Id, "consumedByExport"));
     }
 
     /// <summary>
@@ -130,23 +134,55 @@ public static class ResourceMetrics
         return rows;
     }
 
-    /// <summary>進出口清單的一列：產品與這段期間的進口量或出口量。</summary>
-    public sealed record TradeLine(ResourceRow Row, double Quantity);
+    // 近期月史（resolution=month，count=3）的序列是 [三個月前, 兩個月前, 上月, 本月]；上月的「上一個月」是倒數第 3 格。
+    // 序列太短（遊戲剛開始）或沒有這個序列時回傳 null。
+    private static double? MonthBefore(HistoryResponse? history, string productId, string series) =>
+        history?.Products.GetValueOrDefault(productId)?.GetValueOrDefault(series) is { Length: >= 3 } v ? v[^3] : null;
+
+    /// <summary>進出口清單的一列：產品、這段期間的進口量或出口量，以及和上一期比較的結果。</summary>
+    public sealed record TradeLine(ResourceRow Row, double Quantity, TradeChange Change);
 
     /// <summary>
     /// 這段期間有進口的產品，數量大的在前。<paramref name="period"/> 是 <see cref="ProductStats"/> 的期間索引
     /// （本月、上月、今年、累計）。沒有進口資料或數量是 0 的產品不列。
     /// </summary>
-    public static List<TradeLine> Imports(IEnumerable<ResourceRow> rows, int period) => Trade(rows, r => r.ImportedByPeriod, period);
+    public static List<TradeLine> Imports(IEnumerable<ResourceRow> rows, int period, string gameDate = "") =>
+        Trade(rows, r => r.ImportedByPeriod, r => r.ImportedMonthBefore, period, gameDate);
 
     /// <summary>這段期間有出口的產品，數量大的在前。</summary>
-    public static List<TradeLine> Exports(IEnumerable<ResourceRow> rows, int period) => Trade(rows, r => r.ExportedByPeriod, period);
+    public static List<TradeLine> Exports(IEnumerable<ResourceRow> rows, int period, string gameDate = "") =>
+        Trade(rows, r => r.ExportedByPeriod, r => r.ExportedMonthBefore, period, gameDate);
 
-    private static List<TradeLine> Trade(IEnumerable<ResourceRow> rows, Func<ResourceRow, double[]?> series, int period) =>
-        rows.Select(r => new TradeLine(r, series(r) is { } v && period < v.Length ? v[period] : 0))
+    /// <summary>
+    /// 和上一期比：本月比上月（上月按本月已過的比例縮小）、上月比再上個月（月史）、今年比去年（同樣按比例縮小）；
+    /// 累計沒有上一期。<paramref name="gameDate"/> 是遊戲日期，用來算本月、今年已經過了多少；空字串時一律不比較。
+    /// </summary>
+    private static List<TradeLine> Trade(
+        IEnumerable<ResourceRow> rows, Func<ResourceRow, double[]?> series, Func<ResourceRow, double?> monthBefore, int period, string gameDate) =>
+        rows.Select(r =>
+            {
+                var values = series(r);
+                var quantity = values is not null && period < values.Length ? values[period] : 0;
+                return new TradeLine(r, quantity, ChangeOf(values, monthBefore(r), period, gameDate, quantity));
+            })
             .Where(l => l.Quantity > 0)
             .OrderByDescending(l => l.Quantity)
             .ToList();
+
+    private static TradeChange ChangeOf(double[]? values, double? monthBefore, int period, string gameDate, double quantity)
+    {
+        if (values is null)
+            return TradeChange.NoComparison;
+        return period switch
+        {
+            ProductStats.ThisMonth when values.Length > ProductStats.LastMonth =>
+                TradeChanges.Compute(quantity, values[ProductStats.LastMonth], TradeChanges.MonthFraction(gameDate)),
+            ProductStats.LastMonth => TradeChanges.Compute(quantity, monthBefore, 1),
+            ProductStats.ThisYear when values.Length > 3 =>
+                TradeChanges.Compute(quantity, values[3], TradeChanges.YearFraction(gameDate)),
+            _ => TradeChange.NoComparison,   // 累計沒有上一期
+        };
+    }
 
     /// <summary>
     /// 工廠摘要。「活躍」＝上月有產出或消耗的已解鎖產品。

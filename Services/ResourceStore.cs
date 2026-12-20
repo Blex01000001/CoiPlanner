@@ -148,7 +148,7 @@ public sealed class ResourceStore(GameApiClient api, SourceSnapshotStore snapsho
         }
         if (_historyMonth != month)
         {
-            RecentHistory = await api.GetHistoryAsync(null, "month", "produced,consumed,quantity", ResourceMetrics.RecentMonths, ct);
+            RecentHistory = await api.GetHistoryAsync(null, "month", "produced,consumed,quantity,producedByImport,consumedByExport", ResourceMetrics.RecentMonths, ct);
             _historyMonth = month;
             _statsDirty = true;
         }
