@@ -34,6 +34,11 @@
     <None Include="../../Data/*.json" Link="Data/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- 遊戲 Web API 的實際回傳樣本（samples/），測試解析與指標用 -->
+  <ItemGroup>
+    <None Include="../../samples/*.json" Link="Samples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- 測試專用的虛構資料，數值固定，不會被網站載入 -->
   <ItemGroup>
     <None Update="Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
