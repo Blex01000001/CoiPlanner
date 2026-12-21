@@ -2,10 +2,11 @@
 @using CoiPlanner.Services
 @inject Loc L
 @* 頁面上方（標題下方）的跑馬燈（仿遊戲官方儀表板的 newswire）：播報存量警報，由右向左循環捲動，滑鼠移上去暫停，點一則就選取該產品。
-   規則見 StockAlerts：最近 3 個完整月淨產量都為負、存量逐月下降，剩不到 3 個月危急、不到 12 個月警告。 *@
+   存量警報規則見 StockAlerts：最近 3 個完整月淨產量都為負、存量逐月下降，剩不到 3 個月危急、不到 12 個月警告；
+   產量突增規則見 ProductionSurges：本月產出比最近 3 個完整月的平均（依本月已過比例換算）多 20% 以上。 *@
 <section class="@("res-ticker" + (Alerts.Count > 0 ? " res-ticker-alarm" : ""))" aria-label="@L["ticker.label"]">
     <span class="res-ticker-label">@L["ticker.label"]</span>
-    @if (Alerts.Count == 0)
+    @if (Alerts.Count == 0 && Surges.Count == 0)
     {
         <span class="res-ticker-ok">@L["ticker.ok"]</span>
     }
@@ -25,6 +26,14 @@
                                 @(a.Level == AlertLevel.Critical ? L["ticker.critical"] : L["ticker.warning"])　<img class="res-ticker-icon" src="@Store.IconUrl(a.Row.Id)" alt="" onerror="this.style.display='none'" />@L.ItemName(a.Row.Id, a.Row.Name)　@L.Format("ticker.detail", a.MonthsLeft.ToString("N1"), a.Row.Quantity.ToString("N0"), Math.Abs(a.AverageNetPerMonth).ToString("N0"))
                             </button>
                         }
+                        @foreach (var surge in Surges)
+                        {
+                            var g = surge;
+                            <button type="button" class="res-ticker-item res-good-text" title="@L.Format("ticker.surgeTip", g.CurrentProduced.ToString("N0"), g.AverageProduced.ToString("N0"), g.Ratio.ToString("P0"))" tabindex="@(copy == 1 ? -1 : 0)"
+                                    @onclick="() => OnSelect.InvokeAsync(g.Row.Id)">
+                                @L["ticker.surge"]　<img class="res-ticker-icon" src="@Store.IconUrl(g.Row.Id)" alt="" onerror="this.style.display='none'" />@L.ItemName(g.Row.Id, g.Row.Name)　@L.Format("ticker.surgeDetail", g.Ratio.ToString("P0"), g.CurrentProduced.ToString("N0"), g.AverageProduced.ToString("N0"))
+                            </button>
+                        }
                     </div>
                 }
             </div>
@@ -34,9 +43,10 @@
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<StockAlert> Alerts { get; set; } = [];
+    [Parameter] public IReadOnlyList<ProductionSurge> Surges { get; set; } = [];
     [Parameter, EditorRequired] public ResourceStore Store { get; set; } = null!;
     [Parameter] public EventCallback<string> OnSelect { get; set; }
 
     // 每一則大約 6 秒，至少 20 秒，捲動速度才不會因為只有一兩則而太快
-    private double Seconds => Math.Max(20, Alerts.Count * 6);
+    private double Seconds => Math.Max(20, (Alerts.Count + Surges.Count) * 6);
 }
