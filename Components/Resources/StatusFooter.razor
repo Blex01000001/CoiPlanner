@@ -1,0 +1,100 @@
+@using CoiPlanner.Services
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject Loc L
+@* 頁面最下面的資訊橫條（高度和上面的跑馬燈一樣）：左邊是 API 連線狀態、遊戲日期、目前存檔、速度與暫停、上次更新時間，
+   右邊是現實的日期與時間（24 小時制）。遊戲 API 沒有提供存檔檔名，所以「存檔」顯示 gameId（同一個存檔不變，載入其他存檔就會變）。
+   現實時間用瀏覽器的時區（WASM 內的 TimeZoneInfo.Local 是 UTC，所以向 JS 要一次與 UTC 的差），每秒更新。 *@
+<footer class="res-footer" aria-label="@L["footer.label"]">
+    <span class="res-footer-item">
+        <i class="@("res-dot " + ConnectionClass)"></i>@L["footer.api"]
+        @switch (Store.State)
+        {
+            case ConnectionState.Connected:
+                <b class="res-good-text">@L["status.connected"]</b>
+                break;
+            case ConnectionState.Connecting:
+                <b>@L["status.connecting"]</b>
+                break;
+            default:
+                <b class="res-bad-text">@L["status.disconnected"]</b>
+                break;
+        }
+    </span>
+    <span class="res-footer-item">@L["status.date"]<b>@(Store.Game?.Date ?? "—")</b></span>
+    <span class="res-footer-item" title="@L["footer.saveTip"]">@L["footer.save"]<b>@(Store.Game?.GameId ?? "—")</b></span>
+    <span class="res-footer-item">@L["status.speed"]
+        @if (Store.Game is { } g)
+        {
+            <b>×@g.Speed.ToString("0.##")</b>
+            @if (g.IsPaused)
+            {
+                <b class="res-warn-text">⏸ @L["status.paused"]</b>
+            }
+            else
+            {
+                <b class="res-good-text">▶ @L["status.running"]</b>
+            }
+        }
+        else
+        {
+            <b>—</b>
+        }
+    </span>
+    <span class="res-footer-item">@L["footer.updated"]<b>@LastUpdatedText</b></span>
+    <span class="res-footer-clock">@NowText</span>
+</footer>
+
+@code {
+    private static readonly string ScriptVersion = AssetVersion.Current;
+
+    [Parameter, EditorRequired] public ResourceStore Store { get; set; } = null!;
+
+    private Timer? _timer;
+    private TimeSpan _offset;
+
+    private string ConnectionClass => Store.State switch
+    {
+        ConnectionState.Connected => "res-dot-good",
+        ConnectionState.Connecting => "res-dot-warn",
+        _ => "res-dot-bad",
+    };
+
+    private DateTime LocalNow => DateTime.UtcNow + _offset;
+
+    private string NowText => LocalNow.ToString("yyyy-MM-dd HH:mm:ss");
+
+    // 上次更新：時間（本地時區）加上「N 秒前」；還沒收到資料時是「—」
+    private string LastUpdatedText
+    {
+        get
+        {
+            if (Store.LastUpdatedUtc is not { } at)
+                return "—";
+            var ago = Math.Max(0, (int)(DateTime.UtcNow - at).TotalSeconds);
+            return $"{(at + _offset):HH:mm:ss} ({L.Format("footer.ago", ago)})";
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", $"./js/resourceCharts.js?v={Uri.EscapeDataString(ScriptVersion)}");
+            _offset = TimeSpan.FromMinutes(await module.InvokeAsync<double>("utcOffsetMinutes"));
+        }
+        catch (JSException)
+        {
+            // 拿不到時區就顯示 UTC，不影響其他功能
+        }
+        _timer = new Timer(_ => _ = InvokeAsync(StateHasChanged), null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _timer?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

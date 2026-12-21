@@ -14,6 +14,14 @@ public static class UiStrings
         ["page.title"] = ("Resource Dashboard - CoiPlanner", "資源儀表板 - CoiPlanner"),
         ["page.loading"] = ("Loading data…", "讀取資料中…"),
 
+        // 最下面的資訊橫條
+        ["footer.label"] = ("Status bar", "狀態列"),
+        ["footer.api"] = ("API", "API"),
+        ["footer.save"] = ("Save", "存檔"),
+        ["footer.saveTip"] = ("The game API has no save name; this is the save's gameId", "遊戲 API 沒有提供存檔名稱，這裡是存檔的 gameId"),
+        ["footer.updated"] = ("Last update", "上次更新"),
+        ["footer.ago"] = ("{0} s ago", "{0} 秒前"),
+
         // 標題列
         ["status.date"] = ("Game date", "遊戲日期"),
         ["status.speed"] = ("Speed", "速度"),

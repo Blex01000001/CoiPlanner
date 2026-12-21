@@ -470,7 +470,7 @@ async function main() {
             await root.waitFor();
             assertEqual(new URL(page.url()).pathname, "/resources", "資源儀表板的網址");
             assertEqual(await page.title(), "資源儀表板 - CoiPlanner", "資源儀表板的頁籤標題");
-            await root.getByText("已連線").waitFor();
+            await root.locator(".res-header").getByText("已連線").waitFor();
             assert((await root.locator(".res-header").innerText()).includes("1852-7-6"), "狀態列應顯示遊戲日期");
             assert((await root.locator(".res-header").innerText()).includes("暫停中"), "樣本的遊戲是暫停的");
 
@@ -499,6 +499,12 @@ async function main() {
             assert((await page.locator(".res-item.res-alarm-critical").count()) >= 1, "危急的資源閃得比較快");
             const ticker = await page.locator(".res-ticker").innerText();
             assert(ticker.includes("危急") && ticker.includes("警告"), "跑馬燈要播報危急與警告：" + ticker);
+            // 最下面的資訊橫條：連線、遊戲日期、存檔、速度、上次更新與現實時間（靠右、24 小時制）
+            const footer = await page.locator(".res-footer").innerText();
+            assert(footer.includes("已連線") && footer.includes("1852-7-6") && footer.includes("暫停中") && footer.includes("上次更新"), "資訊橫條內容：" + footer);
+            assert(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(await page.locator(".res-footer-clock").innerText()), "現實時間要是 24 小時制");
+            const hTicker = (await page.locator(".res-ticker").boundingBox()).height, hFooter = (await page.locator(".res-footer").boundingBox()).height;
+            assert(Math.abs(hTicker - hFooter) < 1, "資訊橫條要和跑馬燈一樣高");
             // 進出口面板：本月／上月／今年／累計
             assert((await page.locator(".res-trade-panel").innerText()).includes("進口"), "右下角是進出口面板");
             await page.waitForSelector(".res-trade-chart canvas");

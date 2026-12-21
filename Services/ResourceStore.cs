@@ -35,6 +35,9 @@ public sealed class ResourceStore(GameApiClient api, SourceSnapshotStore snapsho
     public GameInfo? Game { get; private set; }
     public ServerInfo? Server { get; private set; }
 
+    /// <summary>最近一次從遊戲成功收到 game-info 或 stats 的時間（UTC）；還沒收到時是 null。</summary>
+    public DateTime? LastUpdatedUtc { get; private set; }
+
     /// <summary>全部產品（含未解鎖），依名稱排序。</summary>
     public IReadOnlyList<GameProduct> Catalog { get; private set; } = [];
 
@@ -122,6 +125,7 @@ public sealed class ResourceStore(GameApiClient api, SourceSnapshotStore snapsho
             ResetSession();
 
         Game = info;
+        LastUpdatedUtc = DateTime.UtcNow;
         State = ConnectionState.Connected;
         LastError = null;
 
@@ -176,6 +180,7 @@ public sealed class ResourceStore(GameApiClient api, SourceSnapshotStore snapsho
                 PinnedIds = pinned.Products.Select(p => p.Id).ToList();
                 _statsTick = tick;
                 _statsDirty = false;
+                LastUpdatedUtc = DateTime.UtcNow;
                 Changed?.Invoke();
                 await RefreshTrendsAsync(ct);
             }
