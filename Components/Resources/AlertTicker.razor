@@ -1,13 +1,14 @@
 @using CoiPlanner.Domain.Services
 @using CoiPlanner.Services
+@inject Loc L
 @* 頁面上方（標題下方）的跑馬燈（仿遊戲官方儀表板的 newswire）：播報存量警報，由右向左循環捲動，滑鼠移上去暫停，點一則就選取該產品。
    存量警報規則見 StockAlerts：最近 3 個完整月淨產量都為負、存量逐月下降，剩不到 3 個月危急、不到 12 個月警告；
    產量突增規則見 ProductionSurges：本月產出比最近 3 個完整月的平均（依本月已過比例換算）多 20% 以上。 *@
-<section class="@("res-ticker" + (Alerts.Count > 0 ? " res-ticker-alarm" : ""))" aria-label="存量警報與產量突增跑馬燈">
-    <span class="res-ticker-label">警報</span>
+<section class="@("res-ticker" + (Alerts.Count > 0 ? " res-ticker-alarm" : ""))" aria-label="@L["ticker.label"]">
+    <span class="res-ticker-label">@L["ticker.label"]</span>
     @if (Alerts.Count == 0 && Surges.Count == 0)
     {
-        <span class="res-ticker-ok">✔ 目前沒有存量警報，也沒有產量突增</span>
+        <span class="res-ticker-ok">@L["ticker.ok"]</span>
     }
     else
     {
@@ -20,17 +21,17 @@
                         @foreach (var alert in Alerts)
                         {
                             var a = alert;
-                            <button type="button" class="@("res-ticker-item " + (a.Level == AlertLevel.Critical ? "res-bad-text" : "res-warn-text"))" title="@($"{(a.Level == AlertLevel.Critical ? "危急" : "警告")}：剩約 {a.MonthsLeft:N1} 個月；▼ 是最近 3 個月平均每月淨消耗（產出減消耗）")" tabindex="@(copy == 1 ? -1 : 0)"
+                            <button type="button" class="@("res-ticker-item " + (a.Level == AlertLevel.Critical ? "res-bad-text" : "res-warn-text"))" title="@L.Format("ticker.tip", a.Level == AlertLevel.Critical ? L["alert.critical"] : L["alert.warning"], a.MonthsLeft.ToString("N1"))" tabindex="@(copy == 1 ? -1 : 0)"
                                     @onclick="() => OnSelect.InvokeAsync(a.Row.Id)">
-                                @(a.Level == AlertLevel.Critical ? "▲ 危急" : "▲ 警告")　<img class="res-ticker-icon" src="@Store.IconUrl(a.Row.Id)" alt="" onerror="this.style.display='none'" />@a.Row.Name　剩約 @a.MonthsLeft.ToString("N1") 個月　存量 @a.Row.Quantity.ToString("N0")　▼@Math.Abs(a.AverageNetPerMonth).ToString("N0")
+                                @(a.Level == AlertLevel.Critical ? L["ticker.critical"] : L["ticker.warning"])　<img class="res-ticker-icon" src="@Store.IconUrl(a.Row.Id)" alt="" onerror="this.style.display='none'" />@L.ItemName(a.Row.Id, a.Row.Name)　@L.Format("ticker.detail", a.MonthsLeft.ToString("N1"), a.Row.Quantity.ToString("N0"), Math.Abs(a.AverageNetPerMonth).ToString("N0"))
                             </button>
                         }
                         @foreach (var surge in Surges)
                         {
                             var g = surge;
-                            <button type="button" class="res-ticker-item res-good-text" title="@($"產量突增：本月到目前為止的產出 {g.CurrentProduced:N0}，比最近 3 個月平均每月 {g.AverageProduced:N0}（依本月已過比例換算）多 {g.Ratio:P0}")" tabindex="@(copy == 1 ? -1 : 0)"
+                            <button type="button" class="res-ticker-item res-good-text" title="@L.Format("ticker.surgeTip", g.CurrentProduced.ToString("N0"), g.AverageProduced.ToString("N0"), g.Ratio.ToString("P0"))" tabindex="@(copy == 1 ? -1 : 0)"
                                     @onclick="() => OnSelect.InvokeAsync(g.Row.Id)">
-                                △ 突增　<img class="res-ticker-icon" src="@Store.IconUrl(g.Row.Id)" alt="" onerror="this.style.display='none'" />@g.Row.Name　產出 +@g.Ratio.ToString("P0")　本月 @g.CurrentProduced.ToString("N0")　月均 @g.AverageProduced.ToString("N0")
+                                @L["ticker.surge"]　<img class="res-ticker-icon" src="@Store.IconUrl(g.Row.Id)" alt="" onerror="this.style.display='none'" />@L.ItemName(g.Row.Id, g.Row.Name)　@L.Format("ticker.surgeDetail", g.Ratio.ToString("P0"), g.CurrentProduced.ToString("N0"), g.AverageProduced.ToString("N0"))
                             </button>
                         }
                     </div>

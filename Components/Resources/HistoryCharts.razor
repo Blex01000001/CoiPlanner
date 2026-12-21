@@ -5,6 +5,7 @@
 @inject ResourceStore Store
 @inject BrowserStorage Storage
 @inject IJSRuntime JS
+@inject Loc L
 @* 中間欄：時間範圍按鈕，上面是產出與消耗折線圖，下面是歷史存量折線圖，兩張圖用同一個範圍。
    資料按需向遊戲取得並由 ResourceStore 快取；範圍存在瀏覽器。 *@
 <div class="res-range">
@@ -13,7 +14,7 @@
         @foreach (var r in HistoryRanges.All)
         {
             var range = r;
-            <button type="button" class="@("res-range-btn" + (range == _range ? " res-range-on" : ""))" @onclick="() => SetRange(range)">@HistoryRanges.Label(range)</button>
+            <button type="button" class="@("res-range-btn" + (range == _range ? " res-range-on" : ""))" @onclick="() => SetRange(range)">@L.Range(range)</button>
         }
     </span>
 </div>
@@ -24,29 +25,29 @@
 }
 
 <section class="res-panel res-chart-panel">
-    <h3 class="res-panel-title">產出與消耗 <b>@Name</b>
+    <h3 class="res-panel-title">@L["hist.flows"] <b>@Name</b>
         @if (HistoryRanges.StockIsDaily(_range))
         {
-            <span>遊戲只記錄每月的流量，30 天範圍顯示最近 3 個月</span>
+            <span>@L["hist.flowsDailyNote"]</span>
         }
     </h3>
     <div class="res-chart" @ref="_flowsEl"></div>
 </section>
 
 <section class="res-panel res-chart-panel">
-    <h3 class="res-panel-title">歷史存量 <b>@Name</b> <span>@HistoryRanges.Label(_range)@(HistoryRanges.StockIsDaily(_range) ? "，每日" : "，每月")</span></h3>
+    <h3 class="res-panel-title">@L["hist.stock"] <b>@Name</b> <span>@L.Format(HistoryRanges.StockIsDaily(_range) ? "hist.daily" : "hist.monthly", L.Range(_range))</span></h3>
     <div class="res-chart" @ref="_stockEl"></div>
 </section>
 
 @* 每月來源與去向：每個月一根堆疊長條，依「哪台機器跑哪個配方」堆疊（進口、出口、燃料也各一段）。
    遊戲 API 沒有每個月的機器明細，所以瀏覽器每個遊戲月記一次（見 SourceSnapshotStore）；沒有記錄的月份退回分類。 *@
 <section class="res-panel res-chart-panel res-chart-panel-small">
-    <h3 class="res-panel-title">每月來源 <b>@Name</b> <span>@HistoryRanges.Label(_range)，依機器與配方 @(WhoNote)</span></h3>
+    <h3 class="res-panel-title">@L["hist.origins"] <b>@Name</b> <span>@L.Format("hist.byMachine", L.Range(_range), WhoNote)</span></h3>
     <div class="res-chart" @ref="_originsEl"></div>
 </section>
 
 <section class="res-panel res-chart-panel res-chart-panel-small">
-    <h3 class="res-panel-title">每月去向 <b>@Name</b> <span>@HistoryRanges.Label(_range)，依機器與配方 @(WhoNote)</span></h3>
+    <h3 class="res-panel-title">@L["hist.sinks"] <b>@Name</b> <span>@L.Format("hist.byMachine", L.Range(_range), WhoNote)</span></h3>
     <div class="res-chart" @ref="_sinksEl"></div>
 </section>
 
@@ -70,8 +71,8 @@
     private string WhoNote => _who switch
     {
         null => "",
-        { FirstRecordedMonth: null } => "。尚未記錄機器明細，改顯示分類（名稱後面有「（分類）」）",
-        { MonthsWithoutBreakdown: > 0 } w => $"。{w.FirstRecordedMonth} 起有機器明細，更早的 {w.MonthsWithoutBreakdown} 個月顯示分類（名稱後面有「（分類）」）",
+        { FirstRecordedMonth: null } => L["who.none"],
+        { MonthsWithoutBreakdown: > 0 } w => L.Format("who.partial", w.FirstRecordedMonth!, w.MonthsWithoutBreakdown),
         _ => "",
     };
     private HistoryRange _range = HistoryRanges.Default;
@@ -132,7 +133,7 @@
         }
         catch (Exception e) when (e is HttpRequestException or TimeoutException or GameApiException or System.Text.Json.JsonException)
         {
-            _error = "讀不到這個產品的歷史資料，下次更新時再試。";
+            _error = L["hist.error"];
             _loadedKey = null;   // 下次參數更新時重試
         }
     }
@@ -159,10 +160,13 @@
         if (!_dirty || _view is null || _who is null || _flows is null || _stock is null || _origins is null || _sinks is null)
             return;
         _dirty = false;
-        await _origins.InvokeVoidAsync("showStacked", new { labels = _view.FlowLabels, series = _who.Origins.Select(s => new { name = s.Name, values = s.Values }), kind = "origins" });
-        await _sinks.InvokeVoidAsync("showStacked", new { labels = _view.FlowLabels, series = _who.Sinks.Select(s => new { name = s.Name, values = s.Values }), kind = "sinks" });
-        await _flows.InvokeVoidAsync("showFlows", new { labels = _view.FlowLabels, produced = _view.Produced, consumed = _view.Consumed });
-        await _stock.InvokeVoidAsync("showStock", new { labels = _view.StockLabels, quantity = _view.Quantity, stored = _view.Stored });
+        // key 是 Domain 的固定名稱（JS 用它決定顏色），name 是目前語言的顯示名稱
+        var noData = L["chart.noData"];
+        var noDataPeriod = L["chart.noDataPeriod"];
+        await _origins.InvokeVoidAsync("showStacked", new { labels = _view.FlowLabels, series = _who.Origins.Select(s => new { key = s.Name, name = L.Who(s.Name), values = s.Values }), kind = "origins", noData, noDataPeriod });
+        await _sinks.InvokeVoidAsync("showStacked", new { labels = _view.FlowLabels, series = _who.Sinks.Select(s => new { key = s.Name, name = L.Who(s.Name), values = s.Values }), kind = "sinks", noData, noDataPeriod });
+        await _flows.InvokeVoidAsync("showFlows", new { labels = _view.FlowLabels, produced = _view.Produced, consumed = _view.Consumed, names = new { produced = L["series.produced"], consumed = L["series.consumed"] } });
+        await _stock.InvokeVoidAsync("showStock", new { labels = _view.StockLabels.Select(L.DayLabel), quantity = _view.Quantity, stored = _view.Stored, names = new { quantity = L["series.quantity"], stored = L["series.stored"] } });
     }
 
     public async ValueTask DisposeAsync()

@@ -1,8 +1,9 @@
 @using CoiPlanner.Domain.Services
 @using CoiPlanner.Services
+@inject Loc L
 @* 倉庫負載：釘選產品各一個圓環，顯示倉庫內數量占容量的比例；超過 90% 轉黃。 *@
 <section class="res-panel res-gauges">
-    <h3 class="res-panel-title">倉庫負載 <span>釘選產品</span></h3>
+    <h3 class="res-panel-title">@L["gauges.title"] <span>@L["gauges.sub"]</span></h3>
     <div class="res-gauge-grid">
         @foreach (var row in Rows.Where(r => r.CapacityRatio is not null))
         {

@@ -4,17 +4,19 @@
 @implements IDisposable
 @inject ResourceStore Store
 @inject BrowserStorage Storage
+@inject Loc L
 @* 資源儀表板（整頁滿版、不捲動）：從 Captain of Industry 內建的本機 Web API（只讀、只送 GET）顯示。
    左：釘選／自選／全部分頁與倉庫負載；中：產出與消耗、歷史存量折線圖與每月來源、去向堆疊長條（共用時間範圍）；右：工廠摘要與進出口；標題下方：存量警報跑馬燈。
    資料與輪詢在 ResourceStore，指標在 Domain 的 ResourceMetrics；這個頁面只管版面與選取。 *@
-<PageTitle>資源儀表板 - CoiPlanner</PageTitle>
+<PageTitle>@L["page.title"]</PageTitle>
 
-<div class="res-page">
+@* 換語言時整個內容換一個 key，子元件（包含圖表）全部重建，文字一定是新的語言 *@
+<div class="res-page" @key="L.Language">
     <StatusBar Store="Store" />
 
     @if (Store.State == ConnectionState.Connected && Store.Stats is null)
     {
-        <div class="res-empty res-loading">讀取資料中…</div>
+        <div class="res-empty res-loading">@L["page.loading"]</div>
     }
     else if (Store.Stats is not null)
     {
@@ -26,16 +28,16 @@
             <div class="res-col res-col-left">
                 @* 下面的倉庫負載高度剛好是兩列圓環，其餘的高度都給上面的資源清單（見 resources.css） *@
                 <section class="res-panel res-list-panel">
-                    <h3 class="res-panel-title">資源清單</h3>
+                    <h3 class="res-panel-title">@L["list.title"]</h3>
                     <div class="res-tabs" role="tablist">
-                        <button type="button" role="tab" class="@("res-tab" + (_tab == ListTab.Pinned ? " res-tab-on" : "")) res-tab-pinned" aria-selected="@(_tab == ListTab.Pinned)" @onclick="() => _tab = ListTab.Pinned">釘選 <span>@PinnedRows.Count</span></button>
-                        <button type="button" role="tab" class="@("res-tab" + (_tab == ListTab.Custom ? " res-tab-on" : "")) res-tab-custom" aria-selected="@(_tab == ListTab.Custom)" @onclick="() => _tab = ListTab.Custom">自選 <span>@CustomRows.Count</span></button>
-                        <button type="button" role="tab" class="@("res-tab" + (_tab == ListTab.All ? " res-tab-on" : "")) res-tab-all" aria-selected="@(_tab == ListTab.All)" @onclick="() => _tab = ListTab.All">全部 <span>@_rows.Count</span></button>
+                        <button type="button" role="tab" class="@("res-tab" + (_tab == ListTab.Pinned ? " res-tab-on" : "")) res-tab-pinned" aria-selected="@(_tab == ListTab.Pinned)" @onclick="() => _tab = ListTab.Pinned">@L["tab.pinned"] <span>@PinnedRows.Count</span></button>
+                        <button type="button" role="tab" class="@("res-tab" + (_tab == ListTab.Custom ? " res-tab-on" : "")) res-tab-custom" aria-selected="@(_tab == ListTab.Custom)" @onclick="() => _tab = ListTab.Custom">@L["tab.custom"] <span>@CustomRows.Count</span></button>
+                        <button type="button" role="tab" class="@("res-tab" + (_tab == ListTab.All ? " res-tab-on" : "")) res-tab-all" aria-selected="@(_tab == ListTab.All)" @onclick="() => _tab = ListTab.All">@L["tab.all"] <span>@_rows.Count</span></button>
                     </div>
                     <div class="res-tab-body">
                         @if (_tab == ListTab.Pinned)
                         {
-                            <ResourceList Rows="PinnedRows" Store="Store" SelectedId="Selected" OnSelect="Select" Alerts="_alertMap" EmptyText="遊戲裡還沒有釘選的產品。" />
+                            <ResourceList Rows="PinnedRows" Store="Store" SelectedId="Selected" OnSelect="Select" Alerts="_alertMap" EmptyText="@L["list.emptyPinned"]" />
                         }
                         else if (_tab == ListTab.Custom)
                         {
@@ -123,6 +125,8 @@
     protected override async Task OnInitializedAsync()
     {
         Store.Changed += OnStoreChanged;
+        L.Changed += OnLanguageChanged;
+        await L.InitAsync();
         Refresh();
         _custom = await Storage.GetJsonAsync(StorageKeys.ResourceCustom, new List<string>());
         // 位址通常不用設；web_api_start 換了埠時，在瀏覽器 localStorage 設 coiplanner.gameApiBase
@@ -156,11 +160,14 @@
         StateHasChanged();
     });
 
+    private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
+
     private void Select(string id) => _selectedId = id;
 
     public void Dispose()
     {
         Store.Changed -= OnStoreChanged;
+        L.Changed -= OnLanguageChanged;
         Store.Stop();
     }
 }

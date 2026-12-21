@@ -15,7 +15,10 @@ const line = "#131d30";
 // 其他（機器：配方）依名稱算出穩定的顏色，同一個配方在來源圖與去向圖、不同月份顏色一致
 const whoPalette = ["#38bdf8", "#22c55e", "#f5a524", "#a78bfa", "#f472b6", "#2dd4bf", "#fb923c", "#818cf8", "#facc15", "#4ade80", "#e879f9", "#60a5fa", "#f87171", "#34d399", "#c084fc", "#fbbf24"];
 const fixedColors = { "進口": "#22c55e", "出口": "#ef4444", "燃料": "#facc15", "建設": "#f59e0b", "未記錄來源": "#4b5563" };
-const categorySuffix = "（分類）";
+const categorySuffix = "（分類）";   // Domain 的固定名稱（series 的 key）；顯示名稱由 C# 依語言給（name）
+
+// 顯示用的文字由 C# 依目前語言傳進來（showTrade 的 data.text）；沒傳時的預設是英文
+let tradeText = { import: "Imports", export: "Exports", vsPrevious: "vs. previous period", new: "new", empty: "" };
 
 function hash(name) {
     let h = 0;
@@ -59,7 +62,7 @@ function tradeShade(kind, change, ratio) {
 
 // 方塊上和上一期比的文字：▲12.3%（增加）、▼5%（減少）、新（上一期是 0）；沒有比較時是空字串
 function changeText(d) {
-    if (d.change === "new") return "新";
+    if (d.change === "new") return tradeText.new;
     if (d.change !== "change") return "";
     const percent = Math.abs(d.ratio) * 100;
     return (d.ratio >= 0 ? "▲" : "▼") + percent.toFixed(percent < 100 ? 1 : 0) + "%";
@@ -118,12 +121,12 @@ function create(el) {
                 ...b,
                 color: [colors.produced, colors.consumed],
                 tooltip: { ...b.tooltip, trigger: "axis" },
-                legend: { ...b.legend, data: ["產出", "消耗"] },
+                legend: { ...b.legend, data: [data.names.produced, data.names.consumed] },
                 xAxis: { type: "category", data: data.labels, boundaryGap: false, ...categoryAxis },
                 yAxis: { type: "value", ...axisStyle },
                 series: [
-                    { name: "產出", type: "line", showSymbol: false, data: data.produced, lineStyle: { width: 2, shadowBlur: 6, shadowColor: "rgba(34,197,94,0.5)" } },
-                    { name: "消耗", type: "line", showSymbol: false, data: data.consumed, lineStyle: { width: 2, shadowBlur: 6, shadowColor: "rgba(239,68,68,0.5)" } },
+                    { name: data.names.produced, type: "line", showSymbol: false, data: data.produced, lineStyle: { width: 2, shadowBlur: 6, shadowColor: "rgba(34,197,94,0.5)" } },
+                    { name: data.names.consumed, type: "line", showSymbol: false, data: data.consumed, lineStyle: { width: 2, shadowBlur: 6, shadowColor: "rgba(239,68,68,0.5)" } },
                 ],
             }, true);
         },
@@ -134,15 +137,15 @@ function create(el) {
                 ...b,
                 color: [colors.quantity, colors.stored],
                 tooltip: { ...b.tooltip, trigger: "axis" },
-                legend: { ...b.legend, data: ["存量", "倉庫"] },
+                legend: { ...b.legend, data: [data.names.quantity, data.names.stored] },
                 xAxis: { type: "category", data: data.labels, boundaryGap: false, ...categoryAxis },
                 yAxis: { type: "value", scale: true, ...axisStyle },
                 series: [
                     {
-                        name: "存量", type: "line", showSymbol: false, data: data.quantity, lineStyle: { width: 2 },
+                        name: data.names.quantity, type: "line", showSymbol: false, data: data.quantity, lineStyle: { width: 2 },
                         areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: "rgba(56,189,248,0.35)" }, { offset: 1, color: "rgba(56,189,248,0)" }]) },
                     },
-                    { name: "倉庫", type: "line", showSymbol: false, data: data.stored, lineStyle: { width: 1.5, type: "dashed" } },
+                    { name: data.names.stored, type: "line", showSymbol: false, data: data.stored, lineStyle: { width: 1.5, type: "dashed" } },
                 ],
             }, true);
         },
@@ -158,7 +161,7 @@ function create(el) {
                     ...b.tooltip, trigger: "axis", axisPointer: { type: "shadow" }, confine: true,
                     formatter: ps => {
                         const rows = ps.filter(p => p.value > 0).sort((a, c) => c.value - a.value).slice(0, 12);
-                        if (rows.length === 0) return ps[0] ? ps[0].axisValueLabel + "<br/>沒有資料" : "";
+                        if (rows.length === 0) return ps[0] ? ps[0].axisValueLabel + "<br/>" + data.noData : "";
                         return ps[0].axisValueLabel + "<br/>" + rows.map(p => p.marker + p.seriesName + "：<b>" + Number(p.value).toLocaleString() + "</b>").join("<br/>");
                     },
                 },
@@ -166,10 +169,10 @@ function create(el) {
                 xAxis: { type: "category", data: data.labels, ...categoryAxis },
                 yAxis: { type: "value", ...axisStyle },
                 graphic: data.series.length === 0
-                    ? { type: "text", left: "center", top: "middle", style: { text: "這段期間沒有資料", fill: text, fontSize: 13 } }
+                    ? { type: "text", left: "center", top: "middle", style: { text: data.noDataPeriod, fill: text, fontSize: 13 } }
                     : [],
                 series: data.series.map(s => {
-                    const style = seriesStyle(s.name);
+                    const style = seriesStyle(s.key);
                     return { name: s.name, type: "bar", stack: data.kind, data: s.values, itemStyle: { color: style.color, opacity: style.opacity }, emphasis: { focus: "series" } };
                 }),
             }, true);
@@ -180,6 +183,7 @@ function create(el) {
         // 方塊上的內容（圖示、英文縮寫、數量、▲▼百分比）不用 ECharts 自己的 label（它固定靠上），而是排好版之後依每個方塊的位置，
         // 用 graphic 在方塊正中央（上下左右都置中）一一畫上去；方塊太小時依序省略圖示、百分比、數量、縮寫。
         showTrade(data, dotnetRef) {
+            if (data.text) tradeText = data.text;
             const tiles = data.items.map(item => ({
                 id: item.id, name: item.name, code: item.code, value: item.value, kind: item.kind, change: item.change, ratio: item.ratio,
                 icon: item.icon,
@@ -246,10 +250,10 @@ function create(el) {
                 tooltip: {
                     backgroundColor: "#04070c", borderColor: line, textStyle: { color: "#cfe3ff" }, confine: true,
                     formatter: p => p.data.id
-                        ? `${p.data.name}（${p.data.code}）<br/>${p.data.kind === "import" ? "進口" : "出口"}：<b>${Number(p.value).toLocaleString()}</b>` + (changeText(p.data) ? `<br/>和上一期比：<b>${changeText(p.data)}</b>` : "")
+                        ? `${p.data.name}（${p.data.code}）<br/>${p.data.kind === "import" ? tradeText.import : tradeText.export}：<b>${Number(p.value).toLocaleString()}</b>` + (changeText(p.data) ? `<br/>${tradeText.vsPrevious}: <b>${changeText(p.data)}</b>` : "")
                         : p.name,
                 },
-                graphic: { elements: tiles.length === 0 ? [{ type: "text", left: "center", top: "middle", silent: true, style: { text: "這段期間沒有進口或出口", fill: text, fontSize: 13 } }] : [] },
+                graphic: { elements: tiles.length === 0 ? [{ type: "text", left: "center", top: "middle", silent: true, style: { text: tradeText.empty, fill: text, fontSize: 13 } }] : [] },
                 series: tiles.length === 0 ? [] : [{
                     type: "treemap",
                     data: tiles,
