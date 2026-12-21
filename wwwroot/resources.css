@@ -1187,3 +1187,17 @@
 .res-trade-legend {
     width: 100%;
 }
+
+/* 標題列最右邊的語言切換鈕 */
+.res-lang {
+    margin-left: 8px;
+    padding: 4px 12px;
+    border: 1px solid var(--res-border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--res-dim);
+    font: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
+}
+.res-lang:hover { color: #cfe3ff; border-color: #38bdf8; }

@@ -1,10 +1,11 @@
 @using CoiPlanner.Domain.Services
 @using CoiPlanner.Services
+@inject Loc L
 @* 「自選」分頁：使用者自己挑的資源（不一定是遊戲裡釘選的），欄位和其他分頁一樣。
    用上方的輸入框搜尋並加入，列尾的 ✕ 移除。挑選的項目和順序存在瀏覽器（頁面負責存取，這裡只回報變更）。
    搜尋結果自己畫（不用 MudBlazor 的彈出選單），這樣深色主題下不會跳出白色選單。 *@
 <div class="res-custom-add">
-    <input class="res-input" type="text" placeholder="輸入名稱，新增自選項目" aria-label="新增自選項目"
+    <input class="res-input" type="text" placeholder="@L["custom.addPlaceholder"]" aria-label="@L["custom.addLabel"]"
            @bind="_query" @bind:event="oninput" @onkeydown="OnKeyDown" />
     @if (Suggestions.Count > 0)
     {
@@ -22,7 +23,7 @@
 </div>
 
 <ResourceList Rows="ChosenRows" Store="Store" SelectedId="SelectedId" OnSelect="OnSelect" Alerts="Alerts" OnRemove="OnRemove"
-              EmptyText="還沒有自選項目。用上面的輸入框搜尋名稱，點一下就加入。" />
+              EmptyText="@L["custom.empty"]" />
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<ResourceRow> AllRows { get; set; } = [];
