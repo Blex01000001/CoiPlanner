@@ -436,6 +436,37 @@ public class ResourceMetricsTests
         Assert.Equal(["B", "A"], alerts.Select(x => x.Row.Id));
     }
 
+    // 突增用的月史：只要 produced（3 個完整月＋本月）；日期 1-1-16 本月已過 (16-0.5)/30
+    private static HistoryResponse SurgeHistory(params double[] produced) =>
+        new("1-1-16", 1, "month", "1-1-16", new() { [Iron.Id] = new() { ["produced"] = produced } }, []);
+
+    [Fact]
+    public void ProductionSurges_CurrentMonthAboveAverageByMoreThan20Percent_IsReported()
+    {
+        // 月均 100，已過 15.5/30 → 預期 51.67；本月 70 → +35%
+        var surge = Assert.Single(ProductionSurges.Evaluate([AlertRow(0)], SurgeHistory(90, 100, 110, 70), "1-1-16"));
+
+        Assert.Equal(100, surge.AverageProduced);
+        Assert.Equal(70, surge.CurrentProduced);
+        Assert.Equal(70 / (100 * 15.5 / 30) - 1, surge.Ratio, 6);
+    }
+
+    [Theory]
+    [InlineData(60)]   // 60 ÷ 51.67 = +16%，不到 20%
+    [InlineData(10)]   // 減產
+    public void ProductionSurges_BelowThreshold_NoSurge(double current) =>
+        Assert.Empty(ProductionSurges.Evaluate([AlertRow(0)], SurgeHistory(100, 100, 100, current), "1-1-16"));
+
+    [Fact]
+    public void ProductionSurges_NoBaselineOrNoDataOrMonthJustStarted_NoSurge()
+    {
+        Assert.Empty(ProductionSurges.Evaluate([AlertRow(0)], SurgeHistory(0, 0, 0, 50), "1-1-16"));    // 原本沒在生產
+        Assert.Empty(ProductionSurges.Evaluate([AlertRow(0)], SurgeHistory(100, 100, 50), "1-1-16"));   // 不到 3 個完整月
+        Assert.Empty(ProductionSurges.Evaluate([AlertRow(0)], SurgeHistory(100, 100, 100, 50), "1-1-2"));   // 月初已過不到 10%
+        Assert.Empty(ProductionSurges.Evaluate([AlertRow(0)], null, "1-1-16"));
+        Assert.Empty(ProductionSurges.Evaluate([AlertRow(0)], SurgeHistory(100, 100, 100, 50), null));
+    }
+
     [Fact]
     public void SourceSnapshots_AddMonth_StoresPerProductSegmentsWithSharedLabels()
     {

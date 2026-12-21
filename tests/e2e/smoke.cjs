@@ -496,7 +496,7 @@ async function main() {
             assert((await page.locator(".res-item.res-alarm").count()) >= 2, "警報的資源要在清單裡紅底閃爍");
             assert((await page.locator(".res-item.res-alarm-critical").count()) >= 1, "危急的資源閃得比較快");
             const ticker = await page.locator(".res-ticker").innerText();
-            assert(ticker.includes("存量警報") && ticker.includes("危急") && ticker.includes("警告"), "跑馬燈要播報危急與警告：" + ticker);
+            assert(ticker.includes("危急") && ticker.includes("警告"), "跑馬燈要播報危急與警告：" + ticker);
             // 進出口面板：本月／上月／今年／累計
             assert((await page.locator(".res-trade-panel").innerText()).includes("進口"), "右下角是進出口面板");
             await page.waitForSelector(".res-trade-chart canvas");
