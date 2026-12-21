@@ -1187,3 +1187,52 @@
 .res-trade-legend {
     width: 100%;
 }
+
+/* 最下面的資訊橫條：高度與上面的跑馬燈（.res-ticker）相同；現實時間靠右 */
+.res-footer {
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: 24px;
+    height: 28px;
+    margin-top: auto;
+    padding: 0 8px;
+    overflow: hidden;
+    white-space: nowrap;
+    border: 1px solid var(--res-border);
+    background: var(--res-panel);
+    color: var(--res-dim);
+    font-size: 0.75rem;
+}
+
+.res-footer-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.res-footer-item b {
+    color: var(--res-text);
+    font-weight: 600;
+}
+
+.res-footer-item b.res-good-text { color: var(--res-good); }
+.res-footer-item b.res-warn-text { color: var(--res-warn); }
+.res-footer-item b.res-bad-text { color: var(--res-bad); }
+
+.res-footer-clock {
+    margin-left: auto;
+    color: var(--res-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.res-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--res-dim);
+}
+
+.res-dot-good { background: var(--res-good); }
+.res-dot-warn { background: var(--res-warn); }
+.res-dot-bad { background: var(--res-bad); }

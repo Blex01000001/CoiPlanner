@@ -5,7 +5,7 @@
 @inject ResourceStore Store
 @inject BrowserStorage Storage
 @* 資源儀表板（整頁滿版、不捲動）：從 Captain of Industry 內建的本機 Web API（只讀、只送 GET）顯示。
-   左：釘選／自選／全部分頁與倉庫負載；中：產出與消耗、歷史存量折線圖與每月來源、去向堆疊長條（共用時間範圍）；右：工廠摘要與進出口；標題下方：存量警報跑馬燈。
+   左：釘選／自選／全部分頁與倉庫負載；中：產出與消耗、歷史存量折線圖與每月來源、去向堆疊長條（共用時間範圍）；右：工廠摘要與進出口；標題下方：存量警報跑馬燈；最下面：資訊橫條（StatusFooter）。
    資料與輪詢在 ResourceStore，指標在 Domain 的 ResourceMetrics；這個頁面只管版面與選取。 *@
 <PageTitle>資源儀表板 - CoiPlanner</PageTitle>
 
@@ -68,6 +68,9 @@
         </div>
 
     }
+
+    @* 最下面的資訊橫條：連線、遊戲日期、存檔、速度、上次更新與現實時間 *@
+    <StatusFooter Store="Store" />
 </div>
 
 @code {
