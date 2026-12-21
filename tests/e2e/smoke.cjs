@@ -519,7 +519,7 @@ async function main() {
             // 左下的廢棄物面板高度固定，其餘高度都給上面的資源清單
             const [listH, wasteH] = await page.evaluate(() => [".res-list-panel", ".res-waste"].map(s => document.querySelector(s).getBoundingClientRect().height));
             const share = listH / (listH + wasteH);
-            assert(share >= 0.65, `資源清單應佔左欄 6.5 成以上高度：${share.toFixed(2)}`);
+            assert(share >= 0.55, `資源清單應佔左欄 5.5 成以上高度：${share.toFixed(2)}`);
             assert((await page.locator(".res-waste").innerText()).includes("▲"), "廢棄物面板要標出累積中（淨量為正）的項目");
             assertEqual(await page.locator(".res-list-panel .res-panel-title").innerText(), "資源清單", "清單區塊有標題");
 

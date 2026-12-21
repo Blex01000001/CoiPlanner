@@ -122,7 +122,9 @@
         }
     }
 
-    private List<ResourceRow> WasteRows => WasteProducts.Select(_rows);
+    // 廢棄物面板固定列出全部廢棄物，含還沒解鎖的（顯示 0），所以不受「顯示未解鎖」影響
+    private List<ResourceRow> _wasteRows = [];
+    private List<ResourceRow> WasteRows => _wasteRows;
 
     // 沒有點選過時，預設是第一個釘選的產品，頁面一開始就有圖
     private string? Selected => _selectedId ?? Store.PinnedIds.FirstOrDefault();
@@ -152,6 +154,7 @@
     private void Refresh()
     {
         _rows = Store.BuildRows(_includeLocked);
+        _wasteRows = WasteProducts.Select(Store.BuildRows(true));
         // 摘要只看已解鎖的產品，不受「顯示未解鎖」影響
         _summary = ResourceMetrics.Summarize(_rows);
         // 存量警報（規則見 StockAlerts）：跑馬燈與清單裡紅底閃爍的列用同一份
