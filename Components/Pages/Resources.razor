@@ -123,7 +123,7 @@
     // 沒有點選過時，預設是第一個釘選的產品，頁面一開始就有圖
     private string? Selected => _selectedId ?? Store.PinnedIds.FirstOrDefault();
 
-    private string NameOf(string id) => _rows.FirstOrDefault(r => r.Id == id)?.Name ?? id;
+    private string NameOf(string id) => _rows.FirstOrDefault(r => r.Id == id) is { } row ? L.ItemName(id, row.Name) : id;
 
     protected override async Task OnInitializedAsync()
     {

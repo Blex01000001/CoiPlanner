@@ -32,6 +32,6 @@
 
     private List<ResourceRow> Filtered => Rows
         .Where(r => !_onlyNegative || r.IsNetNegative)
-        .Where(r => string.IsNullOrWhiteSpace(_search) || r.Name.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))
+        .Where(r => L.NameMatches(r.Id, r.Name, _search))
         .ToList();
 }

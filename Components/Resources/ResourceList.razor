@@ -100,7 +100,7 @@
 
     private IEnumerable<ResourceRow> Sorted => _key switch
     {
-        SortKey.Name => Order(Rows.OrderBy(r => r.Name, StringComparer.CurrentCulture), r => r.Name),
+        SortKey.Name => Order(Rows.OrderBy(r => L.ItemName(r.Id, r.Name), StringComparer.CurrentCulture), r => r.Name),
         SortKey.Quantity => Order(Rows, r => r.Quantity),
         SortKey.Net => Order(Rows, r => r.NetLastMonth),
         SortKey.Capacity => Order(Rows, r => r.CapacityRatio ?? -1),

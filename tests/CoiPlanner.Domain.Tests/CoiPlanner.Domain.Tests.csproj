@@ -39,6 +39,11 @@
     <None Include="../../samples/*.json" Link="Samples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- 英文名稱對照表（遊戲 id → 名稱），測試它的格式與完整度 -->
+  <ItemGroup>
+    <None Include="../../Resources/names.*.json" Link="Resources/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- 測試專用的虛構資料，數值固定，不會被網站載入 -->
   <ItemGroup>
     <None Update="Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
