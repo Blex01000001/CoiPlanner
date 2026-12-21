@@ -1250,3 +1250,20 @@
     cursor: pointer;
 }
 .res-lang:hover { color: #cfe3ff; border-color: #38bdf8; }
+
+/* 工廠摘要：小卡裡的間隙再加大一點（原本太擠）：上下左右留白多一些，小標籤、大數字、說明之間也拉開 */
+.res-summary-cell {
+    padding: 6px 12px 7px;
+}
+
+.res-summary-cell span {
+    margin-bottom: 1px;
+}
+
+.res-summary-cell small {
+    margin-top: 2px;
+}
+
+.res-summary .res-panel-title {
+    margin-bottom: 6px;
+}
