@@ -28,6 +28,10 @@ public sealed class GameNames
 
     public int ProductCount => _products.Count;
 
+    public IReadOnlyDictionary<string, string> Machines => _machines;
+
+    public IReadOnlyDictionary<string, string> Recipes => _recipes;
+
     public string? Product(string productId) => _products.GetValueOrDefault(productId);
 
     public string? Machine(string machineId) => _machines.GetValueOrDefault(machineId);

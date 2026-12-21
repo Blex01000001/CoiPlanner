@@ -18,6 +18,7 @@
     <EmbeddedResource Include="Data/*.json" LogicalName="Data/%(Filename)%(Extension)" />
     <!-- 名稱對照表（遊戲 id → 名稱，給介面語言用）；不放在 Data/ 底下，免得被當成遊戲資料載入 -->
     <EmbeddedResource Include="Resources/names.en.json" LogicalName="Names/en.json" />
+    <EmbeddedResource Include="Resources/names.zh.json" LogicalName="Names/zh.json" />
   </ItemGroup>
 
   <ItemGroup>
