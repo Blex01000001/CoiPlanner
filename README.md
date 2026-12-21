@@ -1,52 +1,129 @@
-# CoiPlanner：Captain of Industry 產線規劃工具
+# CoiPlanner
 
-用 Blazor WebAssembly 做的靜態網頁「規劃與模擬」控制台。不連線遊戲，物品、配方與機器資料來自 `Data/*.json`，產線由使用者在 ComfyUI 風格的節點編輯器中自行規劃。
+A production planning and monitoring toolkit for [Captain of Industry](https://www.captain-of-industry.com/), built as a static Blazor WebAssembly site (.NET 8 + MudBlazor). There is no server: everything runs in the browser.
 
-## 技術
-- .NET 8、Blazor WebAssembly 獨立版（靜態網站，沒有伺服器）、MudBlazor 9
-- 節點編輯器：[@comfyorg/litegraph](https://www.npmjs.com/package/@comfyorg/litegraph) 0.17.2（MIT，放在 `wwwroot/lib/litegraph/`）
-- 計算邏輯在 `Domain/`（不依賴 UI），測試在 `tests/CoiPlanner.Domain.Tests`（xUnit）
+It has five pages. The headline feature is the **Resource Dashboard**, a live, read-only view of a running game. The other four pages work offline from the game data in `Data/*.json`.
 
-## 執行
-```bash
-dotnet run --project CoiPlanner.csproj    # 開發伺服器，只負責提供靜態檔案
+| Page | Route | What it does |
+|---|---|---|
+| Production planner | `/` (`/planner`) | ComfyUI-style node editor with a step-by-step simulation |
+| Data browser | `/data` | Products, recipes, machines and transports |
+| Recipe cost | `/cost` | Compare every recipe that produces an item, expanded down to raw materials |
+| Machine relation graph | `/graph` | Free-form graph of machines and warehouses |
+| **Resource dashboard** | `/resources` | Live dashboard fed by the game's built-in local Web API |
+
+---
+
+## Resource Dashboard
+
+The dashboard (`/resources`) reads your running game through the Web API that Captain of Industry ships with, and shows stock, flows, trade and alarms on one screen. It is laid out like the game's own dashboard, in a dark theme, and is designed to fill a **1920×1080 full-screen window without scrolling** (below 1100 px wide it falls back to a single scrollable column).
+
+**It is strictly read-only.** The page only sends `GET /api/v1/*` requests and never calls `POST /command`.
+
+### Connecting to the game
+
+In the game console, run:
+
 ```
-```bash
-dotnet test                               # 單元測試（Domain）
-node tests/e2e/smoke.cjs                  # 瀏覽器冒煙測試（先 dotnet build）
+web_api_start isPersistent:true allowOtherOrigins:true
 ```
-改了 `Data/*.json` 要重新建置（資料在建置時編進組件）。
 
-## 部署（GitHub Pages）
-- 推到 `feature/domain-model`（預設分支）時，`.github/workflows/deploy.yml` 會跑測試、發佈並部署到 `https://<帳號>.github.io/CoiPlanner/`。
-- 第一次使用：儲存庫 Settings → Pages → Build and deployment → Source 選「GitHub Actions」。
-- 發佈檔案的整理（子路徑、版本號、`404.html`、`.nojekyll`）在 `scripts/prepare-pages.cjs`。
+- Do **not** add `allowOtherOriginsPost`; the dashboard never writes to the game.
+- `allowOtherOrigins:true` is needed because the site (for example on GitHub Pages) is a different origin from the game's local server. Your browser may ask for permission to access the local network.
+- The default address is `http://127.0.0.1:3073`. If the game uses another port, set `coiplanner.gameApiBase` in the browser's `localStorage`.
+- If the game cannot be reached, the page shows "not connected" and retries at 3, 6, 12, then 30 second intervals.
 
-## 專案結構
-| 路徑 | 內容 |
+### What you see
+
+**Left column: resource list and storage load**
+- A resource list with three tabs: **Pinned** (from the game), **Custom** (your own picks, stored in the browser) and **All**.
+- Columns: name, stock, net production (last month's output minus consumption, red when negative), a 120-day stock trend sparkline colored by net production, and a capacity bar (yellow above 90%, exact numbers in the tooltip). Click a header to sort.
+- Below it, storage-load rings for pinned resources, with the resource icon and fill percentage inside each ring.
+
+**Center column: four charts**
+- Production and consumption lines
+- Stock history lines
+- Monthly **sources**, stacked by `machine: recipe`
+- Monthly **destinations**, stacked by `machine: recipe` (imports, exports, fuel and construction get their own segments)
+- All four share one time range: 30 days, 180 days, 1, 5 or 10 years (default 1 year, remembered in the browser). The 30-day range uses daily stock data; longer ranges use monthly data. The charts refresh on their own as the game runs and stop refreshing while it is paused.
+
+**Right column: factory overview**
+- A compact 2×2 factory summary: total stock, lifetime production (with last year), storage load, and active products.
+- **Produce / consume (last month)** panel, modeled on the game's order book: a green/red ratio bar on top, then who produces and who consumes the selected resource, with the recipe for each row, a share bar behind it, and a marquee for long names.
+- **Trade treemap** of imports and exports (ECharts). Tile area is the quantity, green is import and red is export, and darker means a bigger change versus the previous period. Each tile shows an icon, a short product code (like the game's `STEE`, `FUEG`, `CONP2`), the quantity and a ▲▼ percentage; small tiles drop the percentage, quantity and code in that order. Choose this month, last month, this year or lifetime. Click a tile to select that resource. A "?" next to the title explains the comparison rules.
+
+**Header: stock alarm ticker**
+- A marquee under the title lists resources that are about to run out. The rule (in `Domain/Services/StockAlerts.cs`): net production negative for each of the last 3 full months and stock falling month over month. Less than 3 months of stock left is **critical**, less than 12 is a **warning**. Alarmed rows blink red in the list (not when the OS asks for reduced motion).
+
+### A note on monthly machine breakdowns
+
+The game API only exposes this month, last month, this year, last year and lifetime. It has no per-month machine detail. To build the monthly source and destination charts, the dashboard saves last month's per-machine breakdown for every product once per game month into the browser's `localStorage` (up to 120 months, discarded when the save game changes).
+
+- Keep the dashboard open during a game month to record that month.
+- Months without a snapshot fall back to the API's category series (marked "(category)" and drawn semi-transparent).
+- Past months cannot be backfilled.
+
+### How polling works
+
+`ResourceStore` polls `game-info` every 3 s and `stats` every 5 s (within the same game tick it does not refetch while the game runs, but it does when paused). A changed `sessionId` drops all caches. The product catalog and recent monthly history refresh once per game month. History and sources for a product are fetched only when you select it, and cached per session and date. The trade treemap data refreshes every 60 s, or immediately when you change its period.
+
+---
+
+## Other pages
+
+- **Production planner** (`/`): place machines and resource sources on a canvas, wire them up, pick a transport tier per connection, and run a step-by-step simulation showing real flow, utilization, status (green running, yellow throttled, red stalled or invalid, blue starting) and a material balance panel. Plans autosave to the browser and can be exported or imported as JSON.
+- **Data browser** (`/data`): browse products, recipes, machines and transports.
+- **Recipe cost** (`/cost`): pick an item and compare every recipe that makes it, expanded to raw materials, with weighted input cost, by-products, and the power, workers and maintenance needed to sustain 1 unit per minute.
+- **Machine relation graph** (`/graph`): add machines (several of the same kind, one recipe each) and single-item warehouses as rounded cards, then draw links between item ports. Saved in the browser and independent from planning and simulation.
+
+All rates are **per minute**. Recipe and throughput numbers come only from `Data/*.json`.
+
+---
+
+## Tech
+
+- .NET 8, Blazor WebAssembly standalone (static site), MudBlazor 9
+- Node editor: [@comfyorg/litegraph](https://www.npmjs.com/package/@comfyorg/litegraph) 0.17.2 (MIT, vendored in `wwwroot/lib/litegraph/`, unmodified)
+- Dashboard charts: ECharts 5.5.1 (vendored in `wwwroot/lib/echarts/`, no CDN)
+- JavaScript only draws; **all calculation lives in C# `Domain/`** (no UI dependency), tested with xUnit
+
+## Running
+
+```bash
+dotnet run --project CoiPlanner.csproj    # dev server (serves static files only)
+dotnet test                               # unit tests (Domain)
+node tests/e2e/smoke.cjs                  # browser smoke test (run dotnet build first)
+```
+
+After changing `Data/*.json`, rebuild: the data is compiled into the assembly.
+
+## Deployment (GitHub Pages)
+
+- Pushing to `feature/domain-model` (the default branch) runs `.github/workflows/deploy.yml`: tests, publish, then deploy to `https://<user>.github.io/CoiPlanner/`.
+- First time: repository Settings → Pages → Build and deployment → Source → **GitHub Actions**.
+- `scripts/prepare-pages.cjs` post-processes the published files (sub-path, version numbers, `404.html`, `.nojekyll`).
+
+## Project structure
+
+| Path | Contents |
 |---|---|
-| `Data/*.json` | 遊戲資料，依用途分檔：物品（`10-products.json`）、運輸方式（`11-transports.json`），機器與配方依產業分檔（`20-mining.json`…`71-electronics.json`）；啟動時全部合併並驗證 |
-| `Domain/Models` | 遊戲資料（GameData、Product、Recipe、Machine、Transport）、規劃檔（ProductionPlan、Node、ResourceSource、Edge）、檢查結果（PlanResult）、模擬參數與狀態（`Simulation.cs`）、配方成本結果（`RecipeCost.cs`） |
-| `Domain/Services` | `GameDataLoader`（載入資料）、`PlanCalculator`（規劃檢查、額定速率、運輸上限）、`ProductionSimulator`（逐步模擬）、`RecipeCostCalculator`（配方成本比較）、`MachineGraphBuilder`（機器關聯圖）、`ProductionPlanSerializer`（規劃存取） |
-| `NAMES.md` | 名稱對照表：同義名稱、名稱相近的不同物品、名稱寫法規則 |
-| `Services/BrowserStorage.cs` | 瀏覽器儲存（自動存檔、配方成本的設定）的讀寫與鍵名 |
-| `Components/Layout/MainLayout.razor` | 共用版面：左側浮動換頁按鈕 |
-| `Components/Pages/Home.razor` | 資料瀏覽（`/data`） |
-| `Components/Pages/Cost.razor` | 配方成本比較（`/cost`，整頁滿版） |
-| `Components/Pages/Resources.razor` | 資源儀表板（`/resources`，整頁滿版）：唯讀連到遊戲內建的本機 Web API（`http://127.0.0.1:3073`，遊戲端要先 `web_api_start isPersistent:true allowOtherOrigins:true`），釘選資源卡片、全部資源表、產品的月產出與消耗圖、日存量圖與來源去向；輪詢與快取在 `Services/ResourceStore.cs`，指標在 `Domain/Services/ResourceMetrics.cs` |
-| `Components/Pages/MachineRelations.razor` | 機器關聯圖（`/graph`，整頁滿版）：機器（可重複加入）與倉庫是圓角矩形卡片（列出輸入與輸出物品），各自選配方，由使用者自己連線並標出傳送的物品，連線互相吸引；圖由 `wwwroot/js/machineGraph.js` 畫 |
-| `Components/Pages/Planner.razor`、`Planner.razor.cs` | 產線規劃頁（節點編輯器）：版面與程式碼 |
-| `Components/Planning/` | 規劃頁的畫面元件：模擬控制列、規劃面板、物料平衡面板 |
-| `scripts/prepare-pages.cjs` | 發佈後整理成 GitHub Pages 內容（子路徑、版本號、404.html） |
-| `scripts/assign-colors.cjs` | 幫還沒有 `color` 的物品自動補上不重複的顏色（新增物品時用） |
-| `.github/workflows/deploy.yml` | 測試、發佈並部署到 GitHub Pages |
-| `wwwroot/js/graphEditor.js`、`wwwroot/js/graphEditor/` | litegraph 包裝（入口與 ES 模組）；只負責畫面，計算一律在 C# |
-| `tests/CoiPlanner.Domain.Tests/` | 單元測試；`Fixtures/` 是測試專用的虛構資料，不會被網站載入 |
-| `tests/e2e/` | 瀏覽器冒煙測試與測試用規劃檔 |
-| `docs/TODO.md` | 目前狀態、待辦、已知問題與限制 |
+| `Data/*.json` | Game data split by purpose: products (`10-products.json`), transports (`11-transports.json`), machines and their recipes per industry (`20-mining.json` … `71-electronics.json`). Merged and validated at startup |
+| `Domain/Models` | Game data, production plan, simulation, recipe cost, and Web API models (`GameApi.cs`) |
+| `Domain/Services` | `GameDataLoader`, `PlanCalculator`, `ProductionSimulator`, `RecipeCostCalculator`, `MachineGraphBuilder`, `ProductionPlanSerializer`; dashboard logic: `ResourceMetrics`, `HistoryRanges`, `MonthlyWho`, `TradeChange`, `StockAlerts`, `ProductCodes` |
+| `Services/` | `GameApiClient` (read-only HTTP client for the game API), `ResourceStore` (polling and caching), `BrowserStorage` (localStorage access and key names) |
+| `Components/Pages/` | `Planner`, `Home` (data browser), `Cost`, `MachineRelations`, `Resources` |
+| `Components/Resources/` | Dashboard parts: `ResourceList`, `AllResourcesTable`, `CustomList`, `StorageGauges`, `HistoryCharts`, `FlowBookPanel`, `TradePanel`, `FactorySummaryPanel`, `AlertTicker`, `StatusBar` |
+| `Components/Planning/` | Planner UI: simulation bar, plan panel, balance panel |
+| `Components/Layout/MainLayout.razor` | Shared layout with the floating page buttons on the left |
+| `wwwroot/js/` | `graphEditor.js` and `graphEditor/` (litegraph wrapper), `machineGraph.js`, `resourceCharts.js` (dashboard ECharts) |
+| `wwwroot/resources.css` | Dashboard dark theme (only affects `/resources`) |
+| `samples/` | Real responses captured from the game's Web API; used by the smoke test and `ResourceMetricsTests` |
+| `tests/CoiPlanner.Domain.Tests/` | xUnit tests; `Fixtures/` holds fictional test data that the site never loads |
+| `tests/e2e/` | Browser smoke test and test plan files |
+| `scripts/` | `prepare-pages.cjs` (Pages post-processing), `assign-colors.cjs` (auto-assign unique item colors) |
+| `NAMES.md` | Name map: aliases, similar-but-different items, naming rules |
+| `docs/TODO.md` | Current status, to-dos, known issues |
 
-## 修改紀錄
-見 `git log`。
+## History and known issues
 
-## 已知限制與待辦
-見 [docs/TODO.md](docs/TODO.md)。
+See `git log` for history and [docs/TODO.md](docs/TODO.md) for known limitations and to-dos.
