@@ -4,22 +4,23 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 @inject BrowserStorage Storage
+@inject Loc L
 @* 右欄下方：進出口樹狀圖。方塊大小是這段期間的進口量或出口量，顏色分進口（綠）與出口（紅），方塊上有資源圖示、名稱與數量；
    進口與出口的方塊混在同一張圖裡，依大小由大到小排（左上最大）。點方塊就選取該資源。
    資料來自 stats 的 producedByImport、consumedByExport（沒有金額）；期間可選本月、上月、今年、累計。
    樹狀圖不需要即時：資料每 60 秒才更新一次（切換期間時馬上更新），畫面才不會一直重排。 *@
 <section class="res-panel res-trade-panel">
-    <h3 class="res-panel-title">進出口 <span>@PeriodLabel</span>
+    <h3 class="res-panel-title">@L["trade.title"] <span>@PeriodLabel</span>
         <span class="res-help" tabindex="0" role="note" aria-label="@HelpText" data-tip="@HelpText">?</span>
     </h3>
     <div class="res-trade-periods">
-        @foreach (var (period, label) in Periods)
+        @foreach (var (period, labelKey) in Periods)
         {
             var p = period;
-            <button type="button" class="@("res-range-btn" + (p == _period ? " res-range-on" : ""))" @onclick="() => SetPeriod(p)">@label</button>
+            <button type="button" class="@("res-range-btn" + (p == _period ? " res-range-on" : ""))" @onclick="() => SetPeriod(p)">@L[labelKey]</button>
         }
-        <span class="res-trade-legend" title="樹狀圖每 60 秒更新一次；再按一次目前的期間會馬上更新"><i class="res-legend-import"></i>進口 @((_snapshot?.ImportTotal ?? 0).ToString("N0")) <i class="res-legend-export"></i>出口 @((_snapshot?.ExportTotal ?? 0).ToString("N0"))
-            <em class="res-trade-updated">更新 @_snapshotAt.ToLocalTime().ToString("HH:mm:ss")</em></span>
+        <span class="res-trade-legend" title="@L["trade.legendTip"]"><i class="res-legend-import"></i>@L["trade.import"] @((_snapshot?.ImportTotal ?? 0).ToString("N0")) <i class="res-legend-export"></i>@L["trade.export"] @((_snapshot?.ExportTotal ?? 0).ToString("N0"))
+            <em class="res-trade-updated">@L.Format("trade.updated", _snapshotAt.ToLocalTime().ToString("HH:mm:ss"))</em></span>
     </div>
     <div class="res-chart res-trade-chart" @ref="_chartEl"></div>
 </section>
@@ -28,9 +29,10 @@
     /// <summary>樹狀圖資料的更新間隔：stats 每 5 秒更新，但方塊每次更新都會重新排列，所以這張圖只每 60 秒取一次新資料（切換期間或第一次顯示時馬上更新）。</summary>
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(60);
 
-    private static readonly (int Period, string Label)[] Periods =
+    // 期間與按鈕文字的鍵（UiStrings）
+    private static readonly (int Period, string LabelKey)[] Periods =
     [
-        (ProductStats.ThisMonth, "本月"), (ProductStats.LastMonth, "上月"), (ProductStats.ThisYear, "今年"), (ProductStats.Lifetime, "累計"),
+        (ProductStats.ThisMonth, "period.thisMonth"), (ProductStats.LastMonth, "period.lastMonth"), (ProductStats.ThisYear, "period.thisYear"), (ProductStats.Lifetime, "period.lifetime"),
     ];
 
     private static readonly string ScriptVersion = AssetVersion.Current;
@@ -56,21 +58,18 @@
 
     // 說明文字（標題旁的「?」提示）：顏色與百分比的意思、這個期間和誰比、數量的單位
     private string HelpText =>
-        "方塊大小＝數量，進口與出口混在一起由大到小排。\n" +
-        "綠色進口、紅色出口；顏色越深，和上一期比的變化越大（▲增加、▼減少，百分比在方塊上）。\n" +
-        ComparisonNote + "\n" +
-        "方塊上是產品的英文縮寫（滑鼠移上去看全名）；太小的方塊省略圖示。數量不分單位直接相加；遊戲沒有提供金額。";
+        L["trade.help1"] + "\n" + L["trade.help2"] + "\n" + ComparisonNote + "\n" + L["trade.help3"];
 
     // 每個期間和誰比：本月、今年還沒過完，上一期按已過的比例縮小；累計沒有上一期，顏色固定、不顯示百分比
     private string ComparisonNote => _period switch
     {
-        ProductStats.ThisMonth => "本月和上月同期（按已過的天數換算）比。",
-        ProductStats.LastMonth => "上月和再上個月比。",
-        ProductStats.ThisYear => "今年和去年同期（按已過的時間換算）比。",
-        _ => "累計沒有上一期，不比較。",
+        ProductStats.ThisMonth => L["trade.cmpThisMonth"],
+        ProductStats.LastMonth => L["trade.cmpLastMonth"],
+        ProductStats.ThisYear => L["trade.cmpThisYear"],
+        _ => L["trade.cmpLifetime"],
     };
 
-    private string PeriodLabel => Periods.First(p => p.Period == _period).Label;
+    private string PeriodLabel => L[Periods.First(p => p.Period == _period).LabelKey];
 
     // 期間存在瀏覽器：離開頁面再回來、整頁重新畫過，都還是你選的期間（不會跳回「上月」）
     protected override async Task OnInitializedAsync()
@@ -101,7 +100,7 @@
         var imports = ResourceMetrics.Imports(Rows, _period, date);
         var exports = ResourceMetrics.Exports(Rows, _period, date);
         Tile ToTile(ResourceMetrics.TradeLine l, string kind) =>
-            new(l.Row.Id, l.Row.Name, ProductCodes.Abbreviate(l.Row.Id), l.Quantity, Store.IconUrl(l.Row.Id), kind, l.Change.Kind.ToString().ToLowerInvariant(), l.Change.Ratio);
+            new(l.Row.Id, L.ItemName(l.Row.Id, l.Row.Name), ProductCodes.Abbreviate(l.Row.Id), l.Quantity, Store.IconUrl(l.Row.Id), kind, l.Change.Kind.ToString().ToLowerInvariant(), l.Change.Ratio);
         var tiles = imports.Select(l => ToTile(l, "import"))
             .Concat(exports.Select(l => ToTile(l, "export")))
             .OrderByDescending(t => t.value)
@@ -122,7 +121,8 @@
         if (_chart is null || _snapshot is null || ReferenceEquals(_snapshot, _drawn))
             return;
         _drawn = _snapshot;
-        await _chart.InvokeVoidAsync("showTrade", new { items = _snapshot.Tiles }, _self);
+        var text = new { import = L["trade.import"], export = L["trade.export"], vsPrevious = L["trade.vsPrevious"], @new = L["trade.new"], empty = L["trade.empty"] };
+        await _chart.InvokeVoidAsync("showTrade", new { items = _snapshot.Tiles, text }, _self);
     }
 
     /// <summary>JS：點了樹狀圖的一個方塊。</summary>

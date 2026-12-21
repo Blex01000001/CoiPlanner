@@ -33,6 +33,9 @@ public static class StorageKeys
     /// <summary>資源儀表板：圖表選的時間範圍（<c>HistoryRange</c> 的名稱）。</summary>
     public const string ResourceRange = "coiplanner.resourceRange";
 
+    /// <summary>介面語言（<c>Language</c> 的名稱：English／Chinese；沒有時是英文）。</summary>
+    public const string Language = "coiplanner.language";
+
     /// <summary>資源儀表板：遊戲 Web API 的位址（預設 http://127.0.0.1:3073；web_api_start 用了別的埠時才需要）。</summary>
     public const string GameApiBase = "coiplanner.gameApiBase";
 }

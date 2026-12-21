@@ -1,15 +1,16 @@
 @using CoiPlanner.Domain.Services
 @using CoiPlanner.Services
+@inject Loc L
 @* 「釘選」與「全部」共用的清單：欄位一樣（圖示、名稱、存量、淨產量、容量），點欄位標題排序，點一列就選取它。
    淨產量是上月產出減消耗，負值標紅；容量是倉庫內數量占倉庫容量，超過 90% 標黃。 *@
 <div class="@("res-list" + (OnRemove.HasDelegate ? " res-list-removable" : ""))">
     <div class="res-list-head">
         <span></span>
-        <button type="button" @onclick="() => SortBy(SortKey.Name)">@Head("名稱", SortKey.Name)</button>
-        <button type="button" class="res-num" @onclick="() => SortBy(SortKey.Quantity)">@Head("存量", SortKey.Quantity)</button>
-        <button type="button" class="res-num" @onclick="() => SortBy(SortKey.Net)">@Head("淨產量", SortKey.Net)</button>
-        <span class="res-trend-head">@(ResourceStore.TrendDays)天庫存</span>
-        <button type="button" @onclick="() => SortBy(SortKey.Capacity)">@Head("容量", SortKey.Capacity)</button>
+        <button type="button" @onclick="() => SortBy(SortKey.Name)">@Head(L["col.name"], SortKey.Name)</button>
+        <button type="button" class="res-num" @onclick="() => SortBy(SortKey.Quantity)">@Head(L["col.stock"], SortKey.Quantity)</button>
+        <button type="button" class="res-num" @onclick="() => SortBy(SortKey.Net)">@Head(L["col.net"], SortKey.Net)</button>
+        <span class="res-trend-head">@L.Format("col.trend", ResourceStore.TrendDays)</span>
+        <button type="button" @onclick="() => SortBy(SortKey.Capacity)">@Head(L["col.capacity"], SortKey.Capacity)</button>
         @if (OnRemove.HasDelegate)
         {
             <span></span>
@@ -21,7 +22,7 @@
             var r = row;
             <div class="@("res-item" + (r.Id == SelectedId ? " res-selected" : "") + AlertClass(r.Id))" title="@AlertTitle(r.Id)" @onclick="() => OnSelect.InvokeAsync(r.Id)">
                 <img class="res-icon" src="@Store.IconUrl(r.Id)" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />
-                <span class="res-item-name" title="@r.Name">@r.Name@(r.IsUnlocked ? "" : "（未解鎖）")</span>
+                <span class="res-item-name" title="@L.ItemName(r.Id, r.Name)">@L.ItemName(r.Id, r.Name)@(r.IsUnlocked ? "" : L["list.locked"])</span>
                 <span class="res-num">@r.Quantity.ToString("N0")</span>
                 <span class="@("res-num " + (r.IsNetNegative ? "res-bad-text" : r.NetLastMonth > 0 ? "res-good-text" : "res-dim"))">@(r.NetLastMonth > 0 ? "▲" : r.NetLastMonth < 0 ? "▼" : "")@Math.Abs(r.NetLastMonth).ToString("N0")</span>
                 @* 120 天庫存的趨勢線：沒有座標軸，顏色跟淨產量（負紅、正綠、0 灰） *@
@@ -32,7 +33,7 @@
                     }
                 </svg>
                 @* 容量只用長條表示（數字在滑鼠提示裡）；超過 90% 轉黃 *@
-                <span class="res-fill" title="@(r.CapacityRatio is { } ratio ? $"{ratio:P0}（{r.Stored:N0} / {r.StorageCapacity:N0}）" : "沒有倉庫")">
+                <span class="res-fill" title="@(r.CapacityRatio is { } ratio ? $"{ratio:P0}（{r.Stored:N0} / {r.StorageCapacity:N0}）" : L["list.noWarehouse"])">
                     @if (r.CapacityRatio is { } fill)
                     {
                         <i class="@(r.IsNearFull ? "res-fill-hot" : "")" style="width:@Math.Clamp(fill * 100, 0, 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%"></i>
@@ -40,13 +41,13 @@
                 </span>
                 @if (OnRemove.HasDelegate)
                 {
-                    <button type="button" class="res-remove" title="從自選移除" aria-label="從自選移除" @onclick="() => OnRemove.InvokeAsync(r.Id)" @onclick:stopPropagation="true">✕</button>
+                    <button type="button" class="res-remove" title="@L["list.remove"]" aria-label="@L["list.remove"]" @onclick="() => OnRemove.InvokeAsync(r.Id)" @onclick:stopPropagation="true">✕</button>
                 }
             </div>
         }
         @if (Rows.Count == 0)
         {
-            <div class="res-empty">@EmptyText</div>
+            <div class="res-empty">@(EmptyText ?? L["list.empty"])</div>
         }
     </div>
 </div>
@@ -63,7 +64,7 @@
 
     /// <summary>有存量警報的產品（id → 警報）：那一列用紅底閃爍（老派警報風格），危急閃得比較快。</summary>
     [Parameter] public IReadOnlyDictionary<string, StockAlert>? Alerts { get; set; }
-    [Parameter] public string EmptyText { get; set; } = "沒有符合的產品。";
+    [Parameter] public string? EmptyText { get; set; }
 
     /// <summary>一開始依存量由大到小；釘選清單則是遊戲裡的釘選順序（不排序）。</summary>
     [Parameter] public bool InitialSortByQuantity { get; set; }
@@ -78,7 +79,7 @@
 
     private string? AlertTitle(string id) =>
         Alerts is not null && Alerts.TryGetValue(id, out var a)
-            ? $"{(a.Level == AlertLevel.Critical ? "危急" : "警告")}：存量連續下降、淨產量連續為負，剩約 {a.MonthsLeft:N1} 個月"
+            ? L.Format("alert.rowTip", a.Level == AlertLevel.Critical ? L["alert.critical"] : L["alert.warning"], a.MonthsLeft.ToString("N1"))
             : null;
 
     private SortKey _key;

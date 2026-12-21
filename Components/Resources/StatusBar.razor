@@ -1,38 +1,39 @@
 @using CoiPlanner.Services
+@inject Loc L
 @* 頂部狀態列（仿遊戲官方儀表板的標頭）：遊戲日期、tick、速度、運行狀態、連線狀態與場次 id。
    沒連上時說明怎麼開 Web API，並自動重試（間隔由 ResourceStore 決定）。 *@
 <header class="res-header">
     <div class="res-brand"><MudIcon Icon="@Icons.Material.Filled.Inventory2" Class="res-brand-icon" />RESOURCE DASHBOARD</div>
-    <div class="res-stat"><span>遊戲日期</span><b>@(Store.Game?.Date ?? "—")</b></div>
+    <div class="res-stat"><span>@L["status.date"]</span><b>@(Store.Game?.Date ?? "—")</b></div>
     <div class="res-stat"><span>TICK</span><b>@(Store.Game?.Tick.ToString("N0") ?? "—")</b></div>
-    <div class="res-stat"><span>速度</span><b>@(Store.Game is { } g ? $"▶ ×{g.Speed:0.##}" : "—")</b></div>
+    <div class="res-stat"><span>@L["status.speed"]</span><b>@(Store.Game is { } g ? $"▶ ×{g.Speed:0.##}" : "—")</b></div>
     <div class="res-stat">
-        <span>工廠</span>
+        <span>@L["status.factory"]</span>
         @if (Store.Game is null)
         {
             <b>—</b>
         }
         else if (Store.Game.IsPaused)
         {
-            <b class="res-warn-text">暫停中</b>
+            <b class="res-warn-text">@L["status.paused"]</b>
         }
         else
         {
-            <b class="res-good-text">運行中</b>
+            <b class="res-good-text">@L["status.running"]</b>
         }
     </div>
     <div class="res-stat">
-        <span>連線</span>
+        <span>@L["status.connection"]</span>
         @switch (Store.State)
         {
             case ConnectionState.Connected:
-                <b class="res-good-text">已連線</b>
+                <b class="res-good-text">@L["status.connected"]</b>
                 break;
             case ConnectionState.Connecting:
-                <b>連線中…</b>
+                <b>@L["status.connecting"]</b>
                 break;
             default:
-                <b class="res-bad-text">未連線</b>
+                <b class="res-bad-text">@L["status.disconnected"]</b>
                 break;
         }
     </div>
@@ -44,26 +45,31 @@
         }
         @if (Store.Server is { OtherOrigins: "getAndPost" })
         {
-            <div class="res-warn-text" title="遊戲目前允許其他網頁送指令；這個頁面只需要讀取">其他網頁可送指令</div>
+            <div class="res-warn-text" title="@L["status.postOriginsTip"]">@L["status.postOrigins"]</div>
         }
     </div>
+    <button type="button" class="res-lang" title="@L["lang.switchTip"]" @onclick="ToggleLanguage">@L["lang.switch"]</button>
 </header>
 
 @if (Store.State == ConnectionState.Disconnected)
 {
     <div class="res-alert">
-        <b>@Store.LastError，自動重試中。</b>
-        請先開啟 Captain of Industry 並載入遊戲。這個頁面是從網站（不是遊戲本身）讀取遊戲資料，需要在遊戲的主控台執行：
+        <b>@L.Format("status.retrying", ErrorText(Store.LastError))</b>
+        @L["status.help1"]
         <code class="res-code">web_api_stop</code>
         <code class="res-code">web_api_start isPersistent:true allowOtherOrigins:true</code>
-        只讀取，不需要也不要加 <code>allowOtherOriginsPost</code>。連線位址 @Store.ApiBaseUrl；開 <code>/api/v1/server-info</code>，<code>otherOrigins</code> 要是 <code>get</code>。
+        @L["status.help2"]<code>allowOtherOriginsPost</code>@L.Format("status.help3", Store.ApiBaseUrl)<code>/api/v1/server-info</code>@L["status.help4"]<code>otherOrigins</code>@L["status.help5"]<code>get</code>.
     </div>
 }
 else if (Store.LastError is { } error)
 {
-    <div class="res-alert">資料更新失敗：@error</div>
+    <div class="res-alert">@L.Format("status.updateFailed", ErrorText(error))</div>
 }
 
 @code {
     [Parameter, EditorRequired] public ResourceStore Store { get; set; } = null!;
+
+    private string ErrorText(StoreError? error) => error is null ? "" : error.Detail is { } d ? L.Format(error.Key, d) : L[error.Key];
+
+    private Task ToggleLanguage() => L.SetAsync(L.IsChinese ? Language.English : Language.Chinese);
 }

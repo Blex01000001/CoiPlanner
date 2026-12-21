@@ -58,7 +58,7 @@ async function main() {
             await page.click('.app-nav [aria-label="產線規劃"]');
             await page.waitForSelector(".planner canvas");
             assertEqual(await page.title(), "產線規劃 - CoiPlanner", "產線規劃的頁籤標題");
-            assertEqual(await page.locator(".app-nav button, .app-nav a").count(), 4, "左側按鈕數量");
+            assertEqual(await page.locator(".app-nav button, .app-nav a").count(), 5, "左側按鈕數量");
         });
 
         await step("頁籤圖示：favicon.svg、PNG 與 apple-touch-icon 都能載入", async () => {
@@ -463,6 +463,8 @@ async function main() {
 
         await step("資源儀表板：用 samples/ 的實際回傳假裝遊戲 API；狀態列、釘選清單與工廠摘要、全部資源表（搜尋、只看負值、顯示未解鎖）、點選產品出圖表與來源", async () => {
             await mockGameApi(page);
+            // 預設是英文；這個步驟的斷言是中文，先切到中文（英文預設與切換在後面的「介面語言」步驟檢查）
+            await page.evaluate(() => localStorage.setItem("coiplanner.language", "Chinese"));
             await page.click('.app-nav [aria-label="資源儀表板"]');
             const root = page.locator(".res-page");
             await root.waitFor();
@@ -574,12 +576,43 @@ async function main() {
             const before = errors.length;
             await page.unroute("http://127.0.0.1:3073/**");
             await page.route("http://127.0.0.1:3073/**", route => route.abort());
+            await page.evaluate(() => localStorage.setItem("coiplanner.language", "Chinese"));
             await page.click('.app-nav [aria-label="產線規劃"]');
             await page.click('.app-nav [aria-label="資源儀表板"]');
             await page.locator(".res-page").getByText("未連線").waitFor();
             assert((await page.locator(".res-page").innerText()).includes("web_api_start isPersistent:true allowOtherOrigins:true"), "要提示怎麼開 Web API");
             await page.unroute("http://127.0.0.1:3073/**");
             errors.length = before;   // 連線被拒絕時瀏覽器主控台一定會有錯誤，這是預期的
+            await page.click('.app-nav [aria-label="產線規劃"]');
+            await page.waitForSelector(".planner canvas");
+        });
+
+        await step("資源儀表板：介面語言預設英文，標題列最右邊的按鈕切換中文／英文並記在瀏覽器，圖表也跟著換", async () => {
+            await mockGameApi(page);
+            await page.evaluate(() => localStorage.removeItem("coiplanner.language"));
+            await page.goto(BASE);   // 重新載入：語言服務重新從瀏覽器讀取（沒有存 → 預設英文）
+            await page.waitForSelector(".planner canvas");
+            await page.click('.app-nav [aria-label="資源儀表板"]');
+            const root = page.locator(".res-page");
+            await root.waitFor();
+            await page.waitForSelector(".res-item");
+            assertEqual(await page.title(), "Resource Dashboard - CoiPlanner", "預設英文的頁籤標題");
+            const header = await root.locator(".res-header").innerText();
+            assert(header.includes("Game date") && header.includes("Paused"), "狀態列預設英文：" + header);
+            assert((await page.locator(".res-tab-pinned").innerText()).includes("Pinned"), "分頁預設英文");
+            assert((await page.locator(".res-summary").innerText()).includes("Units in stock"), "工廠摘要預設英文");
+            const lang = root.locator(".res-header .res-lang");
+            assertEqual((await lang.innerText()).trim(), "中文", "按鈕顯示要切換成的語言");
+            assertEqual(await lang.evaluate(el => el.nextElementSibling === null), true, "按鈕在標題列最右邊");
+            await page.waitForSelector(".res-chart canvas");
+            await lang.click();
+            await page.locator(".res-header", { hasText: "遊戲日期" }).waitFor();
+            assertEqual(await page.evaluate(() => localStorage.getItem("coiplanner.language")), "Chinese", "語言存在瀏覽器");
+            assertEqual(await page.title(), "資源儀表板 - CoiPlanner", "切換後頁籤標題");
+            await page.waitForSelector(".res-chart canvas");
+            assertEqual((await lang.innerText()).trim(), "English", "中文時按鈕顯示 English");
+            await root.locator(".res-header .res-lang").click();
+            await page.locator(".res-header", { hasText: "Game date" }).waitFor();
             await page.click('.app-nav [aria-label="產線規劃"]');
             await page.waitForSelector(".planner canvas");
         });

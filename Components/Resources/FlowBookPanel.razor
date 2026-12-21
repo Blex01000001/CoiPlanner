@@ -4,13 +4,14 @@
 @implements IAsyncDisposable
 @inject ResourceStore Store
 @inject IJSRuntime JS
+@inject Loc L
 @* 右欄中間的「產出 / 消耗（上月）」橫向長條面板（仿遊戲官方的 Order Book）：
    上面一條橫向長條，綠色是產出占比、紅色是消耗占比；下面左欄「產出」、右欄「消耗」，各列出誰（機器與配方、燃料、進口、出口…）和上月的數量，
    大的在前；每一列的底色就是百分比長條：填滿的寬度是這一列占產出（或消耗）總量的比例，產出列綠色、消耗列紅色。資料是選取資源上月的來源與去向（period=lastMonth，每個遊戲月才重抓）。 *@
 <section class="res-panel res-flowbook" @ref="_root">
     <h3 class="res-panel-title">
         <img class="res-title-icon" src="@Store.IconUrl(ProductId)" alt="" onerror="this.style.display='none'" />
-        產出 / 消耗 <span>上月 · @Name</span>
+        @L["flow.title"] <span>@L.Format("flow.sub", Name)</span>
     </h3>
 
     @if (_error is not null)
@@ -19,24 +20,24 @@
     }
     else if (_who is null)
     {
-        <div class="res-empty">讀取中…</div>
+        <div class="res-empty">@L["page.loading"]</div>
     }
     else
     {
         <div class="res-flow-ratio">
             <b class="res-good-text">@ProducedShare.ToString("0.0")%</b>
-            <div class="res-flow-bar" title="產出 @ProducedTotal.ToString("N0")　消耗 @ConsumedTotal.ToString("N0")">
+            <div class="res-flow-bar" title="@L.Format("flow.barTip", ProducedTotal.ToString("N0"), ConsumedTotal.ToString("N0"))">
                 <i class="res-flow-good" style="width:@ProducedShareCss%"></i><i class="res-flow-bad"></i>
             </div>
             <b class="res-bad-text">@ConsumedShare.ToString("0.0")%</b>
         </div>
         <div class="res-flow-columns">
             <div class="res-flow-col">
-                <div class="res-flow-head res-good-text"><span>產出 ▲</span><b>@ProducedTotal.ToString("N0")</b></div>
+                <div class="res-flow-head res-good-text"><span>@L["flow.produced"]</span><b>@ProducedTotal.ToString("N0")</b></div>
                 <div class="res-scroll">@Rows(_who.Where(w => w.Produced > 0).OrderByDescending(w => w.Produced).ToList(), true)</div>
             </div>
             <div class="res-flow-col">
-                <div class="res-flow-head res-bad-text"><span>消耗 ▼</span><b>@ConsumedTotal.ToString("N0")</b></div>
+                <div class="res-flow-head res-bad-text"><span>@L["flow.consumed"]</span><b>@ConsumedTotal.ToString("N0")</b></div>
                 <div class="res-scroll">@Rows(_who.Where(w => w.Consumed > 0).OrderByDescending(w => w.Consumed).ToList(), false)</div>
             </div>
         </div>
@@ -92,7 +93,7 @@
         }
         catch (Exception e) when (e is HttpRequestException or TimeoutException or GameApiException or System.Text.Json.JsonException)
         {
-            _error = "讀不到上月的產出與消耗，下次更新時再試。";
+            _error = L["flow.error"];
             _loadedKey = null;
         }
     }
@@ -109,20 +110,20 @@
     {
         if (rows.Count == 0)
         {
-            <div class="res-empty">沒有</div>
+            <div class="res-empty">@L["flow.none"]</div>
             return;
         }
         foreach (var w in rows)
         {
             var isRecipe = w.Label.Contains('：');
-            var machine = isRecipe ? w.Label.Split('：')[0] : w.Label;
+            var machine = isRecipe ? w.Label.Split('：')[0] : L.Who(w.Label);
             var recipe = isRecipe ? w.Label[(w.Label.IndexOf('：') + 1)..] : "";
             var quantity = produced ? w.Produced : w.Consumed;
             var total = produced ? ProducedTotal : ConsumedTotal;
             var share = total > 0 ? Math.Min(quantity / total * 100, 100) : 0;
             <div class="@("res-flow-row " + (produced ? "res-flow-row-good" : "res-flow-row-bad"))"
                  style="--share:@share.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"
-                 title="@($"{w.Label}：占{(produced ? "產出" : "消耗")} {share:0.0}%")">
+                 title="@L.Format(produced ? "flow.shareProduced" : "flow.shareConsumed", L.Who(w.Label), share.ToString("0.0"))">
                 <span class="@("res-flow-name" + (isRecipe ? "" : " res-flow-name-wide"))">@machine</span>
                 @if (isRecipe)
                 {

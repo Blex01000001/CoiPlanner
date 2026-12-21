@@ -31,7 +31,7 @@ public sealed class ResourceStore(GameApiClient api, SourceSnapshotStore snapsho
     public static readonly TimeSpan InProgressRefresh = TimeSpan.FromSeconds(30);
 
     public ConnectionState State { get; private set; } = ConnectionState.Connecting;
-    public string? LastError { get; private set; }
+    public StoreError? LastError { get; private set; }
     public GameInfo? Game { get; private set; }
     public ServerInfo? Server { get; private set; }
 
@@ -212,7 +212,7 @@ public sealed class ResourceStore(GameApiClient api, SourceSnapshotStore snapsho
         }
     }
 
-    private void Disconnect(string reason)
+    private void Disconnect(StoreError reason)
     {
         State = ConnectionState.Disconnected;
         LastError = reason;
@@ -234,12 +234,12 @@ public sealed class ResourceStore(GameApiClient api, SourceSnapshotStore snapsho
         _detailCache.Clear();
     }
 
-    private static string Describe(Exception e) => e switch
+    private static StoreError Describe(Exception e) => e switch
     {
-        TimeoutException t => t.Message,
-        GameApiException g => $"遊戲回了錯誤：{g.Message}",
-        System.Text.Json.JsonException => "遊戲的回應格式不對",
-        _ => "連不上遊戲",
+        TimeoutException => new("err.timeout"),
+        GameApiException g => new("err.game", g.Message),
+        System.Text.Json.JsonException => new("err.format"),
+        _ => new("err.connect"),
     };
 
     /// <summary>"年-月-日" 取到月；格式不對時原樣當鍵。</summary>
@@ -293,3 +293,6 @@ public sealed class ResourceStore(GameApiClient api, SourceSnapshotStore snapsho
         return value;
     }
 }
+
+/// <summary>連線或更新失敗的原因：<see cref="Key"/> 是 <see cref="UiStrings"/> 的鍵（畫面依目前語言翻譯），<see cref="Detail"/> 是遊戲回傳的原文（有的話代入 {0}）。</summary>
+public sealed record StoreError(string Key, string? Detail = null);
