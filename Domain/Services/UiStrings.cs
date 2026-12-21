@@ -71,6 +71,14 @@ public static class UiStrings
         ["custom.addLabel"] = ("Add custom item", "新增自選項目"),
         ["custom.empty"] = ("No custom items yet. Search by name above and click to add.", "還沒有自選項目。用上面的輸入框搜尋名稱，點一下就加入。"),
 
+        // 廢棄物面板
+        ["waste.title"] = ("Waste", "廢棄物"),
+        ["waste.sub"] = ("Last month; ▲ = piling up", "上月；▲＝在累積"),
+        ["waste.empty"] = ("No waste products in the game yet.", "遊戲裡還沒有廢棄物產品。"),
+        ["waste.accumulating"] = ("Produced more than disposed last month: it is piling up", "上月產出比處理多：正在累積"),
+        ["col.produced"] = ("Made", "產出"),
+        ["col.disposed"] = ("Used", "消耗"),
+
         // 倉庫負載、摘要
         ["gauges.title"] = ("Warehouse load", "倉庫負載"),
         ["gauges.sub"] = ("Pinned products", "釘選產品"),

@@ -49,7 +49,9 @@
                         }
                     </div>
                 </section>
-                <StorageGauges Rows="PinnedRows" Store="Store" SelectedId="Selected" OnSelect="Select" />
+                @* 廢棄物面板暫時取代倉庫負載；要換回去就把下面兩行對調註解（StorageGauges 元件原封不動保留） *@
+                <WastePanel Rows="WasteRows" Store="Store" SelectedId="Selected" OnSelect="Select" />
+                @* <StorageGauges Rows="PinnedRows" Store="Store" SelectedId="Selected" OnSelect="Select" /> *@
             </div>
 
             <div class="res-col res-col-center">
@@ -119,6 +121,8 @@
             return Store.PinnedIds.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
         }
     }
+
+    private List<ResourceRow> WasteRows => WasteProducts.Select(_rows);
 
     // 沒有點選過時，預設是第一個釘選的產品，頁面一開始就有圖
     private string? Selected => _selectedId ?? Store.PinnedIds.FirstOrDefault();

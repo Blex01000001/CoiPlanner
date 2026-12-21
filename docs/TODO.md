@@ -44,4 +44,5 @@
 - Windows 保留埠可能改變，HTTPS 開發埠 5443 不保證可用；查法：`netsh interface ipv4 show excludedportrange protocol=tcp`。
 
 ## 想法
+- 資源儀表板左下的廢棄物面板是暫時取代倉庫負載（`StorageGauges` 還在，在 `Resources.razor` 換回即可）；之後可考慮兩個都放，或把廢棄物做成清單分頁。
 - 暫無（新想法先記在這裡，確定要做再升為待辦）。

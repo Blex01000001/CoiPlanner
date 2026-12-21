@@ -193,8 +193,41 @@
     flex: 1 1 0;
 }
 
-.res-gauges {
+.res-gauges, .res-waste {
     flex: none;
+}
+
+/* 廢棄物面板（暫時取代倉庫負載）：一列 20px，高度固定，列數多時在裡面捲動 */
+.res-waste-head, .res-waste-row {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) 58px 52px 52px 62px;
+    align-items: center;
+    gap: 6px;
+    padding: 0 6px;
+}
+
+.res-waste-head {
+    padding-bottom: 2px;
+    border-bottom: 1px solid var(--res-border);
+    font-size: 0.65rem;
+    color: var(--res-dim);
+}
+
+.res-waste-body {
+    height: 176px;
+    overflow-y: auto;
+}
+
+.res-waste-row {
+    min-height: 19px;
+    font-size: 0.72rem;
+    cursor: pointer;
+    border-left: 2px solid transparent;
+    border-bottom: 1px solid rgba(28, 42, 68, 0.35);
+}
+
+.res-waste-row.res-selected {
+    border-left-color: var(--res-accent);
 }
 
 .res-tabs {
