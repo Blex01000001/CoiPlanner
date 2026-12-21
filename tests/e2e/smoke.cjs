@@ -482,7 +482,7 @@ async function main() {
             assert((await page.locator(".res-flowbook").innerText()).includes("產出 ▲"), "右欄有產出／消耗（上月）橫向長條面板");
             await page.waitForSelector(".res-flowbook .res-flow-row");
             assert((await page.locator(".res-flowbook .res-flow-row .res-marquee").count()) >= 0, "有配方的列顯示配方文字（太長會跑馬燈）");
-            assert((await page.locator(".res-gauge").count()) > 0, "要有倉庫負載圓環");
+            assert((await page.locator(".res-waste-row").count()) > 0, "左下要有廢棄物面板（暫時取代倉庫負載）");
             assert(!(await page.locator(".res-list-head").innerText()).includes("可撐"), "釘選清單沒有「可撐」欄");
             assert((await root.locator(".res-brand").innerText()).includes("RESOURCE DASHBOARD"), "左上標題是英文");
             const scrolls = await root.evaluate(e => e.scrollHeight > e.clientHeight + 1);
@@ -516,13 +516,11 @@ async function main() {
             assertEqual(await page.locator(".res-trade-panel .res-note").count(), 0, "說明文字不再直接顯示在面板下方");
             await page.click('.res-trade-panel .res-range-btn:has-text("累計")');
             await page.locator(".res-trade-panel .res-range-on", { hasText: "累計" }).waitFor();
-            // 下面的倉庫負載剛好兩列圓環，其餘高度都給上面的資源清單；圓環裡有資源圖示
-            const [listH, gaugeH] = await page.evaluate(() => [".res-list-panel", ".res-gauges"].map(s => document.querySelector(s).getBoundingClientRect().height));
-            const share = listH / (listH + gaugeH);
-            assert(share >= 0.7, `資源清單應佔左欄 7 成以上高度（倉庫負載只有兩列的高度）：${share.toFixed(2)}`);
-            const gaugeRows = await page.evaluate(() => new Set([...document.querySelectorAll(".res-gauge")].map(e => Math.round(e.getBoundingClientRect().top))).size);
-            assert(gaugeRows <= 2, `倉庫負載的圓環最多兩列：${gaugeRows}`);
-            assert((await page.locator(".res-ring .res-ring-icon").count()) > 0, "倉庫負載圓環要帶資源圖示");
+            // 左下的廢棄物面板高度固定，其餘高度都給上面的資源清單
+            const [listH, wasteH] = await page.evaluate(() => [".res-list-panel", ".res-waste"].map(s => document.querySelector(s).getBoundingClientRect().height));
+            const share = listH / (listH + wasteH);
+            assert(share >= 0.65, `資源清單應佔左欄 6.5 成以上高度：${share.toFixed(2)}`);
+            assert((await page.locator(".res-waste").innerText()).includes("▲"), "廢棄物面板要標出累積中（淨量為正）的項目");
             assertEqual(await page.locator(".res-list-panel .res-panel-title").innerText(), "資源清單", "清單區塊有標題");
 
             // 自選分頁：搜尋並加入、列尾移除，選擇存在瀏覽器
