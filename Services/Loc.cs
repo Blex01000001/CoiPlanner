@@ -8,9 +8,9 @@ public enum Language { English, Chinese }
 /// <summary>
 /// 介面語言（目前只有資源儀表板使用）：<c>L["key"]</c> 取文字、<c>L.Format("key", args)</c> 帶參數。
 /// 預設英文，選擇存在瀏覽器（<see cref="StorageKeys.Language"/>）；字串表在 <see cref="UiStrings"/>。
-/// 物品、機器、配方的名稱不在這裡：它們來自遊戲 API（遊戲目前的語言）；<see cref="ItemName"/> 是之後「物品名稱隨介面切換」的接入點。
+/// 物品名稱：介面是英文時查英文對照表（<see cref="GameNames"/>，id → 名稱），查不到就用遊戲給的名稱；介面是中文時用遊戲給的名稱（目前沒有中文對照表）。
 /// </summary>
-public sealed class Loc(BrowserStorage storage)
+public sealed class Loc(BrowserStorage storage, GameNames englishNames)
 {
     public Language Language { get; private set; } = Language.English;
 
@@ -44,10 +44,20 @@ public sealed class Loc(BrowserStorage storage)
         UiStrings.All.TryGetValue(key, out var s) ? (IsChinese ? s.Zh : s.En) : key;
 
     /// <summary>
-    /// 物品顯示名稱。目前直接用遊戲 API 給的名稱（<paramref name="gameName"/>）；
-    /// 之後做「物品名稱隨介面切換」時，在這裡依 <paramref name="productId"/> 查對照表即可，呼叫端不用改。
+    /// 物品顯示名稱：介面是英文時用英文對照表（遊戲現在是中文也一樣顯示英文）；對照表沒有這個 id（新版遊戲才有的物品）、
+    /// 或介面是中文時，用遊戲 API 給的名稱（<paramref name="gameName"/>）。
     /// </summary>
-    public string ItemName(string productId, string gameName) => gameName;
+    public string ItemName(string productId, string gameName) =>
+        !IsChinese && englishNames.Product(productId) is { } name ? name : gameName;
+
+    /// <summary>
+    /// 搜尋用：名稱含 <paramref name="query"/> 就算符合，不分大小寫；顯示的名稱和遊戲給的名稱都可以搜
+    /// （英文介面搜得到中文遊戲名稱，反過來也是），所以換語言不會讓原本打得出來的字搜不到。
+    /// </summary>
+    public bool NameMatches(string productId, string gameName, string query) =>
+        string.IsNullOrWhiteSpace(query)
+        || ItemName(productId, gameName).Contains(query.Trim(), StringComparison.CurrentCultureIgnoreCase)
+        || gameName.Contains(query.Trim(), StringComparison.CurrentCultureIgnoreCase);
 
     public string Range(HistoryRange range) => this[range switch
     {

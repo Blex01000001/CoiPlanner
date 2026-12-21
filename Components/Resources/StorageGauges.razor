@@ -9,12 +9,12 @@
         {
             var r = row;
             var pct = Math.Min(r.CapacityRatio!.Value, 1) * 100;
-            <div class="@("res-gauge" + (r.Id == SelectedId ? " res-selected" : ""))" @onclick="() => OnSelect.InvokeAsync(r.Id)" title="@($"{r.Name}：{r.Stored:N0} / {r.StorageCapacity:N0}")">
+            <div class="@("res-gauge" + (r.Id == SelectedId ? " res-selected" : ""))" @onclick="() => OnSelect.InvokeAsync(r.Id)" title="@($"{L.ItemName(r.Id, r.Name)}：{r.Stored:N0} / {r.StorageCapacity:N0}")">
                 <div class="@("res-ring" + (r.IsNearFull ? " res-ring-hot" : ""))" style="--pct:@pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%">
                     <img class="res-ring-icon" src="@Store.IconUrl(r.Id)" alt="" loading="lazy" onerror="this.style.display='none'" />
                     <b>@r.CapacityRatio.Value.ToString("P0")</b>
                 </div>
-                <span>@r.Name</span>
+                <span>@L.ItemName(r.Id, r.Name)</span>
             </div>
         }
     </div>

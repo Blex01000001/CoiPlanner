@@ -15,7 +15,7 @@
                 var r = row;
                 <button type="button" class="res-suggest-item" @onclick="() => AddAsync(r.Id)">
                     <img class="res-icon" src="@Store.IconUrl(r.Id)" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />
-                    <span>@r.Name</span>
+                    <span>@L.ItemName(r.Id, r.Name)</span>
                 </button>
             }
         </div>
@@ -51,7 +51,7 @@
     private List<ResourceRow> Suggestions => string.IsNullOrWhiteSpace(_query)
         ? []
         : AllRows.Where(r => r.IsUnlocked && !ChosenIds.Contains(r.Id)
-                             && r.Name.Contains(_query.Trim(), StringComparison.CurrentCultureIgnoreCase))
+                             && L.NameMatches(r.Id, r.Name, _query))
             .Take(8).ToList();
 
     private async Task AddAsync(string id)
