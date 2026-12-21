@@ -498,7 +498,7 @@ async function main() {
             assert((await page.locator(".res-item.res-alarm").count()) >= 2, "警報的資源要在清單裡紅底閃爍");
             assert((await page.locator(".res-item.res-alarm-critical").count()) >= 1, "危急的資源閃得比較快");
             const ticker = await page.locator(".res-ticker").innerText();
-            assert(ticker.includes("存量警報") && ticker.includes("危急") && ticker.includes("警告"), "跑馬燈要播報危急與警告：" + ticker);
+            assert(ticker.includes("危急") && ticker.includes("警告"), "跑馬燈要播報危急與警告：" + ticker);
             // 最下面的資訊橫條：連線、遊戲日期、存檔、速度、上次更新與現實時間（靠右、24 小時制）
             const footer = await page.locator(".res-footer").innerText();
             assert(footer.includes("已連線") && footer.includes("1852-7-6") && footer.includes("暫停中") && footer.includes("上次更新"), "資訊橫條內容：" + footer);

@@ -85,11 +85,14 @@ public static class UiStrings
         ["summary.activeNote"] = ("Produced or consumed last month, of {0} unlocked", "已解鎖 {0} 項中上月有產出或消耗"),
 
         // 警報跑馬燈
-        ["ticker.label"] = ("Stock alerts", "存量警報"),
-        ["ticker.ok"] = ("✔ No stock alerts (no resource has had falling stock and negative net production for 3 months)", "✔ 目前沒有存量警報（最近 3 個月沒有「存量連續下降且淨產量連續為負」的資源）"),
+        ["ticker.label"] = ("Alerts", "警報"),
+        ["ticker.ok"] = ("✔ No stock alerts and no production surges", "✔ 目前沒有存量警報，也沒有產量突增"),
         ["ticker.critical"] = ("▲ Critical", "▲ 危急"),
         ["ticker.warning"] = ("▲ Warning", "▲ 警告"),
         ["ticker.tip"] = ("{0}: about {1} months left; ▼ is the average monthly net consumption (output minus consumption) over the last 3 months", "{0}：剩約 {1} 個月；▼ 是最近 3 個月平均每月淨消耗（產出減消耗）"),
+        ["ticker.surge"] = ("△ Surge", "△ 突增"),
+        ["ticker.surgeTip"] = ("Production surge: output so far this month is {0}, {2} above the average of {1} per month over the last 3 months (scaled by how much of the month has passed)", "產量突增：本月到目前為止的產出 {0}，比最近 3 個月平均每月 {1}（依本月已過比例換算）多 {2}"),
+        ["ticker.surgeDetail"] = ("output +{0}\u3000this month {1}\u3000avg {2}", "產出 +{0}\u3000本月 {1}\u3000月均 {2}"),
         ["ticker.detail"] = ("about {0} months left\u3000Stock {1}\u3000▼{2}", "剩約 {0} 個月\u3000存量 {1}\u3000▼{2}"),
 
         // 圖表
