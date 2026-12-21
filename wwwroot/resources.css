@@ -134,6 +134,7 @@
     grid-template-columns: minmax(380px, 450px) minmax(0, 1fr) minmax(260px, 540px);
     gap: 10px;
     margin-top: 10px;
+    margin-bottom: 10px;   /* 和最下面的資訊橫條之間留一個間隙 */
     flex: 1;
     min-height: 0;
 }
