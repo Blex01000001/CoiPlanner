@@ -80,8 +80,19 @@
     private bool _dirty;
     private CancellationTokenSource? _cts;
 
-    private static readonly string ScriptVersion =
-        System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(HistoryCharts).Assembly)?.InformationalVersion ?? "dev";
+    private static readonly string ScriptVersion = AssetVersion.Current;
+
+    // 資源、範圍沒變時這個元件的參數不會變，Blazor 不會再呼叫 OnParametersSetAsync；所以自己聽 Store 的更新（每 3 秒一次），
+    // 遊戲日期變了、或遊戲在跑而且距離上次抓超過 30 秒，就重抓（進行中的本月與今天的點才會跟著動）。
+    protected override void OnInitialized() => Store.Changed += OnStoreChanged;
+
+    private void OnStoreChanged() => _ = InvokeAsync(async () =>
+    {
+        var before = _loadedKey;
+        await OnParametersSetAsync();
+        if (_loadedKey != before)
+            StateHasChanged();
+    });
 
     protected override async Task OnInitializedAsync()
     {
@@ -92,7 +103,9 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        var key = $"{ProductId}|{_range}|{Store.Game?.SessionId}|{Store.Game?.Date}";
+        // 遊戲在跑時每 30 秒換一個時段，鍵變了就重抓；暫停時不用（資料不會變）
+        var bucket = Store.Game is { IsPaused: false } ? DateTime.UtcNow.Ticks / ResourceStore.InProgressRefresh.Ticks : 0;
+        var key = $"{ProductId}|{_range}|{Store.Game?.SessionId}|{Store.Game?.Date}|{bucket}";
         if (key == _loadedKey)
             return;
         _loadedKey = key;
@@ -154,6 +167,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        Store.Changed -= OnStoreChanged;
         _cts?.Cancel();
         try
         {

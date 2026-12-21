@@ -1120,3 +1120,70 @@
 .res-flowbook {
     flex-basis: 260px;
 }
+
+/* 產出／消耗面板裡的配方文字：欄位放不下就左右來回捲動（跑馬燈，兩端各停一下），放得下的不動 */
+.res-flow-name {
+    flex: 0 0 5.2em;
+}
+
+.res-flow-name-wide {
+    flex: 1 1 auto;
+}
+
+.res-marquee {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--res-dim);
+    font-size: 0.65rem;
+    white-space: nowrap;
+}
+
+.res-marquee > span {
+    display: inline-block;
+}
+
+.res-marquee-on > span {
+    animation: res-marquee var(--marquee-seconds, 6s) ease-in-out infinite alternate;
+}
+
+@keyframes res-marquee {
+    0%, 15% { transform: translateX(0); }
+    85%, 100% { transform: translateX(var(--marquee-shift, 0)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .res-marquee-on > span {
+        animation: none;
+    }
+}
+
+.res-flow-name {
+    flex: 0 1 auto;
+    max-width: 46%;
+}
+
+.res-flow-name-wide {
+    max-width: none;
+    flex: 1 1 auto;
+}
+
+/* 每一列的底色就是百分比長條：左邊填滿到 --share（這一列占產出或消耗總量的比例），右邊是淡淡的底色 */
+.res-flow-row-good {
+    background: linear-gradient(90deg, rgba(34, 197, 94, 0.38) var(--share, 0%), rgba(34, 197, 94, 0.08) var(--share, 0%));
+}
+
+.res-flow-row-bad {
+    background: linear-gradient(90deg, rgba(239, 68, 68, 0.38) var(--share, 0%), rgba(239, 68, 68, 0.08) var(--share, 0%));
+}
+
+.res-trade-updated {
+    margin-left: auto;
+    color: var(--res-dim);
+    font-size: 0.65rem;
+    font-style: normal;
+}
+
+.res-trade-legend {
+    width: 100%;
+}

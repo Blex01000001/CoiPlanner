@@ -73,7 +73,7 @@ function tileLabel(tile, layout) {
     const cx = x + width / 2;
     const cy = y + height / 2;
     const percent = changeText(tile);
-    const lines = [{ text: tile.code, size: 11, weight: "bold", fill: "#fff", h: 14 }];
+    const lines = [{ text: String(tile.code || tile.name || ""), size: 11, weight: "bold", fill: "#fff", h: 14 }];
     lines.push({ text: Number(tile.value).toLocaleString(), size: 10, weight: "normal", fill: "rgba(255,255,255,0.85)", h: 12 });
     if (percent) lines.push({ text: percent, size: 10, weight: "bold", fill: "#fff", h: 12 });
 
@@ -93,7 +93,7 @@ function tileLabel(tile, layout) {
     const elements = [];
     let top = cy - blockHeight(shown, icon) / 2;
     if (icon) {
-        elements.push({ type: "image", silent: true, z: 10, x: cx - ICON / 2, y: top, style: { image: tile.icon, width: ICON, height: ICON } });
+        if (tile.icon) elements.push({ type: "image", silent: true, z: 10, x: cx - ICON / 2, y: top, style: { image: tile.icon, width: ICON, height: ICON } });
         top += ICON + GAP;
     }
     for (const line of shown) {
@@ -189,6 +189,8 @@ function create(el) {
             chart.on("click", p => { if (p.data && p.data.id && dotnetRef) dotnetRef.invokeMethodAsync("OnTileClicked", p.data.id); });
 
             let placedKey = "";
+            let usedFallback = false;
+            let attempts = 0;
             // 方塊排好版之後（第一次畫、或視窗大小改變重新排版時）把內容擺到每個方塊的正中央
             const place = () => {
               try {
@@ -205,12 +207,34 @@ function create(el) {
                 });
                 if (layoutKey.length === 0) return;   // 還沒排好版，等下一次
                 const key = layoutKey.join(";") + "|" + tiles.map(t => t.id + t.kind + t.value).join(",");
-                if (key === placedKey) return;   // 排版沒變就不要再重畫（避免 finished 事件一直觸發）
+                // 排版沒變、而且內容真的畫上去了就不要再重畫（避免 rendered 事件一直觸發）。
+                // 只看排版沒變是不夠的：內容若在圖表第一次畫完之前就設定，會被那次畫圖蓋掉，之後排版沒變就永遠擺不回去。
+                // 所以還要確認畫面上真的有我們的內容（z=10）；同一個排版最多補擺 5 次，避免無限重畫。
+                const present = elements.length === 0 || chart.getZr().storage.getDisplayList().some(x => x.z === 10);
+                if (key === placedKey && (present || attempts >= 5)) return;
+                attempts = key === placedKey ? attempts + 1 : 1;
                 placedKey = key;
-                chart.setOption({ graphic: { elements } });
+                // 備援文字已經顯示過的話才一併關掉（平常不碰 series，避免重新排版）
+                chart.setOption(usedFallback ? { graphic: { elements }, series: [{ label: { show: false } }] } : { graphic: { elements } });
+                usedFallback = false;
               } catch (e) {
                 console.error("treemap labels", e);
+                useBuiltInLabels();
               }
+            };
+            // 備援：用 ECharts 自己的文字（固定靠方塊上方，但至少看得到縮寫與數量）
+            const useBuiltInLabels = () => {
+                placedKey = "fallback";
+                usedFallback = true;
+                chart.setOption({
+                    graphic: { elements: [] },
+                    series: [{
+                        label: {
+                            show: true, position: "inside", align: "center", verticalAlign: "middle", overflow: "truncate", color: "#fff", fontSize: 11,
+                            formatter: p => p.data && p.data.id ? String(p.data.code || p.data.name) + "\n" + Number(p.value).toLocaleString() : "",
+                        },
+                    }],
+                });
             };
             // 重畫完（含視窗大小改變後重新排版）就檢查一次；排版沒變時 place 什麼都不做
             chart.off("rendered");
@@ -246,13 +270,36 @@ function create(el) {
                 }],
             }, true);
             // 排版在 setOption 時已經完成，下一個畫面就擺內容（rendered 事件也會再檢查一次）
-            if (tiles.length > 0) requestAnimationFrame(place);
+            if (tiles.length > 0) {
+                // 排版在 setOption 時已經同步算好，馬上擺內容（不等動畫畫面：頁面在背景或被遮住時動畫畫面會暫停，內容就一直擺不上去）
+                place();
+                requestAnimationFrame(place);
+                // 1 秒後內容還是沒擺上去（例如瀏覽器暫停了動畫畫面）就用備援，不讓方塊一直是空白
+                setTimeout(() => { if (placedKey === "") useBuiltInLabels(); }, 1000);
+            }
         },
         dispose() {
             observer.disconnect();
             chart.dispose();
         },
     };
+}
+
+// 配方文字比欄位長就讓它來回捲動（跑馬燈）：.res-marquee 是固定寬度、裡面第一個子元素是文字。
+// 算出溢出的寬度，用 CSS 變數交給動畫；放得下的就不捲動。每次畫面更新後呼叫，不重複計算沒變的。
+export function fitMarquees(root) {
+    for (const box of root.querySelectorAll(".res-marquee")) {
+        const inner = box.firstElementChild;
+        if (!inner) continue;
+        const overflow = Math.ceil(inner.scrollWidth - box.clientWidth);
+        if (overflow > 2) {
+            box.style.setProperty("--marquee-shift", -overflow + "px");
+            box.style.setProperty("--marquee-seconds", Math.max(4, overflow / 18 + 2).toFixed(1) + "s");
+            box.classList.add("res-marquee-on");
+        } else {
+            box.classList.remove("res-marquee-on");
+        }
+    }
 }
 
 export function createChart(el) {
