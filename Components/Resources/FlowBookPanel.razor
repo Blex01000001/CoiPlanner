@@ -116,8 +116,8 @@
         foreach (var w in rows)
         {
             var isRecipe = w.Label.Contains('：');
-            var machine = isRecipe ? w.Label.Split('：')[0] : L.Who(w.Label);
-            var recipe = isRecipe ? w.Label[(w.Label.IndexOf('：') + 1)..] : "";
+            var machine = isRecipe ? L.MachineName(w.Label.Split('：')[0]) : L.Who(w.Label);
+            var recipe = isRecipe ? L.RecipeName(w.Label[(w.Label.IndexOf('：') + 1)..]) : "";
             var quantity = produced ? w.Produced : w.Consumed;
             var total = produced ? ProducedTotal : ConsumedTotal;
             var share = total > 0 ? Math.Min(quantity / total * 100, 100) : 0;

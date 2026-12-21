@@ -8,9 +8,9 @@ public enum Language { English, Chinese }
 /// <summary>
 /// 介面語言（目前只有資源儀表板使用）：<c>L["key"]</c> 取文字、<c>L.Format("key", args)</c> 帶參數。
 /// 預設英文，選擇存在瀏覽器（<see cref="StorageKeys.Language"/>）；字串表在 <see cref="UiStrings"/>。
-/// 物品名稱：介面是英文時查英文對照表（<see cref="GameNames"/>，id → 名稱），查不到就用遊戲給的名稱；介面是中文時用遊戲給的名稱（目前沒有中文對照表）。
+/// 物品、機器、配方名稱：依介面語言查對照表（<see cref="NameBook"/>，id → 名稱），查不到就用遊戲給的名稱。
 /// </summary>
-public sealed class Loc(BrowserStorage storage, GameNames englishNames)
+public sealed class Loc(BrowserStorage storage, NameBook names)
 {
     public Language Language { get; private set; } = Language.English;
 
@@ -44,11 +44,16 @@ public sealed class Loc(BrowserStorage storage, GameNames englishNames)
         UiStrings.All.TryGetValue(key, out var s) ? (IsChinese ? s.Zh : s.En) : key;
 
     /// <summary>
-    /// 物品顯示名稱：介面是英文時用英文對照表（遊戲現在是中文也一樣顯示英文）；對照表沒有這個 id（新版遊戲才有的物品）、
-    /// 或介面是中文時，用遊戲 API 給的名稱（<paramref name="gameName"/>）。
+    /// 物品顯示名稱：用目前介面語言的對照表（遊戲現在是別的語言也一樣）；對照表沒有這個 id（新版遊戲才有的物品）時，
+    /// 用遊戲 API 給的名稱（<paramref name="gameName"/>）。
     /// </summary>
-    public string ItemName(string productId, string gameName) =>
-        !IsChinese && englishNames.Product(productId) is { } name ? name : gameName;
+    public string ItemName(string productId, string gameName) => names.Product(productId, IsChinese) ?? gameName;
+
+    /// <summary>機器名稱（遊戲當時語言的名稱）換成介面語言；對照表沒有就原樣。</summary>
+    public string MachineName(string name) => names.Machine(name, IsChinese);
+
+    /// <summary>配方名稱（遊戲當時語言的名稱）換成介面語言；對照表沒有就原樣。</summary>
+    public string RecipeName(string name) => names.Recipe(name, IsChinese);
 
     /// <summary>
     /// 搜尋用：名稱含 <paramref name="query"/> 就算符合，不分大小寫；顯示的名稱和遊戲給的名稱都可以搜
@@ -71,7 +76,7 @@ public sealed class Loc(BrowserStorage storage, GameNames englishNames)
     /// <summary>
     /// 來源／去向的名稱。Domain 用中文名稱當固定的鍵（也存在瀏覽器的快照裡），顯示時才換成目前語言：
     /// 已知的分類查字串表（「建築生產（分類）」會翻成「Buildings (category)」）；
-    /// 其他（機器：配方、實體名稱）是遊戲給的名稱，只把中文冒號換成英文冒號。
+    /// 「機器：配方」把兩段各自換成介面語言的名稱；其他（實體名稱）是遊戲給的名稱。英文介面把中文冒號換成英文冒號。
     /// </summary>
     public string Who(string name)
     {
@@ -80,7 +85,9 @@ public sealed class Loc(BrowserStorage storage, GameNames englishNames)
             return Who(name[..^suffix.Length]) + (IsChinese ? suffix : " " + this["cat.suffix"]);
         if (UiStrings.All.ContainsKey("cat." + name))
             return this["cat." + name];
-        return IsChinese ? name : name.Replace("：", ": ");
+        if (name.IndexOf('：') is var colon and > 0)
+            return MachineName(name[..colon]) + (IsChinese ? "：" : ": ") + RecipeName(name[(colon + 1)..]);
+        return name;
     }
 
     /// <summary>圖表橫軸的日標籤（Domain 產生中文的「今天」「-N 天」）。</summary>
