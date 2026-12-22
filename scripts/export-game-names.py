@@ -7,6 +7,7 @@
 用法：
     python scripts/export-game-names.py              # 預設英文，埠 3073
     python scripts/export-game-names.py en 3073
+    python scripts/export-game-names.py zh 3073     # 遊戲切成繁體中文後
 """
 import json
 import sys
@@ -39,6 +40,11 @@ if language == "en":
     non_ascii = sum(1 for n in products.values() if any(ord(c) > 127 for c in n))
     if non_ascii > len(products) * 0.2:
         sys.exit(f"匯出英文版，但 {non_ascii}/{len(products)} 個名稱不是英文：請先把遊戲的語言切成英文再執行。")
+
+if language.startswith("zh"):
+    cjk = sum(1 for n in products.values() if any("\u4e00" <= c <= "\u9fff" for c in n))
+    if cjk < len(products) * 0.5:
+        sys.exit(f"匯出中文版，但只有 {cjk}/{len(products)} 個名稱是中文：請先把遊戲的語言切成中文再執行。")
 
 result = {
     "language": language,
