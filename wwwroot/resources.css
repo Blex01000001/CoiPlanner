@@ -214,9 +214,9 @@
     color: var(--res-dim);
 }
 
+/* 全部列一次顯示、不出現捲軸；視窗矮時（見下面的 max-height）縮小列高，剩下的高度都給上面的資源清單 */
 .res-waste-body {
-    height: 316px;
-    overflow-y: auto;
+    overflow: hidden;
 }
 
 .res-waste-row {
@@ -229,6 +229,18 @@
 
 .res-waste-row.res-selected {
     border-left-color: var(--res-accent);
+}
+
+@media (min-width: 1101px) and (max-height: 1000px) {
+    .res-waste-row {
+        min-height: 16px;
+        font-size: 0.68rem;
+    }
+
+    .res-waste-row .res-icon {
+        width: 14px;
+        height: 14px;
+    }
 }
 
 .res-tabs {
