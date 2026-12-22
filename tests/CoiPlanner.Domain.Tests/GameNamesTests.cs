@@ -56,4 +56,37 @@ public class GameNamesTests
         Assert.Equal("Iron", names.Product("Product_Iron"));
         Assert.NotNull(names.Machine("CasterT2"));
     }
+
+    [Fact]
+    public void CommittedChineseMap_CoversEveryProductAndIsChinese()
+    {
+        var names = GameNames.FromJson(Read("Resources/names.zh.json"));
+        var recorded = GameApiJson.Parse<ProductListResponse>(Read("Samples/products_locked.json"));
+
+        var missing = recorded.Products.Where(p => names.Product(p.Id) is null).Select(p => p.Id).ToList();
+
+        Assert.True(missing.Count == 0, "中文對照表缺這些產品（遊戲更新後要重新匯出）：" + string.Join(", ", missing));
+        Assert.Equal("鐵", names.Product("Product_Iron"));
+        Assert.NotNull(names.Machine("CasterT2"));
+    }
+
+    [Fact]
+    public void NameBook_TranslatesMachineAndRecipeNames_FromEitherLanguage()
+    {
+        var book = new NameBook(GameNames.FromJson(Read("Resources/names.en.json")), GameNames.FromJson(Read("Resources/names.zh.json")));
+        var en = GameNames.FromJson(Read("Resources/names.en.json"));
+        var zh = GameNames.FromJson(Read("Resources/names.zh.json"));
+
+        Assert.Equal(zh.Machine("CasterT2"), book.Machine(en.Machine("CasterT2")!, chinese: true));
+        Assert.Equal(en.Machine("CasterT2"), book.Machine(zh.Machine("CasterT2")!, chinese: false));
+        Assert.Equal(en.Recipe("IronCasting"), book.Recipe(zh.Recipe("IronCasting")!, chinese: false));
+        Assert.Equal("不在表裡的機器", book.Machine("不在表裡的機器", chinese: false));
+    }
+
+    [Fact]
+    public void NameBook_Empty_ReturnsNamesUnchanged()
+    {
+        Assert.Equal("X", NameBook.Empty.Machine("X", chinese: true));
+        Assert.Null(NameBook.Empty.Product("Product_Iron", chinese: false));
+    }
 }
