@@ -16,9 +16,9 @@
   <!-- 遊戲資料編進組件裡（靜態網站沒有資料夾可以列舉，也不必再多一次網路請求）；改了 Data/*.json 要重新建置 -->
   <ItemGroup>
     <EmbeddedResource Include="Data/*.json" LogicalName="Data/%(Filename)%(Extension)" />
-    <!-- 名稱對照表（遊戲 id → 名稱，給介面語言用）；不放在 Data/ 底下，免得被當成遊戲資料載入 -->
-    <EmbeddedResource Include="Resources/names.en.json" LogicalName="Names/en.json" />
-    <EmbeddedResource Include="Resources/names.zh.json" LogicalName="Names/zh.json" />
+    <!-- 名稱對照表（遊戲 id → 名稱，給介面語言用）；不放在 Data/ 底下，免得被當成遊戲資料載入；檔名帶 .en／.zh，MSBuild 會當成該語言的附屬組件資源，所以一定要 WithCulture="false"，否則不會編進主組件、名稱查不到 -->
+    <EmbeddedResource Include="Resources/names.en.json" LogicalName="Names/en.json" WithCulture="false" />
+    <EmbeddedResource Include="Resources/names.zh.json" LogicalName="Names/zh.json" WithCulture="false" />
   </ItemGroup>
 
   <ItemGroup>
