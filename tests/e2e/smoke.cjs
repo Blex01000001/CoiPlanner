@@ -474,6 +474,15 @@ async function main() {
             assert((await root.locator(".res-header").innerText()).includes("1852-7-6"), "狀態列應顯示遊戲日期");
             assert((await root.locator(".res-header").innerText()).includes("暫停中"), "樣本的遊戲是暫停的");
 
+            // 換頁：儀表板沒有左側整欄的按鈕，改在跑馬燈最左端的 ☰，點開才浮出選單
+            assertEqual(await page.locator(".app-nav").count(), 0, "儀表板不顯示左側換頁欄");
+            assertEqual(await page.locator(".res-ticker .res-nav-btn").count(), 1, "跑馬燈左端要有 ☰");
+            assertEqual(await page.locator(".res-nav-menu").count(), 0, "選單一開始是收起的");
+            await page.click(".res-nav-btn");
+            assertEqual(await page.locator(".res-nav-item").count(), 5, "選單列出五個頁面");
+            await page.click(".res-nav-backdrop", { position: { x: 900, y: 600 } });
+            assertEqual(await page.locator(".res-nav-menu").count(), 0, "點選單外面要收起");
+
             await page.waitForSelector(".res-item");
             assertEqual(await page.locator(".res-item").count(), 13, "釘選清單列數（samples/products_pinned.json）");
             assert((await page.locator(".res-summary").innerText()).includes("庫存總量"), "右上角要有工廠摘要");
@@ -581,13 +590,13 @@ async function main() {
             await page.unroute("http://127.0.0.1:3073/**");
             await page.route("http://127.0.0.1:3073/**", route => route.abort());
             await page.evaluate(() => localStorage.setItem("coiplanner.language", "Chinese"));
-            await page.click('.app-nav [aria-label="產線規劃"]');
+            await goPlannerFromAnywhere(page);
             await page.click('.app-nav [aria-label="資源儀表板"]');
             await page.locator(".res-page").getByText("未連線").waitFor();
             assert((await page.locator(".res-page").innerText()).includes("web_api_start isPersistent:true allowOtherOrigins:true"), "要提示怎麼開 Web API");
             await page.unroute("http://127.0.0.1:3073/**");
             errors.length = before;   // 連線被拒絕時瀏覽器主控台一定會有錯誤，這是預期的
-            await page.click('.app-nav [aria-label="產線規劃"]');
+            await goPlannerFromAnywhere(page);
             await page.waitForSelector(".planner canvas");
         });
 
@@ -617,7 +626,7 @@ async function main() {
             assertEqual((await lang.innerText()).trim(), "English", "中文時按鈕顯示 English");
             await root.locator(".res-header .res-lang").click();
             await page.locator(".res-header", { hasText: "Game date" }).waitFor();
-            await page.click('.app-nav [aria-label="產線規劃"]');
+            await goPlannerFromAnywhere(page);
             await page.waitForSelector(".planner canvas");
         });
 
@@ -830,6 +839,16 @@ async function mockGameApi(p) {
         }
         return route.fulfill({ status: 200, headers, body });
     });
+}
+
+// 從任何頁面回到產線規劃：資源儀表板用 ☰ 選單，其他頁用左側按鈕
+async function goPlannerFromAnywhere(page) {
+    if (await page.locator(".res-nav-btn").count() > 0) {
+        await page.click(".res-nav-btn");
+        await page.locator(".res-nav-item").first().click();
+    } else {
+        await page.click('.app-nav [aria-label="產線規劃"]');
+    }
 }
 
 async function step(name, fn) {

@@ -1,0 +1,24 @@
+@using CoiPlanner.Services
+@inject Loc L
+@inject NavigationManager Navigation
+@* 資源儀表板的換頁選單：跑馬燈最左端的 ☰，點開才浮出各頁連結，不像其他頁佔左側一整欄。
+   用自己畫的選單而不是 MudMenu，深色主題下才不會出現白色彈出選單；點選單外面（透明遮罩）關閉。 *@
+<div class="res-nav">
+    <button type="button" class="res-nav-btn" title="@L["nav.menu"]" aria-label="@L["nav.menu"]" aria-expanded="@_open.ToString().ToLowerInvariant()"
+            @onclick="() => _open = !_open">☰</button>
+    @if (_open)
+    {
+        <div class="res-nav-backdrop" @onclick="() => _open = false"></div>
+        <nav class="res-nav-menu" aria-label="@L["nav.menu"]">
+            <a class="res-nav-item" href="@Navigation.BaseUri">@L["nav.planner"]</a>
+            <a class="res-nav-item" href="@($"{Navigation.BaseUri}data")">@L["nav.data"]</a>
+            <a class="res-nav-item" href="@($"{Navigation.BaseUri}cost")">@L["nav.cost"]</a>
+            <a class="res-nav-item" href="@($"{Navigation.BaseUri}graph")">@L["nav.graph"]</a>
+            <a class="res-nav-item res-nav-current" href="@($"{Navigation.BaseUri}resources")">@L["nav.resources"]</a>
+        </nav>
+    }
+</div>
+
+@code {
+    private bool _open;
+}

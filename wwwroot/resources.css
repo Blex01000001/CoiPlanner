@@ -27,7 +27,7 @@
     inset: 0;
     z-index: 1;
     box-sizing: border-box;
-    padding: 0 12px 10px 60px;
+    padding: 0 12px 10px 12px;
     /* 一整頁不捲動：標頭固定，下面的格線撐滿剩下的高度（窄螢幕才改成可捲動，見檔尾） */
     overflow: hidden;
     display: flex;
@@ -755,10 +755,76 @@
     height: 28px;
     margin-top: 8px;
     padding: 0 8px;
-    overflow: hidden;
+    position: relative;
     border: 1px solid var(--res-border);
     background: var(--res-panel);
     font-size: 0.75rem;
+}
+
+/* 還沒有資料時只放 ☰，不顯示警報 */
+.res-ticker-bare {
+    width: max-content;
+}
+
+/* ☰ 換頁選單（取代左側整欄的換頁按鈕） */
+.res-nav {
+    position: relative;
+    flex: none;
+    display: flex;
+}
+
+.res-nav-btn {
+    width: 28px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid var(--res-border);
+    background: transparent;
+    color: var(--res-text);
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.res-nav-btn:hover,
+.res-nav-btn:focus-visible {
+    border-color: var(--res-accent);
+    color: var(--res-accent);
+}
+
+.res-nav-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+}
+
+.res-nav-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 41;
+    min-width: 200px;
+    padding: 4px 0;
+    border: 1px solid var(--res-border);
+    background: var(--res-panel-2);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+}
+
+.res-nav-item {
+    display: block;
+    padding: 8px 14px;
+    color: var(--res-text);
+    font-size: 0.85rem;
+    text-decoration: none;
+}
+
+.res-nav-item:hover {
+    background: rgba(245, 165, 36, 0.12);
+    color: var(--res-accent);
+}
+
+.res-nav-current {
+    color: var(--res-accent);
+    font-weight: 700;
 }
 
 .res-ticker-alarm {

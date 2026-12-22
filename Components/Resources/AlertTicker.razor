@@ -5,6 +5,7 @@
    存量警報規則見 StockAlerts：最近 3 個完整月淨產量都為負、存量逐月下降，剩不到 3 個月危急、不到 12 個月警告；
    產量突增規則見 ProductionSurges：本月產出比最近 3 個完整月的平均（依本月已過比例換算）多 20% 以上。 *@
 <section class="@("res-ticker" + (Alerts.Count > 0 ? " res-ticker-alarm" : ""))" aria-label="@L["ticker.label"]">
+    <NavMenu />
     <span class="res-ticker-label">@L["ticker.label"]</span>
     @if (Alerts.Count == 0 && Surges.Count == 0)
     {
