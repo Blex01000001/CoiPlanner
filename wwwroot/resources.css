@@ -390,6 +390,7 @@
     letter-spacing: 0.1em;
     text-align: left;
     cursor: pointer;
+    white-space: nowrap;   /* 排序箭頭出現時標題也不換行 */
 }
 
 .res-list-head button.res-num {

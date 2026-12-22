@@ -9,8 +9,8 @@
         <button type="button" @onclick="() => SortBy(SortKey.Name)">@Head(L["col.name"], SortKey.Name)</button>
         <button type="button" class="res-num" @onclick="() => SortBy(SortKey.Quantity)">@Head(L["col.stock"], SortKey.Quantity)</button>
         <button type="button" class="res-num" @onclick="() => SortBy(SortKey.Net)">@Head(L["col.net"], SortKey.Net)</button>
-        <span class="res-trend-head">@L.Format("col.trend", ResourceStore.TrendDays)</span>
-        <button type="button" @onclick="() => SortBy(SortKey.Capacity)">@Head(L["col.capacity"], SortKey.Capacity)</button>
+        <span class="res-trend-head" title="@L.Format("col.trendTip", ResourceStore.TrendDays)">@L.Format("col.trend", ResourceStore.TrendDays)</span>
+        <button type="button" title="@L["col.capacity"]" @onclick="() => SortBy(SortKey.Capacity)">@Head(L["col.capacityShort"], SortKey.Capacity)</button>
         @if (OnRemove.HasDelegate)
         {
             <span></span>

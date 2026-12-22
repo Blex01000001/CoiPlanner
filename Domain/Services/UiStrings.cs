@@ -57,7 +57,9 @@ public static class UiStrings
         ["col.stock"] = ("Stock", "存量"),
         ["col.net"] = ("Net", "淨產量"),
         ["col.capacity"] = ("Capacity", "容量"),
-        ["col.trend"] = ("{0}-day stock", "{0}天庫存"),
+        ["col.capacityShort"] = ("Cap.", "容量"),   // 清單欄位標題用的簡寫（英文欄寬放不下完整名稱），完整名稱放在滑鼠提示
+        ["col.trend"] = ("Trend", "{0}天庫存"),
+        ["col.trendTip"] = ("Stock trend over the last {0} days", "最近 {0} 天的庫存趨勢"),
         ["list.locked"] = (" (locked)", "（未解鎖）"),
         ["list.noWarehouse"] = ("No warehouse", "沒有倉庫"),
         ["list.remove"] = ("Remove from custom", "從自選移除"),
