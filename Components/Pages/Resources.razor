@@ -16,6 +16,7 @@
 
     @if (Store.State == ConnectionState.Connected && Store.Stats is null)
     {
+        <div class="res-ticker res-ticker-bare"><NavMenu /></div>
         <div class="res-empty res-loading">@L["page.loading"]</div>
     }
     else if (Store.Stats is not null)

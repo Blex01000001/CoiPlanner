@@ -8,6 +8,9 @@
 
 <MudLayout>
     @* 不使用頂端 App Bar，讓畫面（尤其是產線規劃的畫布）佔滿整個視窗；換頁按鈕浮在左側 *@
+    @* 資源儀表板自己有 ☰ 選單（在跑馬燈左端），不佔左側一整欄 *@
+    @if (Current != NavPage.Resources)
+    {
     <div class="app-nav">
         <MudIconButton Icon="@Icons.Material.Filled.AccountTree" Variant="Variant.Filled" Size="Size.Small"
                        Color="@ButtonColor(NavPage.Planner)" Class="@ButtonClass(NavPage.Planner)" Href="@Navigation.BaseUri" title="產線規劃" aria-label="產線規劃" />
@@ -20,6 +23,7 @@
         <MudIconButton Icon="@Icons.Material.Filled.Inventory2" Variant="Variant.Filled" Size="Size.Small"
                        Color="@ButtonColor(NavPage.Resources)" Class="@ButtonClass(NavPage.Resources)" Href="@($"{Navigation.BaseUri}resources")" title="資源儀表板" aria-label="資源儀表板" />
     </div>
+    }
     <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="app-content py-4">
         @Body
     </MudContainer>

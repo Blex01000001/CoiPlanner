@@ -94,6 +94,12 @@ public static class UiStrings
 
         // 警報跑馬燈
         ["ticker.label"] = ("Alerts", "警報"),
+        ["nav.menu"] = ("Pages", "切換頁面"),
+        ["nav.planner"] = ("Production planner", "產線規劃"),
+        ["nav.data"] = ("Data browser", "資料瀏覽"),
+        ["nav.cost"] = ("Recipe cost", "配方成本"),
+        ["nav.graph"] = ("Machine graph", "機器關聯圖"),
+        ["nav.resources"] = ("Resource dashboard", "資源儀表板"),
         ["ticker.ok"] = ("✔ No stock alerts and no production surges", "✔ 目前沒有存量警報，也沒有產量突增"),
         ["ticker.critical"] = ("▲ Critical", "▲ 危急"),
         ["ticker.warning"] = ("▲ Warning", "▲ 警告"),
