@@ -18,6 +18,9 @@ It has five pages. The headline feature is the **Resource Dashboard**, a live, r
 
 The dashboard (`/resources`) reads your running game through the Web API that Captain of Industry ships with, and shows stock, flows, trade and alarms on one screen. It is laid out like the game's own dashboard, in a dark theme, and is designed to fill a **1920×1080 full-screen window without scrolling** (below 1100 px wide it falls back to a single scrollable column).
 
+![The resource dashboard at 1920×1080 (English UI)](docs/images/dashboard.png)
+
+
 **It is strictly read-only.** The page only sends `GET /api/v1/*` requests and never calls `POST /command`.
 
 ### Connecting to the game
@@ -43,6 +46,9 @@ web_api_start isPersistent:true allowOtherOrigins:true
 
 - Below it, a **Waste** panel (it temporarily replaces the storage-load rings) listing exhaust, waste water, waste, slag, pollution and similar products: stock, last month made and used, and net. A positive net (more made than disposed) means it is piling up and is shown in red.
 
+  ![The Waste panel](docs/images/waste-panel.png)
+
+
 **Center column: four charts**
 - Production and consumption lines
 - Stock history lines
@@ -50,13 +56,33 @@ web_api_start isPersistent:true allowOtherOrigins:true
 - Monthly **destinations**, stacked by `machine: recipe` (imports, exports, fuel and construction get their own segments)
 - All four share one time range: 30 days, 180 days, 1, 5 or 10 years (default 1 year, remembered in the browser). The 30-day range uses daily stock data; longer ranges use monthly data. The charts refresh on their own as the game runs and stop refreshing while it is paused.
 
+  ![The four charts (center column)](docs/images/charts.png)
+
+
 **Right column: factory overview**
 - A compact 2×2 factory summary: total stock, lifetime production (with last year), storage load, and active products.
+
+  ![Factory summary](docs/images/factory-summary.png)
+
 - **Produce / consume (last month)** panel, modeled on the game's order book: a green/red ratio bar on top, then who produces and who consumes the selected resource, with the recipe for each row, a share bar behind it, and a marquee for long names.
+
+  ![Produce / consume panel](docs/images/flow-book.png)
+
 - **Trade treemap** of imports and exports (ECharts). Tile area is the quantity, green is import and red is export, and darker means a bigger change versus the previous period. Each tile shows an icon, a short product code (like the game's `STEE`, `FUEG`, `CONP2`), the quantity and a ▲▼ percentage; small tiles drop the percentage, quantity and code in that order. Choose this month, last month, this year or lifetime. Click a tile to select that resource. A "?" next to the title explains the comparison rules.
 
+  ![Trade treemap](docs/images/trade-treemap.png)
+
+
 **Header: stock alarm ticker**
-- A marquee under the title lists resources that are about to run out. The rule (in `Domain/Services/StockAlerts.cs`): net production negative for each of the last 3 full months and stock falling month over month. Less than 3 months of stock left is **critical**, less than 12 is a **warning**. Alarmed rows blink red in the list (not when the OS asks for reduced motion).
+- A marquee under the title lists resources that are about to run out. The rule (in `Domain/Services/StockAlerts.cs`): net production negative for each of the last 3 full months and stock falling month over month. Less than 3 months of stock left is **critical**, less than 12 is a **warning**. Alarmed rows blink red in the list (not when the OS asks for reduced motion). The same ticker also announces production surges: resources whose output so far this month is far above their recent monthly average.
+
+  ![Alert ticker](docs/images/alert-ticker.png)
+
+
+**Footer: status bar**
+- A one-line bar at the bottom shows the API connection, the game date, the save's game id, speed and pause state, the time of the last update and the real-world date and time.
+
+![Status bar](docs/images/status-footer.png)
 
 ### A note on monthly machine breakdowns
 
