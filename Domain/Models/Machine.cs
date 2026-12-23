@@ -5,6 +5,9 @@ public sealed record Machine
 {
     public required string Id { get; init; }
     public required string Name { get; init; }
+
+    /// <summary>遊戲裡的 id（例如 <c>Product_SteamHi</c>），對應 <c>Resources/names.zh.json</c>；遊戲沒有的（自訂項目）為空。名稱必須與該表一致。</summary>
+    public string? GameId { get; init; }
     /// <summary>右鍵選單「新增節點」的第一層分類。</summary>
     public string Category { get; init; } = "其他";
     /// <summary>單台機器運轉時的耗電（kW）。電力不是物品，不走連線，只在整張規劃上做供需平衡。</summary>

@@ -2,17 +2,17 @@
 // 數值由使用者提供，皆為每分鐘量：配方一律以 60 秒為一個週期，quantity 即每分鐘數量。
 {
   "machines": [
-    { "id": "distillation_1", "name": "蒸餾塔 I", "category": "石化", "workers": 6, "maintenanceType": "維修I", "maintenancePerMinute": 1.4, "recipeIds": [ "distill_crude_oil" ] },
-    { "id": "distillation_2", "name": "蒸餾塔 II", "category": "石化", "workers": 8, "maintenanceType": "維修I", "maintenancePerMinute": 1.9, "recipeIds": [ "distill_medium_oil" ] },
-    { "id": "distillation_3", "name": "蒸餾塔 III", "category": "石化", "workers": 8, "maintenanceType": "維修I", "maintenancePerMinute": 2.8, "recipeIds": [ "distill_light_oil", "distill_titanium_chloride" ] },
-    { "id": "cracking_unit", "name": "裂解裝置", "category": "石化", "powerUseKw": 160, "workers": 12, "maintenanceType": "維修I", "maintenancePerMinute": 2.8, "recipeIds": [ "crack_heavy_to_diesel", "crack_heavy_to_naphtha", "crack_naphtha_to_diesel", "crack_diesel_to_naphtha", "crack_naphtha_to_gas", "crack_gas_to_diesel" ] },
-    { "id": "hydrogen_reformer", "name": "氫重整器", "category": "石化", "powerUseKw": 400, "workers": 8, "maintenanceType": "維修I", "maintenancePerMinute": 1.9, "recipeIds": [ "reform_hydrogen", "reform_hydrogen_ultra_steam" ] },
-    { "id": "polymerization_plant", "name": "聚合裝置", "category": "石化", "powerUseKw": 400, "workers": 12, "maintenanceType": "維修I", "maintenancePerMinute": 2.8, "recipeIds": [ "polymerize_naphtha", "polymerize_ethanol" ] }
+    { "id": "distillation_1", "name": "蒸餾（階段 I）", "gameId": "DistillationTowerT1", "category": "石化", "workers": 6, "maintenanceType": "維修I", "maintenancePerMinute": 1.4, "recipeIds": [ "distill_crude_oil" ] },
+    { "id": "distillation_2", "name": "蒸餾（階段 II）", "gameId": "DistillationTowerT2", "category": "石化", "workers": 8, "maintenanceType": "維修I", "maintenancePerMinute": 1.9, "recipeIds": [ "distill_medium_oil" ] },
+    { "id": "distillation_3", "name": "蒸餾（階段 III）", "gameId": "DistillationTowerT3", "category": "石化", "workers": 8, "maintenanceType": "維修I", "maintenancePerMinute": 2.8, "recipeIds": [ "distill_light_oil", "distill_titanium_chloride" ] },
+    { "id": "cracking_unit", "name": "裂解裝置", "gameId": "HydroCrackerT1", "category": "石化", "powerUseKw": 160, "workers": 12, "maintenanceType": "維修I", "maintenancePerMinute": 2.8, "recipeIds": [ "crack_heavy_to_diesel", "crack_heavy_to_naphtha", "crack_naphtha_to_diesel", "crack_diesel_to_naphtha", "crack_naphtha_to_gas", "crack_gas_to_diesel" ] },
+    { "id": "hydrogen_reformer", "name": "氫重組器", "gameId": "HydrogenReformer", "category": "石化", "powerUseKw": 400, "workers": 8, "maintenanceType": "維修I", "maintenancePerMinute": 1.9, "recipeIds": [ "reform_hydrogen", "reform_hydrogen_ultra_steam" ] },
+    { "id": "polymerization_plant", "name": "聚合裝置", "gameId": "PolymerizationPlant", "category": "石化", "powerUseKw": 400, "workers": 12, "maintenanceType": "維修I", "maintenancePerMinute": 2.8, "recipeIds": [ "polymerize_naphtha", "polymerize_ethanol" ] }
   ],
   "recipes": [
     {
       "id": "distill_crude_oil",
-      "name": "蒸餾石油",
+      "name": "蒸餾原油",
       "inputs": [
         { "productId": "crude_oil", "quantity": 60 },
         { "productId": "steam_high", "quantity": 6 }
@@ -116,14 +116,14 @@
     },
     {
       "id": "polymerize_naphtha",
-      "name": "聚合塑膠粒(石腦油)",
+      "name": "聚合塑膠(石腦油)",
       "inputs": [ { "productId": "naphtha", "quantity": 12 }, { "productId": "chlorine", "quantity": 8 } ],
       "outputs": [ { "productId": "plastic_pellets", "quantity": 36 }, { "productId": "exhaust", "quantity": 24 } ],
       "cycleSeconds": 60
     },
     {
       "id": "polymerize_ethanol",
-      "name": "聚合塑膠粒(乙醇)",
+      "name": "聚合塑膠(乙醇)",
       "inputs": [ { "productId": "ethanol", "quantity": 12 }, { "productId": "chlorine", "quantity": 8 } ],
       "outputs": [ { "productId": "plastic_pellets", "quantity": 36 }, { "productId": "exhaust", "quantity": 24 } ],
       "cycleSeconds": 60

@@ -2,9 +2,9 @@
 // 數值由使用者提供，皆為每分鐘量：配方一律以 60 秒為一個週期，quantity 即每分鐘數量。
 {
   "machines": [
-    { "id": "steam_boiler_coal", "name": "鍋爐", "category": "蒸氣", "workers": 4, "recipeIds": [ "boil_steam_coal", "boil_steam_wood_chips", "boil_steam_biomass", "boil_steam_animal_feed" ] },
-    { "id": "boiler_gas", "name": "鍋爐(燃氣)", "category": "蒸氣", "recipeIds": [ "boil_steam_light_oil", "boil_steam_naphtha", "boil_steam_ethanol", "boil_steam_fuel_gas", "boil_steam_hydrogen", "boil_steam_heavy_oil", "boil_steam_medium_oil" ] },
-    { "id": "boiler_electric", "name": "鍋爐(電)", "category": "蒸氣", "recipeIds": [ "boil_steam_electric" ] }
+    { "id": "steam_boiler_coal", "name": "鍋爐", "gameId": "BoilerCoal", "category": "蒸氣", "workers": 4, "recipeIds": [ "boil_steam_coal", "boil_steam_wood_chips", "boil_steam_biomass", "boil_steam_animal_feed" ] },
+    { "id": "boiler_gas", "name": "鍋爐（天然氣）", "gameId": "BoilerGas", "category": "蒸氣", "recipeIds": [ "boil_steam_light_oil", "boil_steam_naphtha", "boil_steam_ethanol", "boil_steam_fuel_gas", "boil_steam_hydrogen", "boil_steam_heavy_oil", "boil_steam_medium_oil" ] },
+    { "id": "boiler_electric", "name": "鍋爐（電力）", "gameId": "BoilerElectric", "category": "蒸氣", "recipeIds": [ "boil_steam_electric" ] }
   ],
   "recipes": [
     {
@@ -65,7 +65,7 @@
     },
     {
       "id": "boil_steam_hydrogen",
-      "name": "燃氫氣產生蒸汽",
+      "name": "燃氫產生蒸汽",
       "inputs": [ { "productId": "water", "quantity": 48 }, { "productId": "hydrogen", "quantity": 72 } ],
       "outputs": [ { "productId": "steam_high", "quantity": 48 }, { "productId": "spent_gas", "quantity": 36 } ],
       "cycleSeconds": 60

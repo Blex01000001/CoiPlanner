@@ -6,6 +6,9 @@ public sealed record Product
     public required string Id { get; init; }
     public required string Name { get; init; }
 
+    /// <summary>遊戲裡的 id（例如 <c>Product_SteamHi</c>），對應 <c>Resources/names.zh.json</c>；遊戲沒有的（自訂項目）為空。名稱必須與該表一致。</summary>
+    public string? GameId { get; init; }
+
     /// <summary>計量單位，例如「個」或「m³」。</summary>
     public required string Unit { get; init; }
 
