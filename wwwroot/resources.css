@@ -351,19 +351,20 @@
 
 .res-list-head, .res-item {
     display: grid;
-    grid-template-columns: 18px 7.2em 66px 62px 84px 40px;
+    grid-template-columns: 18px 5.4rem 66px 62px 84px 40px;   /* 名稱欄用 rem：標題列與資料列字級不同，用 em 會讓標題和欄位錯開 */
     align-items: center;
     gap: 6px;
     padding: 0 6px;
 }
 
 .res-list-head {
+    border-left: 2px solid transparent;   /* 資料列有 2px 的左邊框，標題列也留同樣寬度，欄位才對齊 */
     padding-bottom: 2px;
     border-bottom: 1px solid var(--res-border);
 }
 
 .res-list-removable .res-list-head, .res-list-removable .res-item {
-    grid-template-columns: 18px 7.2em 66px 62px 84px 40px 20px;
+    grid-template-columns: 18px 5.4rem 66px 62px 84px 40px 20px;
 }
 
 .res-remove {
@@ -395,6 +396,10 @@
 
 .res-list-head button.res-num {
     text-align: right;
+}
+
+.res-list-head button.res-center {
+    text-align: center;
 }
 
 .res-list-head button:hover {

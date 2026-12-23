@@ -35,10 +35,13 @@ web_api_start isPersistent:true allowOtherOrigins:true
 
 ### What you see
 
-**Left column: resource list and waste**
-- A resource list with three tabs: **Pinned** (from the game), **Custom** (your own picks, stored in the browser) and **All**.
+**Left column: watch list and waste**
+- The **WATCH LIST** (called "資源清單" in the Chinese UI) has three tabs: **Pinned** (from the game), **Custom** (your own picks, stored in the browser) and **All**.
 - Columns: name, stock, net production (last month's output minus consumption, red when negative), a 120-day stock trend sparkline colored by net production, and a capacity bar (yellow above 90%, exact numbers in the tooltip). Click a header to sort.
-- Below it, a waste panel (exhaust, wastewater, trash, sludge, slag, toxic slurry, nuclear waste and pollution) with stock, last month's output and consumption, and the net amount (red when it is piling up).
+
+  ![The WATCH LIST panel (English UI)](docs/images/watch-list.png)
+
+- Below it, a **Waste** panel listing exhaust, waste water, waste, slag, pollution and similar products: stock, last month made and used, and net. A positive net (more made than disposed) means it is piling up and is shown in red.
 
 **Center column: four charts**
 - Production and consumption lines
