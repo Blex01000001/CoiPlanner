@@ -6,7 +6,7 @@
 @inject BrowserStorage Storage
 @inject Loc L
 @* 資源儀表板（整頁滿版、不捲動）：從 Captain of Industry 內建的本機 Web API（只讀、只送 GET）顯示。
-   左：釘選／自選／全部分頁與倉庫負載；中：產出與消耗、歷史存量折線圖與每月來源、去向堆疊長條（共用時間範圍）；右：工廠摘要與進出口；標題下方：存量警報跑馬燈；最下面：資訊橫條（StatusFooter）。
+   左：釘選／自選／全部分頁與廢棄物面板；中：產出與消耗、歷史存量折線圖與每月來源、去向堆疊長條（共用時間範圍）；右：工廠摘要與進出口；標題下方：存量警報跑馬燈；最下面：資訊橫條（StatusFooter）。
    資料與輪詢在 ResourceStore，指標在 Domain 的 ResourceMetrics；這個頁面只管版面與選取。 *@
 <PageTitle>@L["page.title"]</PageTitle>
 
@@ -27,7 +27,7 @@
         @* 三欄各自撐滿高度；內容太多的面板在自己裡面捲動，整頁不捲 *@
         <div class="res-grid">
             <div class="res-col res-col-left">
-                @* 下面的倉庫負載高度剛好是兩列圓環，其餘的高度都給上面的資源清單（見 resources.css） *@
+                @* 下面的廢棄物面板高度固定，其餘的高度都給上面的資源清單（見 resources.css） *@
                 <section class="res-panel res-list-panel">
                     <h3 class="res-panel-title">@L["list.title"]</h3>
                     <div class="res-tabs" role="tablist">
@@ -50,9 +50,7 @@
                         }
                     </div>
                 </section>
-                @* 廢棄物面板暫時取代倉庫負載；要換回去就把下面兩行對調註解（StorageGauges 元件原封不動保留） *@
                 <WastePanel Rows="WasteRows" Store="Store" SelectedId="Selected" OnSelect="Select" />
-                @* <StorageGauges Rows="PinnedRows" Store="Store" SelectedId="Selected" OnSelect="Select" /> *@
             </div>
 
             <div class="res-col res-col-center">

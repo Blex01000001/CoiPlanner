@@ -81,9 +81,7 @@ public static class UiStrings
         ["col.produced"] = ("Made", "產出"),
         ["col.disposed"] = ("Used", "消耗"),
 
-        // 倉庫負載、摘要
-        ["gauges.title"] = ("Warehouse load", "倉庫負載"),
-        ["gauges.sub"] = ("Pinned products", "釘選產品"),
+        // 摘要
         ["summary.title"] = ("Factory summary", "工廠摘要"),
         ["summary.sub"] = ("All unlocked resources", "已解鎖全部資源"),
         ["summary.stock"] = ("Units in stock", "庫存總量"),

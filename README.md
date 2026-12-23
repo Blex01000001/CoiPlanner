@@ -41,7 +41,7 @@ web_api_start isPersistent:true allowOtherOrigins:true
 
   ![The WATCH LIST panel (English UI)](docs/images/watch-list.png)
 
-- Below it, a **Waste** panel (it temporarily replaces the storage-load rings) listing exhaust, waste water, waste, slag, pollution and similar products: stock, last month made and used, and net. A positive net (more made than disposed) means it is piling up and is shown in red.
+- Below it, a **Waste** panel listing exhaust, waste water, waste, slag, pollution and similar products: stock, last month made and used, and net. A positive net (more made than disposed) means it is piling up and is shown in red.
 
 **Center column: four charts**
 - Production and consumption lines
@@ -115,7 +115,7 @@ After changing `Data/*.json`, rebuild: the data is compiled into the assembly.
 | `Domain/Services` | `GameDataLoader`, `PlanCalculator`, `ProductionSimulator`, `RecipeCostCalculator`, `MachineGraphBuilder`, `ProductionPlanSerializer`; dashboard logic: `ResourceMetrics`, `HistoryRanges`, `MonthlyWho`, `TradeChange`, `StockAlerts`, `ProductCodes` |
 | `Services/` | `GameApiClient` (read-only HTTP client for the game API), `ResourceStore` (polling and caching), `BrowserStorage` (localStorage access and key names) |
 | `Components/Pages/` | `Planner`, `Home` (data browser), `Cost`, `MachineRelations`, `Resources` |
-| `Components/Resources/` | Dashboard parts: `ResourceList`, `AllResourcesTable`, `CustomList`, `StorageGauges`, `HistoryCharts`, `FlowBookPanel`, `TradePanel`, `FactorySummaryPanel`, `AlertTicker`, `StatusBar` |
+| `Components/Resources/` | Dashboard parts: `ResourceList`, `AllResourcesTable`, `CustomList`, `HistoryCharts`, `FlowBookPanel`, `TradePanel`, `FactorySummaryPanel`, `AlertTicker`, `StatusBar` |
 | `Components/Planning/` | Planner UI: simulation bar, plan panel, balance panel |
 | `Components/Layout/MainLayout.razor` | Shared layout with the floating page buttons on the left |
 | `wwwroot/js/` | `graphEditor.js` and `graphEditor/` (litegraph wrapper), `machineGraph.js`, `resourceCharts.js` (dashboard ECharts) |
