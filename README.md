@@ -18,7 +18,7 @@ It has five pages. The headline feature is the **Resource Dashboard**, a live, r
 
 The dashboard (`/resources`) reads your running game through the Web API that Captain of Industry ships with, and shows stock, flows, trade and alarms on one screen. It is laid out like the game's own dashboard, in a dark theme, and is designed to fill a **1920×1080 full-screen window without scrolling** (below 1100 px wide it falls back to a single scrollable column).
 
-![The resource dashboard at 1920×1080 (English UI)](docs/images/dashboard.png)
+<img src="docs/images/dashboard.png" alt="The resource dashboard at 1920×1080 (English UI)" width="900">
 
 
 **It is strictly read-only.** The page only sends `GET /api/v1/*` requests and never calls `POST /command`.
@@ -40,13 +40,18 @@ web_api_start isPersistent:true allowOtherOrigins:true
 
 **Left column: watch list and waste**
 - The **WATCH LIST** (called "資源清單" in the Chinese UI) has three tabs: **Pinned** (from the game), **Custom** (your own picks, stored in the browser) and **All**.
+
 - Columns: name, stock, net production (last month's output minus consumption, red when negative), a 120-day stock trend sparkline colored by net production, and a capacity bar (yellow above 90%, exact numbers in the tooltip). Click a header to sort.
 
-  ![The WATCH LIST panel (English UI)](docs/images/watch-list.png)
+  <img src="docs/images/watch-list.png" alt="The WATCH LIST panel (English UI)" width="360">
+
+  Custom tab (search a name and click to add; ✕ removes) and All tab (search, negative-net filter, show locked):
+
+  <img src="docs/images/watch-list-custom.png" alt="The Custom tab" width="360"> <img src="docs/images/watch-list-all.png" alt="The All tab" width="360">
 
 - Below it, a **Waste** panel listing exhaust, waste water, waste, slag, pollution and similar products: stock, last month made and used, and net. A positive net (more made than disposed) means it is piling up and is shown in red.
 
-  ![The Waste panel](docs/images/waste-panel.png)
+  <img src="docs/images/waste-panel.png" alt="The Waste panel" width="360">
 
 
 **Center column: four charts**
@@ -56,33 +61,41 @@ web_api_start isPersistent:true allowOtherOrigins:true
 - Monthly **destinations**, stacked by `machine: recipe` (imports, exports, fuel and construction get their own segments)
 - All four share one time range: 30 days, 180 days, 1, 5 or 10 years (default 1 year, remembered in the browser). The 30-day range uses daily stock data; longer ranges use monthly data. The charts refresh on their own as the game runs and stop refreshing while it is paused.
 
-  ![The four charts (center column)](docs/images/charts.png)
+  <img src="docs/images/charts.png" alt="The four charts (center column)" width="640">
 
 
 **Right column: factory overview**
 - A compact 2×2 factory summary: total stock, lifetime production (with last year), storage load, and active products.
 
-  ![Factory summary](docs/images/factory-summary.png)
+  <img src="docs/images/factory-summary.png" alt="Factory summary" width="480">
 
 - **Produce / consume (last month)** panel, modeled on the game's order book: a green/red ratio bar on top, then who produces and who consumes the selected resource, with the recipe for each row, a share bar behind it, and a marquee for long names.
 
-  ![Produce / consume panel](docs/images/flow-book.png)
+  <img src="docs/images/flow-book.png" alt="Produce / consume panel" width="480">
 
 - **Trade treemap** of imports and exports (ECharts). Tile area is the quantity, green is import and red is export, and darker means a bigger change versus the previous period. Each tile shows an icon, a short product code (like the game's `STEE`, `FUEG`, `CONP2`), the quantity and a ▲▼ percentage; small tiles drop the percentage, quantity and code in that order. Choose this month, last month, this year or lifetime. Click a tile to select that resource. A "?" next to the title explains the comparison rules.
 
-  ![Trade treemap](docs/images/trade-treemap.png)
+  <img src="docs/images/trade-treemap.png" alt="Trade treemap" width="480">
 
 
-**Header: stock alarm ticker**
+**Header: title bar, menu and stock alarm ticker**
+- The title bar shows the game date, tick, speed, running state and connection, plus the game id, session id and the 中文/English language switch (default English).
+
+  <img src="docs/images/header.png" alt="Title bar" width="900">
+
+- The ☰ button at the left end of the ticker opens a menu to the other pages (the dashboard has no side navigation of its own):
+
+  <img src="docs/images/nav-menu.png" alt="Page menu" width="260">
+
 - A marquee under the title lists resources that are about to run out. The rule (in `Domain/Services/StockAlerts.cs`): net production negative for each of the last 3 full months and stock falling month over month. Less than 3 months of stock left is **critical**, less than 12 is a **warning**. Alarmed rows blink red in the list (not when the OS asks for reduced motion). The same ticker also announces production surges: resources whose output so far this month is far above their recent monthly average.
 
-  ![Alert ticker](docs/images/alert-ticker.png)
+  <img src="docs/images/alert-ticker.png" alt="Alert ticker" width="900">
 
 
 **Footer: status bar**
 - A one-line bar at the bottom shows the API connection, the game date, the save's game id, speed and pause state, the time of the last update and the real-world date and time.
 
-![Status bar](docs/images/status-footer.png)
+<img src="docs/images/status-footer.png" alt="Status bar" width="900">
 
 ### A note on monthly machine breakdowns
 
