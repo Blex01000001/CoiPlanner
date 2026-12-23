@@ -47,7 +47,7 @@ public static class UiStrings
         ["err.connect"] = ("Can't reach the game", "連不上遊戲"),
 
         // 資源清單
-        ["list.title"] = ("Resources", "資源清單"),
+        ["list.title"] = ("Watch list", "資源清單"),
         ["tab.pinned"] = ("Pinned", "釘選"),
         ["tab.custom"] = ("Custom", "自選"),
         ["tab.all"] = ("All", "全部"),
