@@ -128,7 +128,7 @@
     color: var(--res-dim);
 }
 
-/* 主格線：左邊釘選／全部分頁與倉庫負載，中間兩張折線圖，右邊摘要與來源去向。三欄各自撐滿高度，面板內容太多就在面板裡捲動 */
+/* 主格線：左邊釘選／全部分頁與廢棄物面板，中間兩張折線圖，右邊摘要與來源去向。三欄各自撐滿高度，面板內容太多就在面板裡捲動 */
 .res-grid {
     display: grid;
     grid-template-columns: minmax(380px, 450px) minmax(0, 1fr) minmax(260px, 540px);
@@ -189,16 +189,16 @@
 }
 
 /* 釘選／全部分頁 */
-/* 左欄：下面的倉庫負載高度剛好是兩列圓環（見 .res-gauge-grid），其餘的高度都給上面的清單；內容太多的各自在裡面捲動 */
+/* 左欄：下面的廢棄物面板高度固定，其餘的高度都給上面的清單；內容太多的各自在裡面捲動 */
 .res-list-panel {
     flex: 1 1 0;
 }
 
-.res-gauges, .res-waste {
+.res-waste {
     flex: none;
 }
 
-/* 廢棄物面板（暫時取代倉庫負載）：一列 20px，高度固定，列數多時在裡面捲動 */
+/* 廢棄物面板：一列 20px，高度固定，列數多時在裡面捲動 */
 .res-waste-head, .res-waste-row {
     display: grid;
     grid-template-columns: 18px minmax(0, 1fr) 58px 52px 52px 62px;
@@ -501,78 +501,6 @@
     display: block;
     font-size: 0.6rem;
     color: var(--res-dim);
-}
-
-/* 倉庫負載圓環 */
-/* 每個小卡固定 --gauge-h 高（圓環＋一行名稱），格線高度剛好兩列；釘選超過兩列的部分在裡面捲動 */
-.res-gauge-grid {
-    --gauge-h: 76px;
-    --gauge-gap: 6px;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
-    grid-auto-rows: var(--gauge-h);
-    gap: var(--gauge-gap) 4px;
-    height: calc(var(--gauge-h) * 2 + var(--gauge-gap));
-    overflow-y: auto;
-}
-
-.res-gauge {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
-    box-sizing: border-box;
-    padding: 3px 0;
-    cursor: pointer;
-    font-size: 0.65rem;
-    color: var(--res-dim);
-    text-align: center;
-    border: 1px solid transparent;
-}
-
-.res-gauge > span {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.res-gauge.res-selected {
-    border-color: var(--res-accent);
-}
-
-.res-ring {
-    --pct: 0%;
-    display: grid;
-    place-items: center;
-    width: 52px;
-    height: 52px;
-    border-radius: 50%;
-    align-content: center;
-    gap: 1px;
-    background:
-        radial-gradient(closest-side, var(--res-panel) 74%, transparent 76%),
-        conic-gradient(var(--res-cyan) var(--pct), #0f1a2c 0);
-}
-
-.res-ring-hot {
-    background:
-        radial-gradient(closest-side, var(--res-panel) 74%, transparent 76%),
-        conic-gradient(var(--res-warn) var(--pct), #0f1a2c 0);
-}
-
-.res-ring b {
-    font-size: 0.65rem;
-    line-height: 1;
-    color: var(--res-text);
-}
-
-.res-ring-icon {
-    width: 20px;
-    height: 20px;
-    margin: 0 auto;
-    object-fit: contain;
 }
 
 /* 自選分頁的新增輸入框與搜尋結果 */
