@@ -436,35 +436,63 @@ public class ResourceMetricsTests
         Assert.Equal(["B", "A"], alerts.Select(x => x.Row.Id));
     }
 
-    // 突增用的月史：只要 produced（3 個完整月＋本月）；日期 1-1-16 本月已過 (16-0.5)/30
+    // 突增用的月史：produced 是「前 3 個完整月、上月、進行中的本月」
     private static HistoryResponse SurgeHistory(params double[] produced) =>
         new("1-1-16", 1, "month", "1-1-16", new() { [Iron.Id] = new() { ["produced"] = produced } }, []);
 
     [Fact]
-    public void ProductionSurges_CurrentMonthAboveAverageByMoreThan20Percent_IsReported()
+    public void ProductionSurges_LastMonthAboveAverage_IsReportedWithRatio()
     {
-        // 月均 100，已過 15.5/30 → 預期 51.67；本月 70 → +35%
-        var surge = Assert.Single(ProductionSurges.Evaluate([AlertRow(0)], SurgeHistory(90, 100, 110, 70), "1-1-16"));
+        // 前 3 個月平均 100，上月 125 → +25%；最後一格（本月進行中）不看
+        var surge = Assert.Single(ProductionSurges.Evaluate([AlertRow(0)], SurgeHistory(90, 100, 110, 125, 3)));
 
         Assert.Equal(100, surge.AverageProduced);
-        Assert.Equal(70, surge.CurrentProduced);
-        Assert.Equal(70 / (100 * 15.5 / 30) - 1, surge.Ratio, 6);
+        Assert.Equal(125, surge.LastMonthProduced);
+        Assert.Equal(0.25, surge.Ratio, 6);
+        Assert.Equal(SurgeLevel.Large, surge.Level);
     }
 
     [Theory]
-    [InlineData(60)]   // 60 ÷ 51.67 = +16%，不到 20%
-    [InlineData(10)]   // 減產
-    public void ProductionSurges_BelowThreshold_NoSurge(double current) =>
-        Assert.Empty(ProductionSurges.Evaluate([AlertRow(0)], SurgeHistory(100, 100, 100, current), "1-1-16"));
+    [InlineData(120, SurgeLevel.Large)]
+    [InlineData(119, SurgeLevel.Medium)]
+    [InlineData(110, SurgeLevel.Medium)]
+    [InlineData(109, SurgeLevel.Small)]
+    [InlineData(105, SurgeLevel.Small)]
+    public void ProductionSurges_ThresholdsPickHighestMatchingLevel(double lastMonth, SurgeLevel expected) =>
+        Assert.Equal(expected, Assert.Single(ProductionSurges.Evaluate([AlertRow(0)], SurgeHistory(100, 100, 100, lastMonth, 0))).Level);
+
+    [Theory]
+    [InlineData(104)]   // 不到 5%
+    [InlineData(100)]
+    [InlineData(10)]    // 減產
+    public void ProductionSurges_BelowThreshold_NoSurge(double lastMonth) =>
+        Assert.Empty(ProductionSurges.Evaluate([AlertRow(0)], SurgeHistory(100, 100, 100, lastMonth, 0)));
 
     [Fact]
-    public void ProductionSurges_NoBaselineOrNoDataOrMonthJustStarted_NoSurge()
+    public void ProductionSurges_NoBaselineOrNotEnoughMonths_NoSurge()
     {
-        Assert.Empty(ProductionSurges.Evaluate([AlertRow(0)], SurgeHistory(0, 0, 0, 50), "1-1-16"));    // 原本沒在生產
-        Assert.Empty(ProductionSurges.Evaluate([AlertRow(0)], SurgeHistory(100, 100, 50), "1-1-16"));   // 不到 3 個完整月
-        Assert.Empty(ProductionSurges.Evaluate([AlertRow(0)], SurgeHistory(100, 100, 100, 50), "1-1-2"));   // 月初已過不到 10%
-        Assert.Empty(ProductionSurges.Evaluate([AlertRow(0)], null, "1-1-16"));
-        Assert.Empty(ProductionSurges.Evaluate([AlertRow(0)], SurgeHistory(100, 100, 100, 50), null));
+        Assert.Empty(ProductionSurges.Evaluate([AlertRow(0)], SurgeHistory(0, 0, 0, 50, 0)));    // 原本沒在生產
+        Assert.Empty(ProductionSurges.Evaluate([AlertRow(0)], SurgeHistory(100, 100, 150, 0)));   // 只有 3 個完整月
+        Assert.Empty(ProductionSurges.Evaluate([AlertRow(0)], null));
+    }
+
+    [Fact]
+    public void ProductionSurges_SortedByLevelThenRatio()
+    {
+        var a = new GameProduct("A", "甲", "countable", true);
+        var b = new GameProduct("B", "乙", "countable", true);
+        var c = new GameProduct("C", "丙", "countable", true);
+        ResourceRow Row(GameProduct p) => ResourceMetrics.Build(p, Stats([0, 0, 0, 0, 0], [0, 0, 0, 0, 0], quantity: 0), null);
+        var history = new HistoryResponse("1-1-16", 1, "month", "1-1-16", new()
+        {
+            ["A"] = new() { ["produced"] = [100, 100, 100, 107, 0] },
+            ["B"] = new() { ["produced"] = [100, 100, 100, 150, 0] },
+            ["C"] = new() { ["produced"] = [100, 100, 100, 130, 0] },
+        }, []);
+
+        var surges = ProductionSurges.Evaluate([Row(a), Row(b), Row(c)], history);
+
+        Assert.Equal(["B", "C", "A"], surges.Select(x => x.Row.Id));
     }
 
     [Fact]
