@@ -54,7 +54,11 @@ public partial class Planner
     {
         _products = Data.Products.ToDictionary(p => p.Id);
         _nodeTypes = Data.Machines.SelectMany(m => m.RecipeIds.Select(r => (m.Id, r))).ToHashSet();
+        L.Changed += OnLanguageChanged;
     }
+
+    // 換語言時重畫頁面（工具提示、頁籤標題）；面板元件各自也會聽
+    private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -109,7 +113,7 @@ public partial class Planner
             // 模擬出錯時停下來並提示，不能讓整個頁面當掉
             Logger.LogError(ex, "模擬失敗");
             _running = false;
-            Snackbar.Add($"模擬發生錯誤，已暫停：{ex.Message}", Severity.Error);
+            Snackbar.Add(L.Format("planner.simError", ex.Message), Severity.Error);
         }
     }
 
@@ -183,7 +187,7 @@ public partial class Planner
         }
         catch (GameDataException)
         {
-            Snackbar.Add("自動存檔無法讀取，已改用空白規劃。", Severity.Warning);
+            Snackbar.Add(L["planner.autosaveBad"], Severity.Warning);
             return new ProductionPlan();
         }
     }
@@ -207,14 +211,14 @@ public partial class Planner
         }
         catch (IOException)
         {
-            Snackbar.Add($"檔案太大，上限為 {MaxImportBytes / 1024} KB。", Severity.Error);
+            Snackbar.Add(L.Format("planner.fileTooBig", MaxImportBytes / 1024), Severity.Error);
             return;
         }
         catch (Exception ex)
         {
             // 任何未預期的錯誤都不能讓頁面當掉，記錄下來並提示使用者
             Logger.LogError(ex, "讀取 {FileName} 失敗", file.Name);
-            Snackbar.Add($"無法匯入 {file.Name}：{ex.GetType().Name}: {ex.Message}", Severity.Error);
+            Snackbar.Add(L.Format("planner.importFailed", file.Name, $"{ex.GetType().Name}: {ex.Message}"), Severity.Error);
             return;
         }
         finally
@@ -246,20 +250,20 @@ public partial class Planner
         }
         catch (GameDataException ex)
         {
-            Snackbar.Add($"無法匯入 {fileName}：{ex.Message}", Severity.Error);
+            Snackbar.Add(L.Format("planner.importFailed", fileName, ex.Message), Severity.Error);
             return;
         }
 
         _pendingLoad = plan;
         _resetOnNextChange = true;
         await _editor.InvokeVoidAsync("load", plan);
-        Snackbar.Add($"已匯入 {fileName}。", Severity.Success);
+        Snackbar.Add(L.Format("planner.imported", fileName), Severity.Success);
     }
 
     private async Task ClearAsync()
     {
         var confirmed = await DialogService.ShowMessageBoxAsync(
-            "清空規劃", "確定要刪除所有節點與連線嗎？此動作無法復原。", yesText: "清空", cancelText: "取消");
+            L["planner.clearTitle"], L["planner.clearConfirm"], yesText: L["planner.clearYes"], cancelText: L["planner.cancel"]);
         if (confirmed == true && _editor is not null)
         {
             _resetOnNextChange = true;
@@ -282,10 +286,10 @@ public partial class Planner
             + requested.Sources.Count(s => !_products.ContainsKey(s.ProductId));
         var parts = new List<string>();
         if (droppedNodes > 0)
-            parts.Add($"{droppedNodes} 個節點（其中 {unknown} 個的機器、配方或物品不在目前資料中）");
+            parts.Add(L.Format("planner.droppedNodes", droppedNodes, unknown));
         if (droppedEdges > 0)
-            parts.Add($"{droppedEdges} 條連線");
-        Snackbar.Add($"載入時略過了 {string.Join("、", parts)}。", Severity.Warning);
+            parts.Add(L.Format("planner.droppedEdges", droppedEdges));
+        Snackbar.Add(L.Format("planner.dropped", string.Join(L["planner.listSep"], parts)), Severity.Warning);
     }
 
     /// <summary>每個「機器 × 可執行配方」組合是一種節點類型。</summary>
@@ -324,6 +328,7 @@ public partial class Planner
 
     public async ValueTask DisposeAsync()
     {
+        L.Changed -= OnLanguageChanged;
         _loopCts.Cancel();
         if (_editor is not null)
         {

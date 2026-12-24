@@ -1,42 +1,45 @@
+@implements IDisposable
 @using CoiPlanner.Domain.Models
+@using CoiPlanner.Services
+@inject Loc L
 @* 物料平衡面板：模擬中每種物品每分鐘的實際產出、消耗與差額（最近幾秒的平均）。 *@
 <MudPaper Class="planner-side pa-4" Elevation="4">
     <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-        <MudText Typo="Typo.h6">物料平衡</MudText>
-        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => OnClose.InvokeAsync()" aria-label="收合面板" />
+        <MudText Typo="Typo.h6">@L["bal.title"]</MudText>
+        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => OnClose.InvokeAsync()" aria-label="@L["panel.collapse"]" />
     </MudStack>
     <MudText Typo="Typo.caption" Class="d-block mud-text-secondary mb-2">
-        每分鐘的實際產出與消耗（最近 @Format(AverageSeconds) 秒平均）。
+        @L.Format("bal.help", Format(AverageSeconds))
     </MudText>
     @if (Result is { Workers: > 0 } or { Maintenance.Count: > 0 })
     {
-        <MudText Typo="Typo.subtitle2" Class="mb-1">人力與維修（全部機器合計）</MudText>
+        <MudText Typo="Typo.subtitle2" Class="mb-1">@L["bal.workersMaint"]</MudText>
         <MudSimpleTable Dense="true" Elevation="0" Class="mb-3">
             <tbody>
                 @if (Result.Workers > 0)
                 {
-                    <tr><td>工人</td><td style="text-align:right">@FormatRate(Result.Workers)</td></tr>
+                    <tr><td>@L["bal.workers"]</td><td style="text-align:right">@FormatRate(Result.Workers)</td></tr>
                 }
                 @foreach (var m in Result.Maintenance)
                 {
-                    <tr><td>@m.Type（每分鐘）</td><td style="text-align:right">@FormatRate(m.PerMinute)</td></tr>
+                    <tr><td>@L.Format("bal.perMinute", m.Type)</td><td style="text-align:right">@FormatRate(m.PerMinute)</td></tr>
                 }
             </tbody>
         </MudSimpleTable>
     }
     @if (Snapshot is { Power.DemandKw: > 0 } or { Power.SupplyKw: > 0 })
     {
-        <MudText Typo="Typo.subtitle2" Class="mb-1">電力（kW）</MudText>
+        <MudText Typo="Typo.subtitle2" Class="mb-1">@L["bal.power"]</MudText>
         @if (!Snapshot.Power.Enabled)
         {
-            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary mb-1">電力已停用：機器不受供電影響，下表仍照算。</MudText>
+            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary mb-1">@L["bal.powerOff"]</MudText>
         }
         <MudSimpleTable Dense="true" Elevation="0" Class="mb-3">
             <thead>
                 <tr>
-                    <th style="text-align:right">發電</th>
-                    <th style="text-align:right">需求</th>
-                    <th style="text-align:right">供電比例</th>
+                    <th style="text-align:right">@L["bal.generation"]</th>
+                    <th style="text-align:right">@L["bal.demand"]</th>
+                    <th style="text-align:right">@L["bal.satisfaction"]</th>
                 </tr>
             </thead>
             <tbody>
@@ -51,21 +54,21 @@
                 </tr>
             </tbody>
         </MudSimpleTable>
-        <MudText Typo="Typo.subtitle2" Class="mb-1">物料</MudText>
+        <MudText Typo="Typo.subtitle2" Class="mb-1">@L["bal.materials"]</MudText>
     }
     @if (Snapshot is null || Snapshot.Balances.Count == 0)
     {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">尚無節點。</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">@L["bal.empty"]</MudText>
     }
     else
     {
         <MudSimpleTable Dense="true" Elevation="0">
             <thead>
                 <tr>
-                    <th>物品</th>
-                    <th style="text-align:right">產出</th>
-                    <th style="text-align:right">消耗</th>
-                    <th style="text-align:right">差額</th>
+                    <th>@L["bal.product"]</th>
+                    <th style="text-align:right">@L["bal.output"]</th>
+                    <th style="text-align:right">@L["bal.consumption"]</th>
+                    <th style="text-align:right">@L["bal.net"]</th>
                 </tr>
             </thead>
             <tbody>
@@ -93,10 +96,16 @@
     [Parameter] public double AverageSeconds { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
+    protected override void OnInitialized() => L.Changed += OnLanguageChanged;
+
+    private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.Changed -= OnLanguageChanged;
+
     // 模擬的速率是移動平均，會在整數附近小幅浮動；顯示到小數一位，差距在 0.05 以內視為平衡
     private const double BalanceTolerance = 0.05;
 
-    private string ProductName(string id) => Products.TryGetValue(id, out var p) ? p.Name : id;
+    private string ProductName(string id) => Products.TryGetValue(id, out var p) ? L.DataItemName(p) : id;
 
     private static string Format(double value) => value.ToString("0.##");
 
