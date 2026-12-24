@@ -112,7 +112,7 @@
                     }
                     @foreach (var warning in context.Warnings)
                     {
-                        <div class="cost-note cost-warning">@warning</div>
+                        <div class="cost-note cost-warning">@L.Format(warning.Key, ProductName(warning.ProductId))</div>
                     }
                 </MudTd>
                 <MudTd DataLabel="@L["cost.col.cost"]">@Format(context.WeightedCost)</MudTd>

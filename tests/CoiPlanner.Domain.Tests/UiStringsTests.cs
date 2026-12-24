@@ -41,4 +41,17 @@ public class UiStringsTests
         foreach (var key in new[] { "days30", "days180", "year1", "year5", "year10" })
             Assert.True(UiStrings.All.ContainsKey("range." + key));
     }
+
+    [Fact]
+    public void PlanIssues_HaveEnglishSentencesWithoutChinese()
+    {
+        // PlanCalculator 只給鍵與參數；英文句子不可混入中文（參數是資料檔名稱的情況除外，這裡用 ASCII 參數）
+        var keys = UiStrings.All.Keys.Where(k => k.StartsWith("issue.")).ToList();
+        Assert.NotEmpty(keys);
+        foreach (var key in keys)
+        {
+            var text = UiStrings.Format(key, chinese: false, "1", "2", "3", "4");
+            Assert.DoesNotMatch(@"[\u4e00-\u9fff]", text);
+        }
+    }
 }

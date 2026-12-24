@@ -33,7 +33,7 @@ public sealed class PlanCalculator
         {
             if (!ids.Add(node.Id))
             {
-                issues.Add(new($"節點 id '{node.Id}' 重複。", node.Id));
+                issues.Add(new("issue.duplicateNode", [node.Id], node.Id));
                 continue;
             }
 
@@ -59,7 +59,7 @@ public sealed class PlanCalculator
         {
             if (!ids.Add(source.Id))
             {
-                issues.Add(new($"節點 id '{source.Id}' 重複。", source.Id));
+                issues.Add(new("issue.duplicateNode", [source.Id], source.Id));
                 continue;
             }
 
@@ -79,7 +79,7 @@ public sealed class PlanCalculator
         var powerUse = nodeResults.Sum(n => n.PowerUseKw);
         var powerGeneration = nodeResults.Sum(n => n.PowerGenerationKw);
         if (powerUse > powerGeneration + 1e-9)
-            issues.Add(new($"電力不足：機器共耗電 {powerUse:0.##} kW，發電只有 {powerGeneration:0.##} kW。"));
+            issues.Add(new("issue.powerShortage", [Num(powerUse), Num(powerGeneration)]));
 
         return new PlanResult(nodeResults, issues, capacities);
     }
@@ -89,12 +89,12 @@ public sealed class PlanCalculator
         var ok = true;
         if (!_products.ContainsKey(source.ProductId))
         {
-            issues.Add(new($"資源 '{source.Id}' 的物品 '{source.ProductId}' 不存在。", source.Id));
+            issues.Add(new("issue.sourceProductMissing", [source.Id, source.ProductId], source.Id));
             ok = false;
         }
         if (source.RatePerMinute < 0)
         {
-            issues.Add(new($"資源 '{source.Id}' 的每分鐘產量不能是負數。", source.Id));
+            issues.Add(new("issue.sourceNegative", [source.Id], source.Id));
             ok = false;
         }
         return ok;
@@ -105,22 +105,22 @@ public sealed class PlanCalculator
         var ok = true;
         if (node.Count <= 0)
         {
-            issues.Add(new($"節點 '{node.Id}' 的機器數量必須大於 0。", node.Id));
+            issues.Add(new("issue.nodeCount", [node.Id], node.Id));
             ok = false;
         }
         if (!_machines.TryGetValue(node.MachineId, out var machine))
         {
-            issues.Add(new($"節點 '{node.Id}' 的機器 '{node.MachineId}' 不存在。", node.Id));
+            issues.Add(new("issue.nodeMachineMissing", [node.Id, node.MachineId], node.Id));
             ok = false;
         }
         if (!_recipes.TryGetValue(node.RecipeId, out var recipe))
         {
-            issues.Add(new($"節點 '{node.Id}' 的配方 '{node.RecipeId}' 不存在。", node.Id));
+            issues.Add(new("issue.nodeRecipeMissing", [node.Id, node.RecipeId], node.Id));
             ok = false;
         }
         if (machine is not null && recipe is not null && !machine.CanRun(recipe.Id))
         {
-            issues.Add(new($"機器 '{machine.Name}' 不能執行配方 '{recipe.Name}'。", node.Id));
+            issues.Add(new("issue.machineCannotRun", [machine.Name, recipe.Name], node.Id));
             ok = false;
         }
         return ok ? recipe : null;
@@ -135,19 +135,19 @@ public sealed class PlanCalculator
         var capacity = CheckTransport(edge, index, issues);
 
         if (!_products.ContainsKey(edge.ProductId))
-            issues.Add(new($"連線 #{index} 的物品 '{edge.ProductId}' 不存在。", EdgeIndex: index));
+            issues.Add(new("issue.edgeProductMissing", [index, edge.ProductId], EdgeIndex: index));
         if (edge.SourceNodeId == edge.TargetNodeId)
-            issues.Add(new($"連線 #{index} 的來源與目標是同一個節點。", EdgeIndex: index));
+            issues.Add(new("issue.edgeSelfLoop", [index], EdgeIndex: index));
 
         if (!ids.Contains(edge.SourceNodeId))
-            issues.Add(new($"連線 #{index} 的來源節點 '{edge.SourceNodeId}' 不存在。", EdgeIndex: index));
+            issues.Add(new("issue.edgeSourceMissing", [index, edge.SourceNodeId], EdgeIndex: index));
         else if (produces.TryGetValue(edge.SourceNodeId, out var outputs) && !outputs.Contains(edge.ProductId))
-            issues.Add(new($"連線 #{index}：來源節點 '{edge.SourceNodeId}' 不產出 '{edge.ProductId}'。", EdgeIndex: index));
+            issues.Add(new("issue.edgeSourceNoOutput", [index, edge.SourceNodeId, edge.ProductId], EdgeIndex: index));
 
         if (!ids.Contains(edge.TargetNodeId))
-            issues.Add(new($"連線 #{index} 的目標節點 '{edge.TargetNodeId}' 不存在。", EdgeIndex: index));
+            issues.Add(new("issue.edgeTargetMissing", [index, edge.TargetNodeId], EdgeIndex: index));
         else if (consumes.TryGetValue(edge.TargetNodeId, out var inputs) && !inputs.Contains(edge.ProductId))
-            issues.Add(new($"連線 #{index}：目標節點 '{edge.TargetNodeId}' 不使用 '{edge.ProductId}'。", EdgeIndex: index));
+            issues.Add(new("issue.edgeTargetNoInput", [index, edge.TargetNodeId, edge.ProductId], EdgeIndex: index));
 
         // 端點節點本身有錯（例如機器不存在）時不在 produces/consumes 中，這條線也不計算流量
         var endpointsOk = produces.ContainsKey(edge.SourceNodeId) && consumes.ContainsKey(edge.TargetNodeId);
@@ -161,25 +161,29 @@ public sealed class PlanCalculator
             return null;
         if (product.Background)
         {
-            issues.Add(new($"連線 #{index}：'{product.Name}' 是背景統計值，不能連線。", EdgeIndex: index));
+            issues.Add(new("issue.edgeBackground", [index, product.Name], EdgeIndex: index));
             return null;
         }
         if (product.Kind is null || !_transportsByKind.TryGetValue(product.Kind, out var transport))
         {
-            issues.Add(new($"連線 #{index}：物品 '{product.Name}' 沒有對應的運輸方式。", EdgeIndex: index));
+            issues.Add(new("issue.edgeNoTransport", [index, product.Name], EdgeIndex: index));
             return null;
         }
         if (edge.Transport != transport.Id)
         {
-            var actual = string.IsNullOrEmpty(edge.Transport) ? "未指定" : $"'{edge.Transport}'";
-            issues.Add(new($"連線 #{index}：'{product.Name}' 必須用{transport.Name}運輸，目前為 {actual}。", EdgeIndex: index));
+            issues.Add(string.IsNullOrEmpty(edge.Transport)
+                ? new("issue.edgeTransportUnset", [index, product.Name, transport.Name], EdgeIndex: index)
+                : new("issue.edgeWrongTransport", [index, product.Name, transport.Name, edge.Transport], EdgeIndex: index));
             return null;
         }
         if (transport.CapacityPerMinute(edge.Tier) is not { } capacity)
         {
-            issues.Add(new($"連線 #{index}：{transport.Name}沒有 {edge.Tier} 級（共 {transport.TiersPerMinute.Count} 級）。", EdgeIndex: index));
+            issues.Add(new("issue.edgeNoTier", [index, transport.Name, edge.Tier, transport.TiersPerMinute.Count], EdgeIndex: index));
             return null;
         }
         return capacity;
     }
+
+    /// <summary>訊息裡的數字：最多兩位小數，不帶千分位（和語言無關）。</summary>
+    private static string Num(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 }

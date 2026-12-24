@@ -739,8 +739,9 @@ async function main() {
             await dropFile("issue.json");
             await page.click('[aria-label="產線規劃面板"]');
             await page.waitForSelector(".planner-side:not(.d-none) .mud-alert");
+            // 問題句子依介面語言組（前面的語言步驟可能把語言留在英文），所以中英文都接受
             const alerts = await page.locator(".planner-side:not(.d-none) .mud-alert").allInnerTexts();
-            assert(alerts.length === 1 && alerts[0].includes("沒有 9 級"), `錯誤清單：${JSON.stringify(alerts)}`);
+            assert(alerts.length === 1 && /沒有 9 級|has no tier 9/.test(alerts[0]), `錯誤清單：${JSON.stringify(alerts)}`);
 
             await dropFile("basic.json");
             await page.waitForSelector(".planner-side:not(.d-none) .mud-alert", { state: "detached" });

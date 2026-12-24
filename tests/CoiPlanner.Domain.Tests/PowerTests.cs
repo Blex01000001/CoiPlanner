@@ -46,7 +46,7 @@ public class PowerTests
         var result = Check(Plan(generators: 1, drills: 2));
 
         var issue = Assert.Single(result.Issues);
-        Assert.Contains("電力不足", issue.Message);
+        Assert.Contains("電力不足", issue.Zh());
         Assert.Null(issue.NodeId);
         Assert.Null(issue.EdgeIndex);
     }
@@ -129,8 +129,8 @@ public class PowerTests
             Nodes = [Generator("g"), Furnace("f")],
             Edges = [Link("g", "f", "smog")],
         };
-        var issue = Assert.Single(Check(plan).Issues, i => i.EdgeIndex == 0 && i.Message.Contains("背景統計值"));
-        Assert.Contains("Smog", issue.Message);
+        var issue = Assert.Single(Check(plan).Issues, i => i.EdgeIndex == 0 && i.Zh().Contains("背景統計值"));
+        Assert.Contains("Smog", issue.Zh());
     }
 
     [Fact]

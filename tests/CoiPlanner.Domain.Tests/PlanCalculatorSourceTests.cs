@@ -58,7 +58,7 @@ public class PlanCalculatorSourceTests
     {
         var result = _calculator.Calculate(Plan([], [Source("s", "unobtainium", 10)]));
 
-        Assert.Contains("'unobtainium'", Assert.Single(result.Issues).Message);
+        Assert.Contains("'unobtainium'", Assert.Single(result.Issues).Zh());
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public class PlanCalculatorSourceTests
     {
         var result = _calculator.Calculate(Plan([Furnace("x")], [Source("x", "iron_ore", 10)]));
 
-        Assert.Contains("重複", Assert.Single(result.Issues).Message);
+        Assert.Contains("重複", Assert.Single(result.Issues).Zh());
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public class PlanCalculatorSourceTests
             [Source("s", "iron_ore", 10)],
             Link("s", "f", "alpha_ore")));
 
-        Assert.Contains(result.Issues, i => i.EdgeIndex == 0 && i.Message.Contains("不產出"));
+        Assert.Contains(result.Issues, i => i.EdgeIndex == 0 && i.Zh().Contains("不產出"));
     }
 
     [Fact]
@@ -88,6 +88,6 @@ public class PlanCalculatorSourceTests
             [Source("s", "beta_ingot", 10)],
             Link("f", "s", "beta_ingot")));
 
-        Assert.Contains(result.Issues, i => i.EdgeIndex == 0 && i.Message.Contains("不使用"));
+        Assert.Contains(result.Issues, i => i.EdgeIndex == 0 && i.Zh().Contains("不使用"));
     }
 }

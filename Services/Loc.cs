@@ -45,6 +45,9 @@ public sealed class Loc(BrowserStorage storage, NameBook names)
 
     public string this[string key] => Get(key);
 
+    /// <summary>規劃問題的句子：訊息鍵與參數由 Domain 給，這裡依目前語言組成。</summary>
+    public string Issue(CoiPlanner.Domain.Models.PlanIssue issue) => Format(issue.Key, [.. issue.Args]);
+
     public string Format(string key, params object[] args) =>
         string.Format(System.Globalization.CultureInfo.InvariantCulture, Get(key), args);
 

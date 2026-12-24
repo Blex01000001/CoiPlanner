@@ -59,7 +59,7 @@ public class RecipeCostCalculatorTests
         Near(2.0 / 3, Amount(route.RawInputs, "gamma_plate"));
         Near(1.0 / 3, Amount(route.RawInputs, "alpha_ore"));
         Near(1, route.WeightedCost, 1e-6);
-        Assert.Contains(route.Warnings, w => w.Contains("循環") && w.Contains("Gamma Plate"));
+        Assert.Contains(route.Warnings, w => w.Key == CostWarning.Cycle && w.ProductId == "gamma_plate");
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public class RecipeCostCalculatorTests
         var report = _calculator.Calculate("delta");
 
         var route = Assert.Single(report.Routes);
-        Assert.Contains(route.Warnings, w => w.Contains("Epsilon"));
+        Assert.Contains(route.Warnings, w => w.ProductId == "epsilon");
         Assert.True(Amount(route.RawInputs, "epsilon") > 0);   // 視為外部輸入
         Assert.True(double.IsFinite(route.WeightedCost));
     }

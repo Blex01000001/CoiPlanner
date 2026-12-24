@@ -17,8 +17,11 @@ public sealed record NodeResult(
 /// <summary>某一種維修每分鐘的總需求量。</summary>
 public sealed record MaintenanceTotal(string Type, double PerMinute);
 
-/// <summary>規劃中的問題；NodeId 或 EdgeIndex 指出問題所在位置。</summary>
-public sealed record PlanIssue(string Message, string? NodeId = null, int? EdgeIndex = null);
+/// <summary>
+/// 規劃中的問題；NodeId 或 EdgeIndex 指出問題所在位置。Domain 不產生句子，只給訊息鍵（<c>issue.*</c>）與參數，
+/// 顯示時由 <c>Loc</c>（介面）或 <see cref="Services.UiStrings.Format"/>（測試）依語言組成句子。
+/// </summary>
+public sealed record PlanIssue(string Key, IReadOnlyList<object?> Args, string? NodeId = null, int? EdgeIndex = null);
 
 /// <summary>
 /// 規劃的檢查結果。Nodes 只包含通過檢查的節點；EdgeCapacities 依 <see cref="ProductionPlan.Edges"/> 的順序列出

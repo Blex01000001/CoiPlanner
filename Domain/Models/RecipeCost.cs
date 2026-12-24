@@ -39,7 +39,7 @@ public sealed record UpstreamStep(
 /// <param name="Workers">維持 1 單位/分需要的工人。</param>
 /// <param name="Maintenance">維持 1 單位/分每分鐘需要的維修，依種類。</param>
 /// <param name="Steps">展開時中間物品選用的配方。</param>
-/// <param name="Warnings">展開時遇到的問題（循環、沒有可行做法而視為外部輸入）。</param>
+/// <param name="Warnings">展開時遇到的問題（循環、沒有可行做法而視為外部輸入）；只有鍵與物品，句子由畫面依語言組。</param>
 public sealed record RouteCost(
     string RecipeId,
     IReadOnlyList<ProductAmount> RawInputs,
@@ -50,7 +50,14 @@ public sealed record RouteCost(
     double Workers,
     IReadOnlyList<MaintenanceNeed> Maintenance,
     IReadOnlyList<UpstreamStep> Steps,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<CostWarning> Warnings);
+
+/// <summary>展開時的警告：<see cref="Key"/> 是 UiStrings 的鍵（參數 {0} ＝ 物品名稱），<see cref="ProductId"/> 是有問題的物品。</summary>
+public sealed record CostWarning(string Key, string ProductId)
+{
+    public const string Cycle = "cost.warnCycle";
+    public const string NoRecipe = "cost.warnNoRecipe";
+}
 
 /// <summary>某個目標物品的成本比較：每個能直接產出它的配方一列，依加權成本由低到高排序。</summary>
 public sealed record CostReport(string ProductId, IReadOnlyList<RouteCost> Routes)

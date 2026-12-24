@@ -1,4 +1,6 @@
 @using CoiPlanner.Domain.Models
+@using CoiPlanner.Services
+@inject Loc L
 @* 產線規劃面板：操作說明、匯出／匯入／清空、模擬規則說明與規劃問題清單。
    用 d-none 隱藏而不是不渲染：檔案上傳元件要一直存在，匯入才不會因為面板收合而失效。
    匯入的邏輯（讀檔、載入）在 Planner 頁，這裡只負責選檔的畫面。 *@
@@ -44,7 +46,7 @@
     {
         @foreach (var issue in Result.Issues)
         {
-            <MudAlert Severity="Severity.Error" Dense="true" Class="mb-1">@issue.Message</MudAlert>
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mb-1">@L.Issue(issue)</MudAlert>
         }
     }
 </MudPaper>
