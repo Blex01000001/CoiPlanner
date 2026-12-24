@@ -1,30 +1,33 @@
 @page "/data"
 @using CoiPlanner.Domain.Models
+@using CoiPlanner.Services
+@implements IDisposable
 @inject GameData Data
+@inject Loc L
 
-<PageTitle>資料瀏覽 - CoiPlanner</PageTitle>
+<PageTitle>@L["data.pageTitle"]</PageTitle>
 
-<MudText Typo="Typo.h5" GutterBottom="true">資料瀏覽</MudText>
+<MudText Typo="Typo.h5" GutterBottom="true">@L["data.title"]</MudText>
 <MudText Typo="Typo.body2" Class="mb-4">
-    來源：Data/*.json。速率為單台機器每分鐘的數量。
+    @L["data.source"]
 </MudText>
 
 <MudTabs Elevation="1" Rounded="true" TabPanelsClass="pa-4">
-    <MudTabPanel Text="@($"物品 ({Data.Products.Count})")">
+    <MudTabPanel Text="@L.Format("data.tab.products", Data.Products.Count)">
         <MudTable Items="Data.Products" Dense="true" Hover="true" Elevation="0">
             <HeaderContent>
                 <MudTh>Id</MudTh>
-                <MudTh>名稱</MudTh>
-                <MudTh>單位</MudTh>
-                <MudTh>運輸方式</MudTh>
-                <MudTh>顏色</MudTh>
+                <MudTh>@L["data.col.name"]</MudTh>
+                <MudTh>@L["data.col.unit"]</MudTh>
+                <MudTh>@L["data.col.transport"]</MudTh>
+                <MudTh>@L["data.col.color"]</MudTh>
             </HeaderContent>
             <RowTemplate>
                 <MudTd DataLabel="Id"><code>@context.Id</code></MudTd>
-                <MudTd DataLabel="名稱">@context.Name</MudTd>
-                <MudTd DataLabel="單位">@context.Unit</MudTd>
-                <MudTd DataLabel="運輸方式">@TransportName(context.Kind)</MudTd>
-                <MudTd DataLabel="顏色">
+                <MudTd DataLabel="@L["data.col.name"]">@L.DataItemName(context)</MudTd>
+                <MudTd DataLabel="@L["data.col.unit"]">@context.Unit</MudTd>
+                <MudTd DataLabel="@L["data.col.transport"]">@TransportName(context.Kind)</MudTd>
+                <MudTd DataLabel="@L["data.col.color"]">
                     @if (context.Color is not null)
                     {
                         <span style="display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:middle;background:@context.Color"></span>
@@ -35,87 +38,87 @@
         </MudTable>
     </MudTabPanel>
 
-    <MudTabPanel Text="@($"配方 ({Data.Recipes.Count})")">
+    <MudTabPanel Text="@L.Format("data.tab.recipes", Data.Recipes.Count)">
         <MudTable Items="Data.Recipes" Dense="true" Hover="true" Elevation="0">
             <HeaderContent>
-                <MudTh>名稱</MudTh>
-                <MudTh Style="text-align:right">週期 (秒)</MudTh>
-                <MudTh>輸入</MudTh>
-                <MudTh>輸出</MudTh>
+                <MudTh>@L["data.col.name"]</MudTh>
+                <MudTh Style="text-align:right">@L["data.col.cycle"]</MudTh>
+                <MudTh>@L["data.col.inputs"]</MudTh>
+                <MudTh>@L["data.col.outputs"]</MudTh>
             </HeaderContent>
             <RowTemplate>
-                <MudTd DataLabel="名稱">
-                    @context.Name
+                <MudTd DataLabel="@L["data.col.name"]">
+                    @L.RecipeName(context.Name)
                     @if (context.Locked)
                     {
-                        <MudChip T="string" Size="Size.Small" Class="ml-1">未解鎖</MudChip>
+                        <MudChip T="string" Size="Size.Small" Class="ml-1">@L["data.locked"]</MudChip>
                     }
                     <MudText Typo="Typo.caption" Class="d-block"><code>@context.Id</code></MudText>
                 </MudTd>
-                <MudTd DataLabel="週期 (秒)" Style="text-align:right">@context.CycleSeconds</MudTd>
-                <MudTd DataLabel="輸入">@ItemList(context, context.Inputs, context.InputPerMinute)</MudTd>
-                <MudTd DataLabel="輸出">@ItemList(context, context.Outputs, context.OutputPerMinute)</MudTd>
+                <MudTd DataLabel="@L["data.col.cycle"]" Style="text-align:right">@context.CycleSeconds</MudTd>
+                <MudTd DataLabel="@L["data.col.inputs"]">@ItemList(context, context.Inputs, context.InputPerMinute)</MudTd>
+                <MudTd DataLabel="@L["data.col.outputs"]">@ItemList(context, context.Outputs, context.OutputPerMinute)</MudTd>
             </RowTemplate>
         </MudTable>
     </MudTabPanel>
 
-    <MudTabPanel Text="@($"機器 ({Data.Machines.Count})")">
+    <MudTabPanel Text="@L.Format("data.tab.machines", Data.Machines.Count)">
         <MudTable Items="Data.Machines" Dense="true" Hover="true" Elevation="0" Filter="MachineMatches">
             <ToolBarContent>
-                <MudTextField @bind-Value="_machineSearch" Placeholder="搜尋機器名稱" Immediate="true" Clearable="true"
+                <MudTextField @bind-Value="_machineSearch" Placeholder="@L["data.searchMachines"]" Immediate="true" Clearable="true"
                               Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
                               Variant="Variant.Outlined" Margin="Margin.Dense" />
             </ToolBarContent>
             <HeaderContent>
-                <MudTh>名稱</MudTh>
-                <MudTh>可執行配方</MudTh>
-                <MudTh>耗電／發電 (kW)</MudTh>
-                <MudTh>工人</MudTh>
-                <MudTh>維修（每分鐘）</MudTh>
-                <MudTh>算力 (TF)</MudTh>
+                <MudTh>@L["data.col.name"]</MudTh>
+                <MudTh>@L["data.col.recipes"]</MudTh>
+                <MudTh>@L["data.col.power"]</MudTh>
+                <MudTh>@L["data.col.workers"]</MudTh>
+                <MudTh>@L["data.col.maintenance"]</MudTh>
+                <MudTh>@L["data.col.computing"]</MudTh>
             </HeaderContent>
             <RowTemplate>
-                <MudTd DataLabel="名稱">
-                    @context.Name
+                <MudTd DataLabel="@L["data.col.name"]">
+                    @L.MachineName(context.Name)
                     <MudText Typo="Typo.caption" Class="d-block"><code>@context.Id</code></MudText>
                 </MudTd>
-                <MudTd DataLabel="可執行配方">
+                <MudTd DataLabel="@L["data.col.recipes"]">
                     @foreach (var recipeId in context.RecipeIds)
                     {
-                        <MudChip T="string" Size="Size.Small">@RecipeName(recipeId)</MudChip>
+                        <MudChip T="string" Size="Size.Small">@L.RecipeName(RecipeName(recipeId))</MudChip>
                     }
                 </MudTd>
-                <MudTd DataLabel="耗電／發電 (kW)">
-                    @if (context.PowerUseKw > 0) { <span>耗 @context.PowerUseKw.ToString("0.##")</span> }
-                    @if (context.PowerGenerationKw > 0) { <span>發 @context.PowerGenerationKw.ToString("0.##")</span> }
+                <MudTd DataLabel="@L["data.col.power"]">
+                    @if (context.PowerUseKw > 0) { <span>@L.Format("data.powerUse", context.PowerUseKw.ToString("0.##"))</span> }
+                    @if (context.PowerGenerationKw > 0) { <span>@L.Format("data.powerGen", context.PowerGenerationKw.ToString("0.##"))</span> }
                 </MudTd>
-                <MudTd DataLabel="工人">@(context.Workers > 0 ? context.Workers.ToString("0.##") : "")</MudTd>
-                <MudTd DataLabel="維修（每分鐘）">
+                <MudTd DataLabel="@L["data.col.workers"]">@(context.Workers > 0 ? context.Workers.ToString("0.##") : "")</MudTd>
+                <MudTd DataLabel="@L["data.col.maintenance"]">
                     @if (context.MaintenancePerMinute > 0) { <span>@context.MaintenanceType @context.MaintenancePerMinute.ToString("0.##")</span> }
                 </MudTd>
-                <MudTd DataLabel="算力 (TF)">@(context.ComputingTf > 0 ? context.ComputingTf.ToString("0.##") : "")</MudTd>
+                <MudTd DataLabel="@L["data.col.computing"]">@(context.ComputingTf > 0 ? context.ComputingTf.ToString("0.##") : "")</MudTd>
             </RowTemplate>
         </MudTable>
     </MudTabPanel>
 
-    <MudTabPanel Text="@($"運輸 ({Data.Transports.Count})")">
+    <MudTabPanel Text="@L.Format("data.tab.transports", Data.Transports.Count)">
         <MudTable Items="Data.Transports" Dense="true" Hover="true" Elevation="0">
             <HeaderContent>
-                <MudTh>名稱</MudTh>
-                <MudTh>物品型態</MudTh>
-                <MudTh>各級吞吐量（每分鐘）</MudTh>
+                <MudTh>@L["data.col.name"]</MudTh>
+                <MudTh>@L["data.col.kind"]</MudTh>
+                <MudTh>@L["data.col.tiers"]</MudTh>
             </HeaderContent>
             <RowTemplate>
-                <MudTd DataLabel="名稱">
+                <MudTd DataLabel="@L["data.col.name"]">
                     @context.Name
                     <MudText Typo="Typo.caption" Class="d-block"><code>@context.Id</code></MudText>
                 </MudTd>
-                <MudTd DataLabel="物品型態"><code>@context.Kind</code></MudTd>
-                <MudTd DataLabel="各級吞吐量（每分鐘）">
+                <MudTd DataLabel="@L["data.col.kind"]"><code>@context.Kind</code></MudTd>
+                <MudTd DataLabel="@L["data.col.tiers"]">
                     @* 不能在 for 迴圈裡直接用 i：MudChip 的內容會在迴圈結束後才產生，那時 i 已經超出範圍 *@
                     @foreach (var (capacity, tier) in context.TiersPerMinute.Select((c, i) => (c, i + 1)))
                     {
-                        <MudChip T="string" Size="Size.Small">@tier 級：@capacity.ToString("0.##")</MudChip>
+                        <MudChip T="string" Size="Size.Small">@L.Format("data.tier", tier, capacity.ToString("0.##"))</MudChip>
                     }
                 </MudTd>
             </RowTemplate>
@@ -131,13 +134,19 @@
     {
         _products = Data.Products.ToDictionary(p => p.Id);
         _recipes = Data.Recipes.ToDictionary(r => r.Id);
+        L.Changed += OnLanguageChanged;
     }
+
+    private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.Changed -= OnLanguageChanged;
 
     private string _machineSearch = "";
 
     private bool MachineMatches(Machine m) =>
         string.IsNullOrWhiteSpace(_machineSearch)
         || m.Name.Contains(_machineSearch.Trim(), StringComparison.OrdinalIgnoreCase)
+        || L.MachineName(m.Name).Contains(_machineSearch.Trim(), StringComparison.OrdinalIgnoreCase)
         || m.Id.Contains(_machineSearch.Trim(), StringComparison.OrdinalIgnoreCase);
 
     private string RecipeName(string id) => _recipes.TryGetValue(id, out var r) ? r.Name : id;
@@ -157,9 +166,9 @@
         {
             var product = _products[item.ProductId];
             <div>
-                @product.Name × @item.Quantity
+                @L.DataItemName(product) × @item.Quantity
                 <MudText Typo="Typo.caption" Inline="true" Color="Color.Primary">
-                    （@perMinute(item.ProductId).ToString("0.##") @product.Unit/分）
+                    @L.Format("data.perMinute", perMinute(item.ProductId).ToString("0.##"), product.Unit)
                 </MudText>
             </div>
         }

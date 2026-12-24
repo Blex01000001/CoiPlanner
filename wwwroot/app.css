@@ -48,6 +48,21 @@ h1:focus {
 }
 
 /* 目前不在該頁時的按鈕：淺灰色，深色畫布上才看得到（和規劃頁右側按鈕相同） */
+/* 語言切換鈕：和換頁按鈕同寬，放在最下面 */
+.app-lang {
+    width: 34px;
+    padding: 4px 0;
+    border: 0;
+    border-radius: 4px;
+    background: #e8e8e8;
+    color: #424242;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
+}
+.app-lang:hover { background: #fff; }
+
 .app-nav-idle {
     background-color: #e8e8e8 !important;
     color: #424242 !important;

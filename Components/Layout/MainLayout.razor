@@ -1,5 +1,8 @@
 @inherits LayoutComponentBase
+@implements IDisposable
+@using CoiPlanner.Services
 @inject NavigationManager Navigation
+@inject Loc L
 
 <MudThemeProvider />
 <MudPopoverProvider />
@@ -13,15 +16,17 @@
     {
     <div class="app-nav">
         <MudIconButton Icon="@Icons.Material.Filled.AccountTree" Variant="Variant.Filled" Size="Size.Small"
-                       Color="@ButtonColor(NavPage.Planner)" Class="@ButtonClass(NavPage.Planner)" Href="@Navigation.BaseUri" title="產線規劃" aria-label="產線規劃" />
+                       Color="@ButtonColor(NavPage.Planner)" Class="@ButtonClass(NavPage.Planner)" Href="@Navigation.BaseUri" title="@L["nav.planner"]" aria-label="@L["nav.planner"]" />
         <MudIconButton Icon="@Icons.Material.Filled.MenuBook" Variant="Variant.Filled" Size="Size.Small"
-                       Color="@ButtonColor(NavPage.Data)" Class="@ButtonClass(NavPage.Data)" Href="@($"{Navigation.BaseUri}data")" title="資料瀏覽" aria-label="資料瀏覽" />
+                       Color="@ButtonColor(NavPage.Data)" Class="@ButtonClass(NavPage.Data)" Href="@($"{Navigation.BaseUri}data")" title="@L["nav.data"]" aria-label="@L["nav.data"]" />
         <MudIconButton Icon="@Icons.Material.Filled.Calculate" Variant="Variant.Filled" Size="Size.Small"
-                       Color="@ButtonColor(NavPage.Cost)" Class="@ButtonClass(NavPage.Cost)" Href="@($"{Navigation.BaseUri}cost")" title="配方成本" aria-label="配方成本" />
+                       Color="@ButtonColor(NavPage.Cost)" Class="@ButtonClass(NavPage.Cost)" Href="@($"{Navigation.BaseUri}cost")" title="@L["nav.cost"]" aria-label="@L["nav.cost"]" />
         <MudIconButton Icon="@Icons.Material.Filled.Hub" Variant="Variant.Filled" Size="Size.Small"
-                       Color="@ButtonColor(NavPage.Graph)" Class="@ButtonClass(NavPage.Graph)" Href="@($"{Navigation.BaseUri}graph")" title="機器關聯圖" aria-label="機器關聯圖" />
+                       Color="@ButtonColor(NavPage.Graph)" Class="@ButtonClass(NavPage.Graph)" Href="@($"{Navigation.BaseUri}graph")" title="@L["nav.graph"]" aria-label="@L["nav.graph"]" />
         <MudIconButton Icon="@Icons.Material.Filled.Inventory2" Variant="Variant.Filled" Size="Size.Small"
-                       Color="@ButtonColor(NavPage.Resources)" Class="@ButtonClass(NavPage.Resources)" Href="@($"{Navigation.BaseUri}resources")" title="資源儀表板" aria-label="資源儀表板" />
+                       Color="@ButtonColor(NavPage.Resources)" Class="@ButtonClass(NavPage.Resources)" Href="@($"{Navigation.BaseUri}resources")" title="@L["nav.resources"]" aria-label="@L["nav.resources"]" />
+        @* 語言切換（全站共用一個設定）；儀表板自己的標題列也有一顆 *@
+        <button type="button" class="app-lang" title="@L["lang.switchTip"]" @onclick="ToggleLanguage">@L["lang.switch"]</button>
     </div>
     }
     <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="app-content py-4">
@@ -30,12 +35,24 @@
 </MudLayout>
 
 <div id="blazor-error-ui">
-    發生未預期的錯誤。
-    <a href="" class="reload">重新載入</a>
+    @L["layout.error"]
+    <a href="" class="reload">@L["layout.reload"]</a>
     <a class="dismiss">🗙</a>
 </div>
 
 @code {
+    protected override async Task OnInitializedAsync()
+    {
+        L.Changed += OnLanguageChanged;
+        await L.InitAsync();
+    }
+
+    private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.Changed -= OnLanguageChanged;
+
+    private Task ToggleLanguage() => L.SetAsync(L.IsChinese ? Language.English : Language.Chinese);
+
     private enum NavPage { Planner, Data, Cost, Graph, Resources }
 
     // 產線規劃是起始頁（/ 與 /planner）；其餘依路徑：/data 資料瀏覽、/cost 配方成本、/graph 機器關聯圖、/resources 資源儀表板
