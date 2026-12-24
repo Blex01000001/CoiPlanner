@@ -17,6 +17,23 @@ public sealed class GameNames
     private readonly IReadOnlyDictionary<string, string> _machines;
     private readonly IReadOnlyDictionary<string, string> _recipes;
 
+    /// <summary>名稱改成統一寫法（<see cref="EnglishNames"/>）的副本；配方名稱裡嵌的物品名稱一起換。</summary>
+    public GameNames NormalizedEnglish()
+    {
+        var products = _products.ToDictionary(p => p.Key, p => EnglishNames.Normalize(p.Value));
+        var machines = _machines.ToDictionary(m => m.Key, m => EnglishNames.Normalize(m.Value));
+        var replacements = _products.Values.Distinct().Select(v => (v, EnglishNames.Normalize(v))).Where(x => x.v != x.Item2)
+            .OrderByDescending(x => x.v.Length).ToList();
+        var recipes = _recipes.ToDictionary(r => r.Key, r =>
+        {
+            var name = r.Value;
+            foreach (var (from, to) in replacements)
+                name = name.Replace(from, to);
+            return name;
+        });
+        return new GameNames(Language, products, machines, recipes);
+    }
+
     private GameNames(string language, IReadOnlyDictionary<string, string> products,
         IReadOnlyDictionary<string, string> machines, IReadOnlyDictionary<string, string> recipes)
     {

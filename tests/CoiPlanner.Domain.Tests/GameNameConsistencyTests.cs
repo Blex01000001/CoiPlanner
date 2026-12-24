@@ -55,3 +55,42 @@ public class GameNameConsistencyTests
         Assert.Empty(dup);
     }
 }
+
+public class EnglishNamesTests
+{
+    private static readonly GameNames En = GameNames.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Resources/names.en.json"))).NormalizedEnglish();
+
+    [Theory]
+    [InlineData("Construction Parts II", "Construction parts II")]
+    [InlineData("Maintenance II depot", "Maintenance depot II")]
+    [InlineData("Microchips stage 1 a", "Microchips stage 1a")]
+    [InlineData("Rotary Kiln (gas)", "Rotary kiln (gas)")]
+    [InlineData("Concrete Mixer III", "Concrete mixer III")]
+    [InlineData("PCB", "PCB")]
+    [InlineData("MOX rod", "MOX rod")]
+    [InlineData("Distillation (stage II)", "Distillation (stage II)")]
+    public void Normalize_UsesSentenceCaseAndTrailingNumerals(string raw, string expected) =>
+        Assert.Equal(expected, EnglishNames.Normalize(raw));
+
+    [Fact]
+    public void NormalizedEnglishMap_IsConsistent()
+    {
+        var all = new List<string>();
+        foreach (var id in new[] { "Product_ConstructionParts", "Product_LabEquipment4", "Product_MicrochipsStage1A" })
+            all.Add(En.Product(id)!);
+        Assert.Equal(["Construction parts", "Lab equipment IV", "Microchips stage 1a"], all);
+        Assert.Equal("Maintenance depot II", En.Machine("MaintenanceDepotT2"));
+        // 配方名稱裡嵌的物品名稱跟著換
+        Assert.Equal("Construction parts + Electronics → Construction parts II", En.Recipe("Cp2Assembly"));
+        // 不再有 Title Case（第二個單字以後大寫開頭，縮寫與羅馬數字除外）
+        foreach (var name in En.Machines.Values.Concat(new[] { En.Product("Product_VehicleParts3")! }))
+            Assert.DoesNotMatch(@"^\S+ [A-Z][a-z]+", name);
+    }
+
+    [Fact]
+    public void NormalizedEnglishMap_NamesAreUnique()
+    {
+        var machines = En.Machines.Values.ToList();
+        Assert.Equal(machines.Count, machines.Distinct().Count());
+    }
+}
