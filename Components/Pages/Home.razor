@@ -25,7 +25,7 @@
             <RowTemplate>
                 <MudTd DataLabel="Id"><code>@context.Id</code></MudTd>
                 <MudTd DataLabel="@L["data.col.name"]">@L.DataItemName(context)</MudTd>
-                <MudTd DataLabel="@L["data.col.unit"]">@context.Unit</MudTd>
+                <MudTd DataLabel="@L["data.col.unit"]">@L.Unit(context.Unit)</MudTd>
                 <MudTd DataLabel="@L["data.col.transport"]">@TransportName(context.Kind)</MudTd>
                 <MudTd DataLabel="@L["data.col.color"]">
                     @if (context.Color is not null)
@@ -94,7 +94,7 @@
                 </MudTd>
                 <MudTd DataLabel="@L["data.col.workers"]">@(context.Workers > 0 ? context.Workers.ToString("0.##") : "")</MudTd>
                 <MudTd DataLabel="@L["data.col.maintenance"]">
-                    @if (context.MaintenancePerMinute > 0) { <span>@context.MaintenanceType @context.MaintenancePerMinute.ToString("0.##")</span> }
+                    @if (context.MaintenancePerMinute > 0) { <span>@L.Maintenance(context.MaintenanceType ?? "") @context.MaintenancePerMinute.ToString("0.##")</span> }
                 </MudTd>
                 <MudTd DataLabel="@L["data.col.computing"]">@(context.ComputingTf > 0 ? context.ComputingTf.ToString("0.##") : "")</MudTd>
             </RowTemplate>
@@ -168,7 +168,7 @@
             <div>
                 @L.DataItemName(product) × @item.Quantity
                 <MudText Typo="Typo.caption" Inline="true" Color="Color.Primary">
-                    @L.Format("data.perMinute", perMinute(item.ProductId).ToString("0.##"), product.Unit)
+                    @L.Format("data.perMinute", perMinute(item.ProductId).ToString("0.##"), L.Unit(product.Unit))
                 </MudText>
             </div>
         }

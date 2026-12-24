@@ -22,7 +22,7 @@
                 }
                 @foreach (var m in Result.Maintenance)
                 {
-                    <tr><td>@L.Format("bal.perMinute", m.Type)</td><td style="text-align:right">@FormatRate(m.PerMinute)</td></tr>
+                    <tr><td>@L.Format("bal.perMinute", L.Maintenance(m.Type))</td><td style="text-align:right">@FormatRate(m.PerMinute)</td></tr>
                 }
             </tbody>
         </MudSimpleTable>

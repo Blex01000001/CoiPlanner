@@ -1,10 +1,8 @@
 // Editor 的「連線放在空白處」跳窗：從插槽拖出連線，放在畫布空白處時，列出可以接上的節點（機器與配方，輸出端還有資源），
 // 點選後在放開的位置新增節點並自動連線。litegraph 本身只有英文的連線選單（release_link_on_empty_shows_menu），這裡不使用。
 import { LiteGraph } from "../../lib/litegraph/litegraph.es.js";
-import { GRID_SIZE, formatRate, sourceTypeName, typeName } from "./shared.js";
+import { GRID_SIZE, formatRate, sourceTypeName, t, typeName } from "./shared.js";
 
-// 資源節點的分類名稱，排在機器分類之後
-const SOURCE_CATEGORY = "資源";
 
 export class LinkPopupMethods {
     /** 建構時呼叫一次：監聽 litegraph 的「連線放在空白處」事件。 */
@@ -45,22 +43,22 @@ export class LinkPopupMethods {
 
     linkCandidates(productId, towardInput) {
         const list = [];
-        for (const t of this.typesById.values()) {
-            const slot = (towardInput ? t.inputs : t.outputs).find(p => p.productId === productId);
+        for (const type of this.typesById.values()) {
+            const slot = (towardInput ? type.inputs : type.outputs).find(p => p.productId === productId);
             if (!slot) continue;
             list.push({
-                category: t.machineCategory,
-                title: `${t.machineName} · ${t.recipeName}`,
+                category: type.machineCategory,
+                title: `${type.machineName} · ${type.recipeName}`,
                 perMinute: slot.perMinute,
-                create: () => LiteGraph.createNode(typeName(t)),
+                create: () => LiteGraph.createNode(typeName(type)),
             });
         }
         // 資源來源只有輸出：只有「找供應者」時才能用
         if (!towardInput) {
             const product = this.productsById.get(productId);
             list.push({
-                category: SOURCE_CATEGORY,
-                title: `資源 · ${product.name}`,
+                category: t("type.source"),
+                title: t("node.sourceTitle", product.name),
                 perMinute: null,
                 create: () => LiteGraph.createNode(sourceTypeName(product)),
             });
@@ -102,23 +100,23 @@ export class LinkPopupMethods {
         overlay.addEventListener("pointerdown", e => { if (e.target === overlay) this.closeLinkPopup(); });
         const dialog = el("div", "link-popup");
         dialog.setAttribute("role", "dialog");
-        dialog.setAttribute("aria-label", "可連接的節點");
+        dialog.setAttribute("aria-label", t("popup.title"));
 
         const header = el("div", "link-popup-header");
-        header.append(el("div", "link-popup-title", "可連接的節點"));
+        header.append(el("div", "link-popup-title", t("popup.title")));
         header.append(el("div", "link-popup-subtitle", context.towardInput
-            ? `「${context.node.title}」輸出的${product.name}，可以接到：`
-            : `「${context.node.title}」需要的${product.name}，可以由這些節點供應：`));
+            ? t("popup.subtitleOut", context.node.title, product.name)
+            : t("popup.subtitleIn", context.node.title, product.name)));
         const search = el("input", "link-popup-search");
         search.type = "search";
-        search.placeholder = "搜尋…";
-        search.setAttribute("aria-label", "搜尋可連接的節點");
+        search.placeholder = t("popup.search");
+        search.setAttribute("aria-label", t("popup.searchLabel"));
         header.append(search);
 
         const list = el("div", "link-popup-list");
         const rows = [];
         const categories = [...new Set(candidates.map(c => c.category))]
-            .sort((a, b) => (a === SOURCE_CATEGORY) - (b === SOURCE_CATEGORY));
+            .sort((a, b) => (a === t("type.source")) - (b === t("type.source")));
         for (const category of categories) {
             const heading = el("div", "link-popup-category", category);
             list.append(heading);
@@ -128,7 +126,7 @@ export class LinkPopupMethods {
                 row.type = "button";
                 row.append(el("span", "link-popup-item-title", candidate.title));
                 if (candidate.perMinute != null)
-                    row.append(el("span", "link-popup-item-rate", `${context.towardInput ? "消耗" : "產出"} ${formatRate(candidate.perMinute)}/分（每台）`));
+                    row.append(el("span", "link-popup-item-rate", t(context.towardInput ? "popup.consumeRate" : "popup.produceRate", formatRate(candidate.perMinute))));
                 row.addEventListener("click", () => {
                     this.closeLinkPopup();
                     this.addLinkedNode(context, candidate);
@@ -139,7 +137,7 @@ export class LinkPopupMethods {
             }
             rows.groups = (rows.groups ?? []).concat(group);
         }
-        const empty = el("div", "link-popup-empty", candidates.length ? "沒有符合的節點" : "沒有可以連接的節點");
+        const empty = el("div", "link-popup-empty", candidates.length ? t("popup.noMatch") : t("popup.none"));
         empty.hidden = candidates.length > 0;
         list.append(empty);
 
@@ -163,7 +161,7 @@ export class LinkPopupMethods {
         });
 
         const footer = el("div", "link-popup-footer");
-        const close = el("button", "link-popup-close", "關閉（Esc）");
+        const close = el("button", "link-popup-close", t("popup.close"));
         close.type = "button";
         close.addEventListener("click", () => this.closeLinkPopup());
         footer.append(close);

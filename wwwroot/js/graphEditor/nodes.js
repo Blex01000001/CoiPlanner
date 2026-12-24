@@ -1,7 +1,7 @@
 // 節點類型：機器節點、資源來源節點、註解節點，由 registerNodeTypes 註冊到 litegraph。
 import { LiteGraph, LGraphCanvas, LGraphNode } from "../../lib/litegraph/litegraph.es.js";
 import { nodeBgColor, setProductColors } from "./colors.js";
-import { NOTE_TYPE, sourceTypeName, state, typeName } from "./shared.js";
+import { noteTypeName, sourceTypeName, state, t as text, typeName } from "./shared.js";
 
 // 註解節點
 const NOTE_COLOR = "#5a5328";
@@ -56,7 +56,18 @@ class LinkedNode extends PlanNode {
     }
 }
 
+// 目前註冊的節點類型名稱；換語言時全部取消註冊再用新名稱註冊（類型名稱是右鍵選單的分類路徑）
+let registeredTypeNames = [];
+
 export function registerNodeTypes(catalog) {
+    for (const name of registeredTypeNames) {
+        if (LiteGraph.registered_node_types[name]) LiteGraph.unregisterNodeType(name);
+    }
+    registeredTypeNames = [];
+    const register = (name, type) => {
+        LiteGraph.registerNodeType(name, type);
+        registeredTypeNames.push(name);
+    };
     // 節點類別的預設顏色在定義時就要用到，所以先設定好物品顏色
     setProductColors(catalog.products);
     for (const t of catalog.nodeTypes) {
@@ -71,7 +82,7 @@ export function registerNodeTypes(catalog) {
                 // 插槽類型用 productId，litegraph 只允許相同物品的輸出接到輸入
                 for (const p of t.inputs) this.addInput(p.name, p.productId);
                 for (const p of t.outputs) this.addOutput(p.name, p.productId);
-                this.countWidget = this.addWidget("number", "數量", 1, v => {
+                this.countWidget = this.addWidget("number", text("node.count"), 1, v => {
                     const count = Math.max(1, Math.round(v));
                     this.properties.count = count;
                     this.countWidget.value = count;
@@ -145,13 +156,13 @@ export function registerNodeTypes(catalog) {
             // litegraph 刪除節點時會把上游直接接到下游；產線上這會憑空多出連線，所以停用
             connectInputToOutput() { }
         }
-        LiteGraph.registerNodeType(typeName(t), CoiNode);
+        register(typeName(t), CoiNode);
     }
 
     for (const p of catalog.products) {
         // 資源來源：只有一個輸出，每分鐘產量由使用者輸入
         class SourceNode extends LinkedNode {
-            static title = `資源 · ${p.name}`;
+            static title = text("node.sourceTitle", p.name);
             static color = SOURCE_NODE_COLOR;
             static bgcolor = nodeBgColor(p.productId);
 
@@ -160,7 +171,7 @@ export function registerNodeTypes(catalog) {
                 this.properties = { kind: "source", productId: p.productId, rate: 0 };
                 this.slotInfo = { inputs: [], outputs: [p] };
                 this.addOutput(p.name, p.productId);
-                this.rateWidget = this.addWidget("number", `每分鐘 (${p.unit})`, 0, v => {
+                this.rateWidget = this.addWidget("number", text("node.rate", p.unit), 0, v => {
                     const rate = Math.max(0, v);
                     this.properties.rate = rate;
                     this.rateWidget.value = rate;
@@ -173,15 +184,16 @@ export function registerNodeTypes(catalog) {
                 state.editor?.changed();
             }
         }
-        LiteGraph.registerNodeType(sourceTypeName(p), SourceNode);
+        register(sourceTypeName(p), SourceNode);
     }
 
-    LiteGraph.registerNodeType(NOTE_TYPE, NoteNode);
+    NoteNode.title = text("note.title");
+    register(noteTypeName(), NoteNode);
 }
 
 /** 文字註解：只用來整理畫面，不參與計算與模擬。內容在右鍵選單或連點兩下時編輯。 */
 class NoteNode extends PlanNode {
-    static title = "註解";
+    static title = "Note";   // registerNodeTypes 依語言換成翻譯後的名稱
     static color = NOTE_COLOR;
     static bgcolor = NOTE_BGCOLOR;
 
@@ -211,7 +223,7 @@ class NoteNode extends PlanNode {
         ctx.font = NOTE_FONT;
         ctx.fillStyle = text ? NOTE_TEXT_COLOR : NOTE_PLACEHOLDER_COLOR;
         ctx.textBaseline = "top";
-        const lines = text ? wrapText(ctx, text, width) : ["（連點兩下編輯內容）"];
+        const lines = text ? wrapText(ctx, text, width) : [text("note.placeholder")];
         lines.forEach((line, i) => ctx.fillText(line, NOTE_PADDING, NOTE_PADDING + i * NOTE_LINE_HEIGHT));
         ctx.restore();
     }

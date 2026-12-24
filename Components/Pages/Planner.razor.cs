@@ -58,7 +58,22 @@ public partial class Planner
     }
 
     // 換語言時重畫頁面（工具提示、頁籤標題）；面板元件各自也會聽
-    private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
+    private void OnLanguageChanged() => _ = InvokeAsync(async () =>
+    {
+        StateHasChanged();
+        await ApplyLanguageAsync();
+    });
+
+    // 畫布目前用的語言；換語言時把翻好的目錄與字串表傳給畫布，節點文字就地更新（不重建畫布）
+    private Language _editorLanguage;
+
+    private async Task ApplyLanguageAsync()
+    {
+        if (_editor is null || _editorLanguage == L.Language)
+            return;
+        _editorLanguage = L.Language;
+        await _editor.InvokeVoidAsync("setLanguage", BuildCatalog(), L.JsStrings());
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -71,7 +86,11 @@ public partial class Planner
         _dotnetRef = DotNetObjectReference.Create(this);
         // 版本號隨每次部署改變（部署流程設定 InformationalVersion），瀏覽器才不會沿用快取裡的舊模組
         _module = await JS.InvokeAsync<IJSObjectReference>("import", $"./js/graphEditor.js?v={Uri.EscapeDataString(ScriptVersion)}");
-        _editor = await _module.InvokeAsync<IJSObjectReference>("createEditor", _canvas, _dotnetRef, BuildCatalog(), saved, MaxImportBytes);
+        _editorLanguage = L.Language;
+        _editor = await _module.InvokeAsync<IJSObjectReference>("createEditor", _canvas, _dotnetRef, BuildCatalog(), saved, MaxImportBytes, L.JsStrings());
+        // 建立畫布的期間語言又變了（設定是 MainLayout 非同步讀的）：補一次換語言
+        if (_editorLanguage != L.Language)
+            await ApplyLanguageAsync();
         // 第一次 OnGraphChanged 可能比 createEditor 先回來，那時還沒有 _editor 可以顯示結果
         if (_result is not null)
             await _editor.InvokeVoidAsync("applyResult", _result);
@@ -300,24 +319,24 @@ public partial class Planner
             .Select(x => new
             {
                 MachineId = x.Machine.Id,
-                MachineName = x.Machine.Name,
-                MachineCategory = x.Machine.Category,
+                MachineName = L.MachineName(x.Machine.Name),
+                MachineCategory = L.Category(x.Machine.Category),
                 RecipeId = x.Recipe.Id,
-                RecipeName = x.Recipe.Name,
+                RecipeName = L.RecipeName(x.Recipe.Name),
                 Inputs = x.Recipe.Inputs.Select(i => Slot(i.ProductId, x.Recipe.InputPerMinute(i.ProductId))),
                 Outputs = x.Recipe.Outputs.Select(o => Slot(o.ProductId, x.Recipe.OutputPerMinute(o.ProductId))),
             }),
         // 每個物品（背景統計值除外）都可以放一個資源來源節點
         Products = Data.Products.Where(p => !p.Background).Select(p => Slot(p.Id)),
-        Transports = Data.Transports.Select(t => new { t.Id, t.Name, t.Kind, t.TiersPerMinute }),
+        Transports = Data.Transports.Select(t => new { t.Id, Name = L.TransportName(t), t.Kind, t.TiersPerMinute }),
     };
 
     /// <summary>perMinute：單台機器每分鐘的量（配方的插槽才有；資源來源沒有）。</summary>
     private object Slot(string productId, double? perMinute = null) => new
     {
         ProductId = productId,
-        Name = _products[productId].Name,
-        Unit = _products[productId].Unit,
+        Name = L.DataItemName(_products[productId]),
+        Unit = L.Unit(_products[productId].Unit),
         Kind = _products[productId].Kind,
         Color = _products[productId].Color,
         PerMinute = perMinute,

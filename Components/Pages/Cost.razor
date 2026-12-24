@@ -142,7 +142,7 @@
                     }
                     @foreach (var m in context.Maintenance)
                     {
-                        <div>@m.Type @Format(m.PerMinute)</div>
+                        <div>@L.Maintenance(m.Type) @Format(m.PerMinute)</div>
                     }
                 </MudTd>
                 <MudTd DataLabel="@L["cost.col.machines"]">

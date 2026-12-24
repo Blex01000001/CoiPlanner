@@ -862,4 +862,21 @@ public class RealGameDataTests
         GraphMachine[] noRecipes = [new("a", producer.Machine.Id, 1, []), new("b", consumer.Machine.Id, 1, [])];
         Assert.Empty(MachineGraphBuilder.LinkableProducts(Data, noRecipes, [], "a", "b"));
     }
+
+    [Fact]
+    public void DataLabels_HaveUiTranslations()
+    {
+        // 資料檔裡的中文分類、單位、維修種類與運輸方式靠 UiStrings 翻譯；新增資料時要一起補，否則英文介面會漏出中文
+        var missing = new List<string>();
+        void Need(string key) { if (!UiStrings.All.ContainsKey(key)) missing.Add(key); }
+        foreach (var category in Data.Machines.Select(m => m.Category).Where(c => !string.IsNullOrEmpty(c)).Distinct())
+            Need("mcat." + category);
+        foreach (var unit in Data.Products.Select(p => p.Unit).Where(u => !string.IsNullOrEmpty(u)).Distinct())
+            Need("unit." + unit);
+        foreach (var type in Data.Machines.Select(m => m.MaintenanceType).Where(t => !string.IsNullOrEmpty(t)).Distinct())
+            Need("maint." + type);
+        foreach (var transport in Data.Transports)
+            Need("transport." + transport.Id);
+        Assert.True(missing.Count == 0, "UiStrings 缺：" + string.Join("、", missing));
+    }
 }
