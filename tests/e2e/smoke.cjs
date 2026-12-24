@@ -58,7 +58,8 @@ async function main() {
             await page.click('.app-nav [aria-label="產線規劃"]');
             await page.waitForSelector(".planner canvas");
             assertEqual(await page.title(), "產線規劃 - CoiPlanner", "產線規劃的頁籤標題");
-            assertEqual(await page.locator(".app-nav button, .app-nav a").count(), 5, "左側按鈕數量");
+            assertEqual(await page.locator(".app-nav a").count(), 5, "左側換頁按鈕數量");
+            assertEqual(await page.locator(".app-nav .app-lang").count(), 1, "左側有一顆語言切換鈕");
         });
 
         await step("頁籤圖示：favicon.svg、PNG 與 apple-touch-icon 都能載入", async () => {
@@ -68,6 +69,21 @@ async function main() {
                 const res = await fetch(`${BASE}/${href}`);
                 assert(res.ok && (res.headers.get("content-type") ?? "").startsWith("image/"), `${href}：${res.status} ${res.headers.get("content-type")}`);
             }
+        });
+
+        await step("語言切換：左側語言鈕讓資料瀏覽與配方成本在中英文間切換，設定存瀏覽器", async () => {
+            await page.click('.app-nav [aria-label="資料瀏覽"]');
+            await page.waitForSelector(".mud-tabs");
+            await page.click(".app-nav .app-lang");
+            await page.waitForFunction(() => document.querySelector("h5")?.textContent === "Data Browser");
+            assertEqual(await page.evaluate(() => localStorage.getItem("coiplanner.language")), "English", "語言存在瀏覽器");
+            assert(await page.locator('.app-nav [aria-label="Recipe cost"]').count() === 1, "換頁按鈕提示也換成英文");
+            await page.click('.app-nav [aria-label="Recipe cost"]');
+            await page.waitForFunction(() => document.querySelector("h5")?.textContent === "Recipe Cost");
+            await page.click(".app-nav .app-lang");
+            await page.waitForFunction(() => document.querySelector("h5")?.textContent === "配方成本");
+            await page.click('.app-nav [aria-label="產線規劃"]');
+            await page.waitForSelector(".planner canvas");
         });
 
         await step("資料瀏覽：各分頁可切換且沒有錯誤", async () => {
@@ -605,7 +621,7 @@ async function main() {
             await page.evaluate(() => localStorage.removeItem("coiplanner.language"));
             await page.goto(BASE);   // 重新載入：語言服務重新從瀏覽器讀取（沒有存 → 預設英文）
             await page.waitForSelector(".planner canvas");
-            await page.click('.app-nav [aria-label="資源儀表板"]');
+            await page.click('.app-nav [aria-label="Resource dashboard"]');
             const root = page.locator(".res-page");
             await root.waitFor();
             await page.waitForSelector(".res-item");
@@ -723,8 +739,9 @@ async function main() {
             await dropFile("issue.json");
             await page.click('[aria-label="產線規劃面板"]');
             await page.waitForSelector(".planner-side:not(.d-none) .mud-alert");
+            // 問題句子依介面語言組（前面的語言步驟可能把語言留在英文），所以中英文都接受
             const alerts = await page.locator(".planner-side:not(.d-none) .mud-alert").allInnerTexts();
-            assert(alerts.length === 1 && alerts[0].includes("沒有 9 級"), `錯誤清單：${JSON.stringify(alerts)}`);
+            assert(alerts.length === 1 && /沒有 9 級|has no tier 9/.test(alerts[0]), `錯誤清單：${JSON.stringify(alerts)}`);
 
             await dropFile("basic.json");
             await page.waitForSelector(".planner-side:not(.d-none) .mud-alert", { state: "detached" });
@@ -787,6 +804,8 @@ async function main() {
         });
 
         assert(errors.length === 0, `瀏覽器錯誤：\n${errors.join("\n")}`);
+        if (failedSteps.length)
+            throw new Error(`冒煙測試失敗（KEEP_GOING）：${failedSteps.join("；")}`);
         console.log("\n全部通過");
     } finally {
         await browser.close();
@@ -851,6 +870,8 @@ async function goPlannerFromAnywhere(page) {
     }
 }
 
+const failedSteps = [];
+
 async function step(name, fn) {
     try {
         await fn();
@@ -860,7 +881,10 @@ async function step(name, fn) {
         const shot = path.join(OUTPUT, "failure.png");
         await page?.screenshot({ path: shot }).catch(() => { });
         console.error(`✘ ${name}\n  ${err.message}\n  截圖：${shot}`);
-        throw new Error("冒煙測試失敗");
+        // KEEP_GOING=1：失敗後繼續跑後面的步驟（已知問題讓某一步失敗時，仍能驗證其他步驟），最後仍算失敗
+        if (!process.env.KEEP_GOING)
+            throw new Error("冒煙測試失敗");
+        failedSteps.push(name);
     }
 }
 
@@ -877,6 +901,13 @@ function assertEqual(actual, expected, what) {
 
 async function newPage(browser, deviceScaleFactor = 1) {
     const p = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor });
+    // 預設語言是英文；多數步驟用中文介面的文字找元素，所以每個分頁（標籤）開始時先設成中文，之後的語言測試照常自己設定或移除
+    await p.addInitScript(() => {
+        if (!sessionStorage.getItem("smokeLangInit")) {
+            sessionStorage.setItem("smokeLangInit", "1");
+            localStorage.setItem("coiplanner.language", "Chinese");
+        }
+    });
     p.on("pageerror", e => errors.push(e.message));
     p.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
     return p;

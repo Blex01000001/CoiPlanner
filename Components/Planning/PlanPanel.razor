@@ -52,9 +52,6 @@
 </MudPaper>
 
 @code {
-    // 問題清單的句子依介面語言組；語言設定在這之前可能還沒讀過（PR 的 MainLayout 初始化合併後這行可以拿掉，重複呼叫無害）
-    protected override Task OnInitializedAsync() => L.InitAsync();
-
     private MudFileUpload<IBrowserFile>? _upload;
 
     [Parameter] public bool Visible { get; set; }
