@@ -235,6 +235,20 @@ async function main() {
             assertEqual(await menuAt(450, 154), ["中斷連線"], "插槽選單");
         });
 
+        await step("畫布語言：切英文後右鍵選單與選單分類換成英文，切回中文後複製等動作照常", async () => {
+            await page.click(".app-nav .app-lang");   // 切到英文：畫布就地更新，節點不重建
+            await page.waitForFunction(() => document.querySelector(".planner-sim-bar [aria-label='Reset simulation']"));
+            // 前一步選取了節點，所以群組項目是「框住選取的節點」那一種
+            const canvasMenu = await menuAt(900, 450);
+            assertEqual(canvasMenu.slice(0, 2), ["Add node", "Add note"], "英文的畫布選單");
+            assert(canvasMenu[2].startsWith("Add group"), `英文的新增群組項目：${canvasMenu[2]}`);
+            assertEqual(await menuAt(130, 245), ["Duplicate", "Delete"], "英文的節點選單");
+            assertEqual(await menuAt(450, 154), ["Disconnect"], "英文的插槽選單");
+            await page.click(".app-nav .app-lang");   // 換回中文，後面的步驟用中文找選單項目
+            await page.waitForFunction(() => document.querySelector(".planner-sim-bar [aria-label='重置模擬']"));
+            assertEqual((await menuAt(900, 450)).slice(0, 2), ["新增節點", "新增註解"], "換回中文後的畫布選單");
+        });
+
         await step("複製節點會帶上機器數量", async () => {
             await menuAt(130, 245);
             await clickMenu("複製");

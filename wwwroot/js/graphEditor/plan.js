@@ -1,6 +1,6 @@
 // Editor 的存檔與載入：畫布 ⇄ C# 的 ProductionPlan。
 import { LiteGraph } from "../../lib/litegraph/litegraph.es.js";
-import { NOTE_TYPE, sourceTypeName, typeName } from "./shared.js";
+import { noteTypeName, sourceTypeName, typeName } from "./shared.js";
 
 export class PlanMethods {
     /** 以 C# 的 ProductionPlan 重建畫布。 */
@@ -31,7 +31,7 @@ export class PlanMethods {
                 created.set(s.id, node);
             }
             for (const n of plan.notes ?? []) {
-                const node = LiteGraph.createNode(NOTE_TYPE);
+                const node = LiteGraph.createNode(noteTypeName());
                 node.pos = [n.x, n.y];
                 node.title = n.title;
                 node.properties.text = n.text;

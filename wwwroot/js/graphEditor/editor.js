@@ -3,10 +3,11 @@
 import { LiteGraph, LGraph, LGraphCanvas, LinkMarkerShape } from "../../lib/litegraph/litegraph.es.js";
 import { registerProductColors } from "./colors.js";
 import { FlowMethods } from "./flow.js";
+import { LanguageMethods } from "./language.js";
 import { MenuMethods } from "./menus.js";
 import { PlanMethods } from "./plan.js";
 import { LinkPopupMethods } from "./linkPopup.js";
-import { GRID_SIZE, state } from "./shared.js";
+import { GRID_SIZE, state, t } from "./shared.js";
 import { StatusMethods } from "./status.js";
 import { StockMethods } from "./stock.js";
 import { ViewportMethods } from "./viewport.js";
@@ -82,7 +83,7 @@ export class Editor {
         this.canvas.showSearchBox = (...args) => {
             const dialog = showSearchBox(...args);
             const name = dialog?.querySelector?.(".name");
-            if (name) name.textContent = "搜尋";
+            if (name) name.textContent = t("search.title");
             return dialog;
         };
         this.graph.onNodeAdded = () => this.changed();
@@ -158,7 +159,7 @@ export class Editor {
             const file = e.dataTransfer.files[0];
             if (!file) return;
             if (file.size > maxBytes) {
-                alert(`檔案太大，上限為 ${Math.floor(maxBytes / 1024)} KB。`);
+                alert(t("editor.fileTooBig", Math.floor(maxBytes / 1024)));
                 return;
             }
             this.dotnetRef.invokeMethodAsync("OnFileDropped", file.name, await file.text())
@@ -202,4 +203,4 @@ function mixin(target, ...sources) {
     }
 }
 
-mixin(Editor, PlanMethods, StatusMethods, StockMethods, FlowMethods, ViewportMethods, MenuMethods, LinkPopupMethods);
+mixin(Editor, PlanMethods, StatusMethods, StockMethods, FlowMethods, ViewportMethods, MenuMethods, LinkPopupMethods, LanguageMethods);

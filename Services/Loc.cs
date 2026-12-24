@@ -64,6 +64,24 @@ public sealed class Loc(BrowserStorage storage, NameBook names)
     public string DataItemName(CoiPlanner.Domain.Models.Product product) =>
         product.GameId is { } id ? ItemName(id, product.Name) : product.Name;
 
+    /// <summary>機器分類（資料檔的中文名稱，如「冶金」）換成介面語言；沒有翻譯就原樣。</summary>
+    public string Category(string name) => Lookup("mcat." + name, name);
+
+    /// <summary>物品單位（資料檔的中文，如「單位」）換成介面語言；沒有翻譯就原樣。</summary>
+    public string Unit(string unit) => Lookup("unit." + unit, unit);
+
+    /// <summary>維修種類（資料檔的中文，如「維修I」）換成介面語言；沒有翻譯就原樣。</summary>
+    public string Maintenance(string type) => Lookup("maint." + type, type);
+
+    /// <summary>運輸方式名稱：依 id 查字串表，沒有就用資料檔的名稱。</summary>
+    public string TransportName(CoiPlanner.Domain.Models.Transport transport) => Lookup("transport." + transport.Id, transport.Name);
+
+    private string Lookup(string key, string fallback) => UiStrings.All.ContainsKey(key) ? Get(key) : fallback;
+
+    /// <summary>畫布 JS 用的字串表（UiStrings 裡 <c>js.</c> 開頭的鍵，傳去時去掉前綴）；JS 不存字典，換語言時重新傳。</summary>
+    public Dictionary<string, string> JsStrings() =>
+        UiStrings.All.Keys.Where(k => k.StartsWith("js.")).ToDictionary(k => k[3..], Get);
+
     /// <summary>機器名稱（遊戲當時語言的名稱）換成介面語言；對照表沒有就原樣。</summary>
     public string MachineName(string name) => names.Machine(name, IsChinese);
 

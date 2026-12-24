@@ -1,7 +1,7 @@
 // Editor 顯示 C# 傳回的結果：規劃檢查（標紅）、模擬狀態（插槽速率、節點狀態標籤與顏色）。
 import { LiteGraph } from "../../lib/litegraph/litegraph.es.js";
 import { nodeBgColor, primaryProductId } from "./colors.js";
-import { FLOW_LABEL_BGCOLOR, formatRate, round1 } from "./shared.js";
+import { FLOW_LABEL_BGCOLOR, formatRate, round1, t } from "./shared.js";
 
 const ISSUE_NODE_COLOR = "#7a2a2a";
 const ISSUE_NODE_BGCOLOR = "#3f1f1f";
@@ -66,29 +66,29 @@ export class StatusMethods {
     statusOf(node, state) {
         const id = String(node.id);
         if (this.badNodes.has(id))
-            return { text: "規劃有誤", color: STATUS_COLORS.stopped };
+            return { text: t("status.planError"), color: STATUS_COLORS.stopped };
         if (this.badLinkNodes.has(id))
-            return { text: "連線有問題", color: STATUS_COLORS.stopped };
+            return { text: t("status.linkProblem"), color: STATUS_COLORS.stopped };
         if (!state)
             return null;
         const pct = `${Math.round(state.utilization * 100)}%`;
         if (node.properties.kind === "source")
-            return { text: `供應 ${pct}`, color: STATUS_COLORS.source };
+            return { text: t("status.supply", pct), color: STATUS_COLORS.source };
         switch (state.status) {
             case "Starved": {
                 // 缺的可能是物料，也可能是電（只缺電時物料清單是空的）
                 const missing = state.missingInputs.map(id => this.productsById.get(id)?.name ?? id);
-                if (state.noPower) missing.push("電力");
-                return { text: `停擺：缺${missing.join("、")}`, color: STATUS_COLORS.stopped };
+                if (state.noPower) missing.push(t("status.power"));
+                return { text: t("status.starved", missing.join(t("status.sep"))), color: STATUS_COLORS.stopped };
             }
             case "Blocked":
-                return { text: "停擺：輸出堵塞", color: STATUS_COLORS.stopped };
+                return { text: t("status.blocked"), color: STATUS_COLORS.stopped };
             case "Starting":
-                return { text: `啟動中 ${state.startupRemainingSeconds.toFixed(1)} 秒`, color: STATUS_COLORS.starting };
+                return { text: t("status.starting", state.startupRemainingSeconds.toFixed(1)), color: STATUS_COLORS.starting };
             default:
                 return state.utilization < 0.995
-                    ? { text: `減產 ${pct}`, color: STATUS_COLORS.reduced }
-                    : { text: `運轉中 ${pct}`, color: STATUS_COLORS.running };
+                    ? { text: t("status.reduced", pct), color: STATUS_COLORS.reduced }
+                    : { text: t("status.running", pct), color: STATUS_COLORS.running };
         }
     }
 
@@ -124,7 +124,7 @@ function label(slots, infos, states) {
         seen.add(info.productId);
         // 合流插槽疊在原插槽上，標籤留白才不會重疊
         slot.label = !first ? " "
-            : state ? `${info.name}  ${formatRate(round1(state.actualPerMinute))}/${formatRate(state.ratedPerMinute)} ${info.unit}/分`
+            : state ? `${info.name}  ${formatRate(round1(state.actualPerMinute))}/${formatRate(state.ratedPerMinute)} ${info.unit}${t("rate.perMin")}`
             : info.name;
     }
 }

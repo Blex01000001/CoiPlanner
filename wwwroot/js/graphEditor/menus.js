@@ -1,15 +1,12 @@
 // Editor 的右鍵選單、連線選單，以及選單觸發的動作（複製節點、新增與編輯註解、新增與命名群組）。
 import { LiteGraph, LGraphCanvas } from "../../lib/litegraph/litegraph.es.js";
-import { GRID_SIZE, NOTE_TYPE, formatRate } from "./shared.js";
+import { GRID_SIZE, formatRate, noteTypeName, t } from "./shared.js";
 
 // 新增群組時，沒有選取節點的預設大小，以及框住選取節點時四周留的邊距
 const GROUP_SIZE = [400, 300];
 const GROUP_PADDING = 20;
-// 右鍵選單「顏色」的中文名稱，對應 litegraph 內建的 LGraphCanvas.node_colors
-const COLOR_NAMES = {
-    red: "紅", brown: "棕", green: "綠", blue: "藍", pale_blue: "淺藍",
-    cyan: "青", purple: "紫", yellow: "黃", black: "黑",
-};
+// 右鍵選單「顏色」的名稱（鍵 color.<名稱>），對應 litegraph 內建的 LGraphCanvas.node_colors
+const COLOR_KEYS = ["red", "brown", "green", "blue", "pale_blue", "cyan", "purple", "yellow", "black"];
 
 export class MenuMethods {
     /** 點連線中間（流量標籤）時的選單：選擇運輸等級或刪除連線。取代 litegraph 預設的連線選單。 */
@@ -17,15 +14,15 @@ export class MenuMethods {
         const transport = this.transportFor(segment.type);
         const tier = this.linkTiers.get(segment.id) ?? 1;
         const items = (transport?.tiersPerMinute ?? []).map((cap, i) => ({
-            content: `${i + 1 === tier ? "✓ " : ""}${i + 1} 級（${formatRate(cap)}/分）`,
+            content: `${i + 1 === tier ? "✓ " : ""}${t("menu.tier", i + 1, formatRate(cap))}`,
             callback: () => {
                 this.linkTiers.set(segment.id, i + 1);
                 this.changed();
             },
         }));
         if (items.length) items.push(null);
-        items.push({ content: "刪除連線", callback: () => this.graph.removeLink(segment.id) });
-        new LiteGraph.ContextMenu(items, { event: e, title: transport?.name ?? "連線" });
+        items.push({ content: t("menu.deleteLink"), callback: () => this.graph.removeLink(segment.id) });
+        new LiteGraph.ContextMenu(items, { event: e, title: transport?.name ?? t("menu.link") });
         return false;
     }
 
@@ -40,10 +37,10 @@ export class MenuMethods {
         const pos = [e.canvasX, e.canvasY];
         const selected = this.graph._nodes.filter(n => n.is_selected);
         const items = [
-            { content: "新增節點", has_submenu: true, callback: LGraphCanvas.onMenuAdd },
-            { content: "新增註解", callback: () => this.addNote(pos) },
+            { content: t("menu.addNode"), has_submenu: true, callback: LGraphCanvas.onMenuAdd },
+            { content: t("menu.addNote"), callback: () => this.addNote(pos) },
             {
-                content: selected.length ? `新增群組（框住選取的 ${selected.length} 個節點）` : "新增群組",
+                content: selected.length ? t("menu.addGroupSelected", selected.length) : t("menu.addGroup"),
                 callback: () => this.addGroup(pos, selected, e),
             },
         ];
@@ -56,9 +53,9 @@ export class MenuMethods {
 
     groupMenu(group, e) {
         return [
-            { content: `重新命名群組「${group.title}」`, callback: () => this.renameGroup(group, e) },
-            { content: "群組顏色", has_submenu: true, submenu: { title: "群組顏色", options: this.colorMenu((c) => group.color = c?.groupcolor) } },
-            { content: "刪除群組（保留裡面的節點）", callback: () => { this.graph.remove(group); this.changed(); } },
+            { content: t("menu.renameGroup", group.title), callback: () => this.renameGroup(group, e) },
+            { content: t("menu.groupColor"), has_submenu: true, submenu: { title: t("menu.groupColor"), options: this.colorMenu((c) => group.color = c?.groupcolor) } },
+            { content: t("menu.deleteGroup"), callback: () => { this.graph.remove(group); this.changed(); } },
         ];
     }
 
@@ -69,14 +66,14 @@ export class MenuMethods {
         const items = [];
         if (node.properties.kind === "note") {
             items.push(
-                { content: "編輯內容", callback: () => this.editNote(node, e) },
-                { content: "重新命名", callback: () => this.renameNote(node, e) },
-                { content: "顏色", has_submenu: true, submenu: { title: "顏色", options: this.colorMenu((c, name) => node.setColorName(name)) } },
+                { content: t("menu.editText"), callback: () => this.editNote(node, e) },
+                { content: t("menu.rename"), callback: () => this.renameNote(node, e) },
+                { content: t("menu.color"), has_submenu: true, submenu: { title: t("menu.color"), options: this.colorMenu((c, name) => node.setColorName(name)) } },
                 null);
         }
         items.push(
-            { content: "複製", callback: () => this.cloneNode(node) },
-            { content: "刪除", callback: () => this.graph.remove(node) });
+            { content: t("menu.clone"), callback: () => this.cloneNode(node) },
+            { content: t("menu.delete"), callback: () => this.graph.remove(node) });
         return items;
     }
 
@@ -87,7 +84,7 @@ export class MenuMethods {
             const linked = node.inputs.filter(s => s.type === productId && s.link != null);
             if (!linked.length) return null;
             return [{
-                content: linked.length > 1 ? `中斷全部 ${linked.length} 條連線` : "中斷連線",
+                content: linked.length > 1 ? t("menu.disconnectAll", linked.length) : t("menu.disconnect"),
                 callback: () => {
                     for (const s of linked) node.disconnectInput(node.inputs.indexOf(s), true);
                 },
@@ -95,7 +92,7 @@ export class MenuMethods {
         }
         if (!slot.output.links?.length) return null;
         return [{
-            content: slot.output.links.length > 1 ? `中斷全部 ${slot.output.links.length} 條連線` : "中斷連線",
+            content: slot.output.links.length > 1 ? t("menu.disconnectAll", slot.output.links.length) : t("menu.disconnect"),
             callback: () => node.disconnectOutput(slot.slot),
         }];
     }
@@ -108,9 +105,9 @@ export class MenuMethods {
             this.changed();
         };
         return [
-            { content: "預設", callback: choose(null, null) },
+            { content: t("menu.default"), callback: choose(null, null) },
             null,
-            ...Object.entries(LGraphCanvas.node_colors).map(([name, c]) => ({ content: COLOR_NAMES[name] ?? name, callback: choose(c, name) })),
+            ...Object.entries(LGraphCanvas.node_colors).map(([name, c]) => ({ content: COLOR_KEYS.includes(name) ? t("color." + name) : name, callback: choose(c, name) })),
         ];
     }
 
@@ -136,14 +133,14 @@ export class MenuMethods {
     }
 
     addNote(pos) {
-        const node = LiteGraph.createNode(NOTE_TYPE);
+        const node = LiteGraph.createNode(noteTypeName());
         node.pos = [pos[0], pos[1]];
         this.graph.add(node);
         this.editNote(node);
     }
 
     editNote(node, e) {
-        this.canvas.prompt("註解內容", node.properties.text, value => {
+        this.canvas.prompt(t("prompt.note"), node.properties.text, value => {
             node.properties.text = value;
             this.canvas.setDirty(true, true);
             this.changed();
@@ -151,7 +148,7 @@ export class MenuMethods {
     }
 
     renameNote(node, e) {
-        this.canvas.prompt("標題", node.title, value => {
+        this.canvas.prompt(t("prompt.title"), node.title, value => {
             if (value.trim()) node.title = value.trim();
             this.changed();
         }, e);
@@ -159,7 +156,7 @@ export class MenuMethods {
 
     /** 有選取節點時建立剛好框住它們的群組，否則在點擊位置建立預設大小的群組；建立後立刻命名。 */
     addGroup(pos, selected, e) {
-        const group = new LiteGraph.LGraphGroup("群組");
+        const group = new LiteGraph.LGraphGroup(t("group.default"));
         if (selected.length) {
             group.resizeTo(selected, GROUP_PADDING);
         } else {
@@ -172,7 +169,7 @@ export class MenuMethods {
     }
 
     renameGroup(group, e) {
-        this.canvas.prompt("群組名稱", group.title, value => {
+        this.canvas.prompt(t("prompt.group"), group.title, value => {
             if (value.trim()) group.title = value.trim();
             this.canvas.setDirty(true, true);
             this.changed();
