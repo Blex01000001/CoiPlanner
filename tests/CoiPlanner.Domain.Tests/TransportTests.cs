@@ -110,7 +110,7 @@ public class PlanCalculatorTransportTests
 
         var issue = Assert.Single(result.Issues);
         Assert.Equal(0, issue.EdgeIndex);
-        Assert.Contains("Demo Belt", issue.Message);
+        Assert.Contains("Demo Belt", issue.Zh());
         Assert.Null(Assert.Single(result.EdgeCapacities));
     }
 
@@ -119,7 +119,7 @@ public class PlanCalculatorTransportTests
     {
         var result = _calculator.Calculate(Plan([Furnace("f")], [Source("s", "alpha_ore", 30)], Link("s", "f", "alpha_ore", transport: "")));
 
-        Assert.Contains("未指定", Assert.Single(result.Issues).Message);
+        Assert.Contains("未指定", Assert.Single(result.Issues).Zh());
     }
 
     [Theory]
@@ -129,7 +129,7 @@ public class PlanCalculatorTransportTests
     {
         var result = _calculator.Calculate(Plan([Furnace("f")], [Source("s", "alpha_ore", 30)], Link("s", "f", "alpha_ore", tier: tier)));
 
-        Assert.Contains($"{tier} 級", Assert.Single(result.Issues).Message);
+        Assert.Contains($"{tier} 級", Assert.Single(result.Issues).Zh());
         Assert.Null(Assert.Single(result.EdgeCapacities));
     }
 
@@ -142,7 +142,7 @@ public class PlanCalculatorTransportTests
         };
         var result = new PlanCalculator(data).Calculate(Plan([Furnace("f")], [Source("s", "alpha_ore", 30)], Link("s", "f", "alpha_ore")));
 
-        Assert.Contains("沒有對應的運輸方式", Assert.Single(result.Issues).Message);
+        Assert.Contains("沒有對應的運輸方式", Assert.Single(result.Issues).Zh());
     }
 
     [Fact]

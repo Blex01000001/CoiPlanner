@@ -1,7 +1,9 @@
 @page "/cost"
 @using CoiPlanner.Domain.Models
 @using CoiPlanner.Domain.Services
+@using CoiPlanner.Services
 @inject GameData Data
+@inject Loc L
 @inject RecipeCostCalculator Calculator
 @inject BrowserStorage Storage
 @* 配方成本頁（整頁滿版）：選一個物品，列出每個能產出它的配方，比較每 1 單位的原料（加權）、副產品，以及耗電、工人、維修。
@@ -109,7 +111,7 @@
                     }
                     @foreach (var warning in context.Warnings)
                     {
-                        <div class="cost-note cost-warning">@warning</div>
+                        <div class="cost-note cost-warning">@L.Format(warning.Key, ProductName(warning.ProductId))</div>
                     }
                 </MudTd>
                 <MudTd DataLabel="加權成本">@Format(context.WeightedCost)</MudTd>

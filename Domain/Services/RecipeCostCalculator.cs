@@ -190,14 +190,14 @@ public sealed class RecipeCostCalculator
         if (path.Contains(productId))
         {
             acc.Raw[productId] = acc.Raw.GetValueOrDefault(productId) + quantityPerMinute;
-            acc.Warnings.Add($"循環：{ProductName(productId)} 的上游又需要它，視為外部輸入。");
+            acc.Warnings.Add(new(CostWarning.Cycle, productId));
             return;
         }
 
         if (!sol.Best.TryGetValue(productId, out var recipe))
         {
             acc.Raw[productId] = acc.Raw.GetValueOrDefault(productId) + quantityPerMinute;
-            acc.Warnings.Add($"{ProductName(productId)} 沒有可行的做法，視為外部輸入。");
+            acc.Warnings.Add(new(CostWarning.NoRecipe, productId));
             return;
         }
 
@@ -244,7 +244,7 @@ public sealed class RecipeCostCalculator
         public Dictionary<(string MachineId, string RecipeId), double> Machines { get; } = new();
         public Dictionary<string, double> Maintenance { get; } = new();
         public List<UpstreamStep> Steps { get; } = [];
-        public HashSet<string> Warnings { get; } = [];
+        public HashSet<CostWarning> Warnings { get; } = [];
         public double PowerKw { get; set; }
         public double Workers { get; set; }
     }

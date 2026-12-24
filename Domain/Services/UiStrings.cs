@@ -6,6 +6,14 @@ namespace CoiPlanner.Domain.Services;
 /// </summary>
 public static class UiStrings
 {
+    /// <summary>依語言把鍵組成句子（和 <c>Loc.Format</c> 一樣的規則，給不經過介面的地方用，例如測試）；找不到鍵就回傳鍵本身。</summary>
+    public static string Format(string key, bool chinese, params object?[] args)
+    {
+        if (!All.TryGetValue(key, out var s))
+            return key;
+        return string.Format(System.Globalization.CultureInfo.InvariantCulture, chinese ? s.Zh : s.En, args);
+    }
+
     public static readonly IReadOnlyDictionary<string, (string En, string Zh)> All = new Dictionary<string, (string, string)>
     {
         ["lang.switch"] = ("中文", "English"),
@@ -184,5 +192,29 @@ public static class UiStrings
         ["trade.vsPrevious"] = ("vs. previous period", "和上一期比"),
         ["trade.new"] = ("new", "新"),
         ["trade.empty"] = ("No imports or exports in this period", "這段期間沒有進口或出口"),
+        // 規劃檢查的問題（PlanCalculator 只給鍵與參數；名稱類參數是資料檔裡的名稱）
+        ["issue.duplicateNode"] = ("Node id '{0}' is duplicated.", "節點 id '{0}' 重複。"),
+        ["issue.powerShortage"] = ("Not enough power: machines use {0} kW in total but generation is only {1} kW.", "電力不足：機器共耗電 {0} kW，發電只有 {1} kW。"),
+        ["issue.sourceProductMissing"] = ("Resource '{0}': product '{1}' does not exist.", "資源 '{0}' 的物品 '{1}' 不存在。"),
+        ["issue.sourceNegative"] = ("Resource '{0}': the rate per minute cannot be negative.", "資源 '{0}' 的每分鐘產量不能是負數。"),
+        ["issue.nodeCount"] = ("Node '{0}': the machine count must be greater than 0.", "節點 '{0}' 的機器數量必須大於 0。"),
+        ["issue.nodeMachineMissing"] = ("Node '{0}': machine '{1}' does not exist.", "節點 '{0}' 的機器 '{1}' 不存在。"),
+        ["issue.nodeRecipeMissing"] = ("Node '{0}': recipe '{1}' does not exist.", "節點 '{0}' 的配方 '{1}' 不存在。"),
+        ["issue.machineCannotRun"] = ("Machine '{0}' cannot run recipe '{1}'.", "機器 '{0}' 不能執行配方 '{1}'。"),
+        ["issue.edgeProductMissing"] = ("Link #{0}: product '{1}' does not exist.", "連線 #{0} 的物品 '{1}' 不存在。"),
+        ["issue.edgeSelfLoop"] = ("Link #{0}: the source and the target are the same node.", "連線 #{0} 的來源與目標是同一個節點。"),
+        ["issue.edgeSourceMissing"] = ("Link #{0}: source node '{1}' does not exist.", "連線 #{0} 的來源節點 '{1}' 不存在。"),
+        ["issue.edgeSourceNoOutput"] = ("Link #{0}: source node '{1}' does not produce '{2}'.", "連線 #{0}：來源節點 '{1}' 不產出 '{2}'。"),
+        ["issue.edgeTargetMissing"] = ("Link #{0}: target node '{1}' does not exist.", "連線 #{0} 的目標節點 '{1}' 不存在。"),
+        ["issue.edgeTargetNoInput"] = ("Link #{0}: target node '{1}' does not use '{2}'.", "連線 #{0}：目標節點 '{1}' 不使用 '{2}'。"),
+        ["issue.edgeBackground"] = ("Link #{0}: '{1}' is a background statistic and cannot be linked.", "連線 #{0}：'{1}' 是背景統計值，不能連線。"),
+        ["issue.edgeNoTransport"] = ("Link #{0}: product '{1}' has no matching transport.", "連線 #{0}：物品 '{1}' 沒有對應的運輸方式。"),
+        ["issue.edgeTransportUnset"] = ("Link #{0}: '{1}' must use {2}, but no transport is set.", "連線 #{0}：'{1}' 必須用{2}運輸，目前為 未指定。"),
+        ["issue.edgeWrongTransport"] = ("Link #{0}: '{1}' must use {2}, but it is set to '{3}'.", "連線 #{0}：'{1}' 必須用{2}運輸，目前為 '{3}'。"),
+        ["issue.edgeNoTier"] = ("Link #{0}: {1} has no tier {2} (it has {3} tiers).", "連線 #{0}：{1}沒有 {2} 級（共 {3} 級）。"),
+
+        // 配方成本的展開警告（{0} ＝ 物品名稱）
+        ["cost.warnCycle"] = ("Cycle: {0} is needed again upstream, so it is treated as an external input.", "循環：{0} 的上游又需要它，視為外部輸入。"),
+        ["cost.warnNoRecipe"] = ("{0} has no usable recipe, so it is treated as an external input.", "{0} 沒有可行的做法，視為外部輸入。"),
     };
 }

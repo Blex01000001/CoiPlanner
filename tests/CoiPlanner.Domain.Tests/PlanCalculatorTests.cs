@@ -58,7 +58,7 @@ public class PlanCalculatorTests
     {
         var result = _calculator.Calculate(Plan([Furnace(count: count)]));
 
-        Assert.Contains("數量", Assert.Single(result.Issues).Message);
+        Assert.Contains("數量", Assert.Single(result.Issues).Zh());
         Assert.Empty(result.Nodes);
     }
 
@@ -81,7 +81,7 @@ public class PlanCalculatorTests
 
         var result = _calculator.Calculate(Plan([node]));
 
-        Assert.Contains("不能執行", Assert.Single(result.Issues).Message);
+        Assert.Contains("不能執行", Assert.Single(result.Issues).Zh());
         Assert.Empty(result.Nodes);
     }
 
@@ -92,7 +92,7 @@ public class PlanCalculatorTests
 
         var issue = Assert.Single(result.Issues);
         Assert.Equal(0, issue.EdgeIndex);
-        Assert.Contains("'ghost'", issue.Message);
+        Assert.Contains("'ghost'", issue.Zh());
     }
 
     [Fact]
@@ -100,8 +100,8 @@ public class PlanCalculatorTests
     {
         var result = _calculator.Calculate(Plan([Furnace("f"), Press("p")], Link("p", "f", "beta_ingot")));
 
-        Assert.Contains(result.Issues, i => i.Message.Contains("不產出"));
-        Assert.Contains(result.Issues, i => i.Message.Contains("不使用"));
+        Assert.Contains(result.Issues, i => i.Zh().Contains("不產出"));
+        Assert.Contains(result.Issues, i => i.Zh().Contains("不使用"));
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public class PlanCalculatorTests
     {
         var result = _calculator.Calculate(Plan([Furnace("f"), Press("p")], Link("f", "p", "mystery")));
 
-        Assert.Contains(result.Issues, i => i.Message.Contains("'mystery' 不存在"));
+        Assert.Contains(result.Issues, i => i.Zh().Contains("'mystery' 不存在"));
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public class PlanCalculatorTests
     {
         var result = _calculator.Calculate(Plan([Furnace("f")], Link("f", "f", "beta_ingot")));
 
-        Assert.Contains(result.Issues, i => i.Message.Contains("同一個節點"));
+        Assert.Contains(result.Issues, i => i.Zh().Contains("同一個節點"));
     }
 
     [Fact]
