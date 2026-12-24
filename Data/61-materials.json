@@ -165,7 +165,7 @@
     },
     {
       "id": "make_compost_biomass",
-      "name": "製造堆肥(生物質)",
+      "name": "製造堆肥(生質能)",
       "inputs": [ { "productId": "biomass", "quantity": 24 } ],
       "outputs": [ { "productId": "compost", "quantity": 16 } ],
       "cycleSeconds": 60
@@ -179,28 +179,28 @@
     },
     {
       "id": "mix_concrete_slag_sand",
-      "name": "調配混凝土板(碎礦渣＋砂)",
+      "name": "調配混凝土平板(碎礦渣＋砂)",
       "inputs": [ { "productId": "cement", "quantity": 6 }, { "productId": "sand", "quantity": 12 }, { "productId": "crushed_slag", "quantity": 36 }, { "productId": "water", "quantity": 24 } ],
       "outputs": [ { "productId": "concrete_slab", "quantity": 48 } ],
       "cycleSeconds": 60
     },
     {
       "id": "mix_concrete_gravel_sand",
-      "name": "調配混凝土板(碎石＋砂)",
+      "name": "調配混凝土平板(碎石＋砂)",
       "inputs": [ { "productId": "cement", "quantity": 6 }, { "productId": "sand", "quantity": 12 }, { "productId": "gravel", "quantity": 36 }, { "productId": "water", "quantity": 24 } ],
       "outputs": [ { "productId": "concrete_slab", "quantity": 48 } ],
       "cycleSeconds": 60
     },
     {
       "id": "mix_concrete_slag_manufactured_sand",
-      "name": "調配混凝土板(碎礦渣＋人造砂)",
+      "name": "調配混凝土平板(碎礦渣＋人造砂)",
       "inputs": [ { "productId": "cement", "quantity": 6 }, { "productId": "manufactured_sand", "quantity": 12 }, { "productId": "crushed_slag", "quantity": 36 }, { "productId": "water", "quantity": 24 } ],
       "outputs": [ { "productId": "concrete_slab", "quantity": 48 } ],
       "cycleSeconds": 60
     },
     {
       "id": "mix_concrete_gravel_manufactured_sand",
-      "name": "調配混凝土板(碎石＋人造砂)",
+      "name": "調配混凝土平板(碎石＋人造砂)",
       "inputs": [ { "productId": "cement", "quantity": 6 }, { "productId": "manufactured_sand", "quantity": 12 }, { "productId": "gravel", "quantity": 36 }, { "productId": "water", "quantity": 24 } ],
       "outputs": [ { "productId": "concrete_slab", "quantity": 48 } ],
       "cycleSeconds": 60
