@@ -6,7 +6,7 @@ namespace CoiPlanner.Services;
 public enum Language { English, Chinese }
 
 /// <summary>
-/// 介面語言（目前只有資源儀表板使用）：<c>L["key"]</c> 取文字、<c>L.Format("key", args)</c> 帶參數。
+/// 介面語言（全站共用一個設定）：<c>L["key"]</c> 取文字、<c>L.Format("key", args)</c> 帶參數。
 /// 預設英文，選擇存在瀏覽器（<see cref="StorageKeys.Language"/>）；字串表在 <see cref="UiStrings"/>。
 /// 物品、機器、配方名稱：依介面語言查對照表（<see cref="NameBook"/>，id → 名稱），查不到就用遊戲給的名稱。
 /// </summary>
@@ -19,11 +19,19 @@ public sealed class Loc(BrowserStorage storage, NameBook names)
 
     public bool IsChinese => Language == Language.Chinese;
 
-    /// <summary>讀出瀏覽器裡存的語言（沒有就維持英文）。只需要呼叫一次。</summary>
+    private bool _initialized;
+
+    /// <summary>讀出瀏覽器裡存的語言（沒有就維持英文）。可重複呼叫，只有第一次會讀；語言因此改變時會通知頁面重畫。</summary>
     public async Task InitAsync()
     {
-        if (await storage.GetStringAsync(StorageKeys.Language) is { } saved && Enum.TryParse<Language>(saved, out var language))
+        if (_initialized)
+            return;
+        _initialized = true;
+        if (await storage.GetStringAsync(StorageKeys.Language) is { } saved && Enum.TryParse<Language>(saved, out var language) && language != Language)
+        {
             Language = language;
+            Changed?.Invoke();
+        }
     }
 
     public async Task SetAsync(Language language)
@@ -48,6 +56,10 @@ public sealed class Loc(BrowserStorage storage, NameBook names)
     /// 用遊戲 API 給的名稱（<paramref name="gameName"/>）。
     /// </summary>
     public string ItemName(string productId, string gameName) => names.Product(productId, IsChinese) ?? gameName;
+
+    /// <summary>資料檔（Data/*.json）的物品名稱換成介面語言：有 <c>gameId</c> 的查對照表，沒有（自訂項目）或查不到就用資料檔的名稱。</summary>
+    public string DataItemName(CoiPlanner.Domain.Models.Product product) =>
+        product.GameId is { } id ? ItemName(id, product.Name) : product.Name;
 
     /// <summary>機器名稱（遊戲當時語言的名稱）換成介面語言；對照表沒有就原樣。</summary>
     public string MachineName(string name) => names.Machine(name, IsChinese);
