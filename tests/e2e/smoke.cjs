@@ -179,13 +179,13 @@ async function main() {
             await chooseFirstRecipe();
             await waitFor("edges", 1);
 
-            // 倉庫：海水泵 → 倉庫(海水) → 熱脫鹽器 #1（後者從熱脫鹽器的輸入點反向拖到倉庫）
+            // 倉庫：海水泵 → 倉庫：海水 → 熱脫鹽器 #1（後者從熱脫鹽器的輸入點反向拖到倉庫）
             await page.getByLabel("加入倉庫").fill("海水");
             await page.locator(".mud-popover-open .mud-list-item", { hasText: "海水" }).first().click();
             await waitFor("nodes", 4);
-            await drag("海水泵 #1", "倉庫(海水)");
+            await drag("海水泵 #1", "倉庫：海水");
             await waitFor("edges", 2);
-            await drag("熱脫鹽器 #1", "倉庫(海水)", "海水", "in");
+            await drag("熱脫鹽器 #1", "倉庫：海水", "海水", "in");
             await waitFor("edges", 3);
 
             await page.reload();
@@ -196,12 +196,12 @@ async function main() {
             // 點連線（物品標籤）選取後按 Delete：刪掉這條
             const settle = () => page.waitForFunction(() => !document.querySelector("canvas.graph-canvas").graphView.raf);
             await settle();
-            const label = await canvas.evaluate(c => c.graphView.locateEdge("倉庫(海水)", "熱脫鹽器 #1"));
+            const label = await canvas.evaluate(c => c.graphView.locateEdge("倉庫：海水", "熱脫鹽器 #1"));
             assert(label, "找不到 倉庫 → 熱脫鹽器 #1 的連線標籤");
             await page.mouse.click(label.x, label.y);
             await page.keyboard.press("Delete");
             await waitFor("edges", 2);
-            assert(!(await page.locator(".graph-link-list").innerText()).includes("倉庫(海水) → 熱脫鹽器 #1"), "連線清單還有刪掉的線");
+            assert(!(await page.locator(".graph-link-list").innerText()).includes("倉庫：海水 → 熱脫鹽器 #1"), "連線清單還有刪掉的線");
             // 點機器選取後按 Delete：移除這台
             await settle();
             const spare = await canvas.evaluate(c => c.graphView.locate("熱脫鹽器 #2"));

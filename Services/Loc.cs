@@ -79,8 +79,11 @@ public sealed class Loc(BrowserStorage storage, NameBook names)
     private string Lookup(string key, string fallback) => UiStrings.All.ContainsKey(key) ? Get(key) : fallback;
 
     /// <summary>畫布 JS 用的字串表（UiStrings 裡 <c>js.</c> 開頭的鍵，傳去時去掉前綴）；JS 不存字典，換語言時重新傳。</summary>
-    public Dictionary<string, string> JsStrings() =>
-        UiStrings.All.Keys.Where(k => k.StartsWith("js.")).ToDictionary(k => k[3..], Get);
+    public Dictionary<string, string> JsStrings() => JsStrings("js.");
+
+    /// <summary>同上，但取指定前綴的鍵（機器關聯圖用 <c>graph.js.</c>）。</summary>
+    public Dictionary<string, string> JsStrings(string prefix) =>
+        UiStrings.All.Keys.Where(k => k.StartsWith(prefix)).ToDictionary(k => k[prefix.Length..], Get);
 
     /// <summary>機器名稱（遊戲當時語言的名稱）換成介面語言；對照表沒有就原樣。</summary>
     public string MachineName(string name) => names.Machine(name, IsChinese);

@@ -43,7 +43,16 @@ public partial class MachineRelations : IAsyncDisposable
         _products = Data.Products.ToDictionary(p => p.Id);
         _machineDefs = Data.Machines.ToDictionary(m => m.Id);
         Rebuild();
+        L.Changed += OnLanguageChanged;
     }
+
+    // 換語言：重畫頁面，並把翻好的名稱與文字送給圖（update 會沿用原本的位置，布局不跳）
+    private void OnLanguageChanged() => _ = InvokeAsync(async () =>
+    {
+        StateHasChanged();
+        if (_view is not null)
+            await _view.InvokeVoidAsync("update", BuildPayload());
+    });
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -113,11 +122,11 @@ public partial class MachineRelations : IAsyncDisposable
     public async Task OnLinkRequested(string fromId, string toId, string productId)
     {
         var linkable = MachineGraphBuilder.LinkableProducts(Data, _machines, _warehouses, fromId, toId);
-        var name = _products.TryGetValue(productId, out var p) ? p.Name : productId;
+        var name = _products.TryGetValue(productId, out var p) ? L.DataItemName(p) : productId;
         if (!linkable.Contains(productId))
-            Snackbar.Add($"{NodeName(fromId)} 不能把{name}送給 {NodeName(toId)}（對方的配方不需要它，或還沒勾配方）", Severity.Warning);
+            Snackbar.Add(L.Format("graph.cannotLink", NodeName(fromId), name, NodeName(toId)), Severity.Warning);
         else if (_links.Contains(new GraphLink(fromId, toId, productId)))
-            Snackbar.Add($"{NodeName(fromId)} → {NodeName(toId)}：{name} 已經連過了", Severity.Info);
+            Snackbar.Add(L.Format("graph.alreadyLinked", NodeName(fromId), NodeName(toId), name), Severity.Info);
         else
             await AddLinkAsync(new GraphLink(fromId, toId, productId));
         StateHasChanged();
@@ -138,7 +147,15 @@ public partial class MachineRelations : IAsyncDisposable
 
     private bool IsLinkValid(GraphLink link) => MachineGraphBuilder.IsValid(Data, _machines, _warehouses, link);
 
-    private string NodeName(string id) => _graph.Nodes.FirstOrDefault(n => n.MachineId == id)?.Name ?? id;
+    /// <summary>機器或倉庫的顯示名稱（依介面語言）：機器「名稱 #編號」，倉庫「倉庫（物品）」。</summary>
+    private string NodeName(string id)
+    {
+        if (_machines.FirstOrDefault(m => m.Id == id) is { } machine && _machineDefs.TryGetValue(machine.MachineId, out var def))
+            return $"{L.MachineName(def.Name)} #{machine.Number}";
+        if (_warehouses.FirstOrDefault(w => w.Id == id) is { } warehouse && _products.TryGetValue(warehouse.ProductId, out var p))
+            return L.Format("graph.warehouseOf", L.DataItemName(p));
+        return id;
+    }
 
     // ---- 加入、移除 ----
 
@@ -146,7 +163,9 @@ public partial class MachineRelations : IAsyncDisposable
         Task.FromResult<IEnumerable<Machine>>(Data.Machines
             .Where(m => string.IsNullOrWhiteSpace(text)
                 || m.Name.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase)
+                || L.MachineName(m.Name).Contains(text.Trim(), StringComparison.OrdinalIgnoreCase)
                 || m.Category.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase)
+                || L.Category(m.Category).Contains(text.Trim(), StringComparison.OrdinalIgnoreCase)
                 || m.Id.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase))
             .OrderBy(m => m.Category, StringComparer.Ordinal).ThenBy(m => m.Name, StringComparer.Ordinal));
 
@@ -168,8 +187,8 @@ public partial class MachineRelations : IAsyncDisposable
     private Task<IEnumerable<Product>> SearchProducts(string? text, CancellationToken ct) =>
         Task.FromResult<IEnumerable<Product>>(Data.Products
             .Where(p => !p.Background && Data.Recipes.Any(r => r.Outputs.Any(o => o.ProductId == p.Id)))
-            .Where(p => string.IsNullOrWhiteSpace(text) || p.Name.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase) || p.Id.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase))
-            .OrderBy(p => p.Name, StringComparer.Ordinal));
+            .Where(p => string.IsNullOrWhiteSpace(text) || L.NameMatches(p.GameId ?? p.Id, p.Name, text) || p.Name.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase) || L.DataItemName(p).Contains(text.Trim(), StringComparison.OrdinalIgnoreCase) || p.Id.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase))
+            .OrderBy(p => L.DataItemName(p), StringComparer.Ordinal));
 
     private async Task OnWarehousePicked(Product? product)
     {
@@ -231,9 +250,9 @@ public partial class MachineRelations : IAsyncDisposable
 
     private string RecipeLabel(Recipe recipe)
     {
-        string Names(IEnumerable<ItemAmount> items) => string.Join("、", items.Select(i => _products[i.ProductId].Name));
+        string Names(IEnumerable<ItemAmount> items) => string.Join(L["graph.listSep"], items.Select(i => L.DataItemName(_products[i.ProductId])));
         var inputs = recipe.Inputs.Count == 0 ? "—" : Names(recipe.Inputs);
-        return $"{recipe.Name}（{inputs} → {Names(recipe.Outputs)}）";
+        return L.Format("graph.recipeLabel", L.RecipeName(recipe.Name), inputs, Names(recipe.Outputs));
     }
 
     // ---- 存檔、更新圖 ----
@@ -253,26 +272,29 @@ public partial class MachineRelations : IAsyncDisposable
         Nodes = _graph.Nodes.Select(n => new
         {
             Id = n.MachineId,
-            n.Name,
+            // 名稱由這一頁依語言組（Domain 的 Name 是中文）；倉庫只寫「倉庫」，存的物品在卡片裡
+            Name = NodeName(n.MachineId),
             n.Category,
             Warehouse = n.Category == MachineGraphBuilder.WarehouseCategory,
             Inputs = n.Inputs.Select(ItemPayload),
             Outputs = n.Outputs.Select(ItemPayload),
         }),
+        Strings = L.JsStrings("graph.js."),
         Edges = _graph.Edges.Select(e => new
         {
             From = e.FromMachineId,
             To = e.ToMachineId,
             e.ProductId,
-            ProductName = _products[e.ProductId].Name,
+            ProductName = L.DataItemName(_products[e.ProductId]),
             Color = _products[e.ProductId].Color,
         }),
     };
 
-    private object ItemPayload(string productId) => new { Id = productId, Name = _products[productId].Name, Color = _products[productId].Color };
+    private object ItemPayload(string productId) => new { Id = productId, Name = L.DataItemName(_products[productId]), Color = _products[productId].Color };
 
     public async ValueTask DisposeAsync()
     {
+        L.Changed -= OnLanguageChanged;
         if (_view is not null)
         {
             await _view.InvokeVoidAsync("dispose");
