@@ -112,9 +112,11 @@ public static class UiStrings
         ["ticker.critical"] = ("▲ Critical", "▲ 危急"),
         ["ticker.warning"] = ("▲ Warning", "▲ 警告"),
         ["ticker.tip"] = ("{0}: about {1} months left; ▼ is the average monthly net consumption (output minus consumption) over the last 3 months", "{0}：剩約 {1} 個月；▼ 是最近 3 個月平均每月淨消耗（產出減消耗）"),
-        ["ticker.surge"] = ("△ Surge", "△ 突增"),
-        ["ticker.surgeTip"] = ("Production surge: output so far this month is {0}, {2} above the average of {1} per month over the last 3 months (scaled by how much of the month has passed)", "產量突增：本月到目前為止的產出 {0}，比最近 3 個月平均每月 {1}（依本月已過比例換算）多 {2}"),
-        ["ticker.surgeDetail"] = ("output +{0}\u3000this month {1}\u3000avg {2}", "產出 +{0}\u3000本月 {1}\u3000月均 {2}"),
+        ["ticker.surgeSmall"] = ("△ Surge +5%", "△ 突增 +5%"),
+        ["ticker.surgeMedium"] = ("△△ Surge +10%", "△△ 突增 +10%"),
+        ["ticker.surgeLarge"] = ("△△△ Surge +20%", "△△△ 突增 +20%"),
+        ["ticker.surgeTip"] = ("Production surge: last month's output is {0}, {2} above the average of {1} per month over the 3 months before it", "產量突增：上月產出 {0}，比再前 3 個月平均每月 {1} 多 {2}"),
+        ["ticker.surgeDetail"] = ("output +{0}\u3000last month {1}\u3000avg {2}", "產出 +{0}\u3000上月 {1}\u3000月均 {2}"),
         ["ticker.detail"] = ("about {0} months left\u3000Stock {1}\u3000▼{2}", "剩約 {0} 個月\u3000存量 {1}\u3000▼{2}"),
 
         // 圖表

@@ -160,7 +160,7 @@
         _alerts = StockAlerts.Evaluate(_rows, Store.RecentHistory);
         _alertMap = _alerts.ToDictionary(a => a.Row.Id);
         // 產量突增（規則見 ProductionSurges）：只在跑馬燈播報
-        _surges = ProductionSurges.Evaluate(_rows, Store.RecentHistory, Store.Game?.Date);
+        _surges = ProductionSurges.Evaluate(_rows, Store.RecentHistory);
     }
 
     private void OnStoreChanged() => _ = InvokeAsync(() =>
