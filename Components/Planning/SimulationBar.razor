@@ -1,9 +1,12 @@
+@implements IDisposable
+@using CoiPlanner.Services
+@inject Loc L
 @* 右上角的模擬控制列：播放／暫停、速度、重置、模擬時間。狀態由 Planner 頁持有，這裡只顯示並回報操作。 *@
 <MudPaper Class="planner-sim-bar" Elevation="4">
-    <MudTooltip Text="@(Running ? "暫停" : "播放")">
+    <MudTooltip Text="@(Running ? L["sim.pause"] : L["sim.play"])">
         <MudIconButton Icon="@(Running ? Icons.Material.Filled.Pause : Icons.Material.Filled.PlayArrow)"
                        Color="Color.Primary" Variant="Variant.Filled" Size="Size.Small"
-                       OnClick="() => RunningChanged.InvokeAsync(!Running)" aria-label="@(Running ? "暫停" : "播放")" />
+                       OnClick="() => RunningChanged.InvokeAsync(!Running)" aria-label="@(Running ? L["sim.pause"] : L["sim.play"])" />
     </MudTooltip>
     <MudButtonGroup Size="Size.Small" Variant="Variant.Outlined">
         @foreach (var speed in Speeds)
@@ -12,22 +15,28 @@
                        OnClick="() => SpeedChanged.InvokeAsync(speed)">@(speed)×</MudButton>
         }
     </MudButtonGroup>
-    <MudTooltip Text="重置模擬">
-        <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Small" OnClick="() => OnReset.InvokeAsync()" aria-label="重置模擬" />
+    <MudTooltip Text="@L["sim.reset"]">
+        <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Small" OnClick="() => OnReset.InvokeAsync()" aria-label="@L["sim.reset"]" />
     </MudTooltip>
-    <MudTooltip Text="@(FlowDots ? "流動效果：圓點（按一下改成箭頭）" : "流動效果：箭頭（按一下改成圓點）")">
+    <MudTooltip Text="@(FlowDots ? L["sim.flowDots"] : L["sim.flowArrows"])">
         <MudIconButton Icon="@(FlowDots ? Icons.Material.Filled.FiberManualRecord : Icons.Material.Filled.ArrowForward)" Size="Size.Small"
-                       OnClick="() => FlowDotsChanged.InvokeAsync(!FlowDots)" aria-label="切換流動效果" />
+                       OnClick="() => FlowDotsChanged.InvokeAsync(!FlowDots)" aria-label="@L["sim.flowToggle"]" />
     </MudTooltip>
-    <MudTooltip Text="@(PowerEnabled ? "電力：啟用（按一下停用，機器不再受電力影響；物料平衡仍照算）" : "電力：已停用（按一下啟用）")">
+    <MudTooltip Text="@(PowerEnabled ? L["sim.powerOn"] : L["sim.powerOff"])">
         <MudIconButton Icon="@(PowerEnabled ? Icons.Material.Filled.Bolt : Icons.Material.Filled.FlashOff)" Size="Size.Small"
                        Color="@(PowerEnabled ? Color.Warning : Color.Default)" OnClick="() => PowerEnabledChanged.InvokeAsync(!PowerEnabled)"
-                       aria-label="切換電力" aria-pressed="@(PowerEnabled ? "true" : "false")" />
+                       aria-label="@L["sim.powerToggle"]" aria-pressed="@(PowerEnabled ? "true" : "false")" />
     </MudTooltip>
     <MudText Typo="Typo.body2" Class="planner-sim-clock">@FormatTime(TimeSeconds)</MudText>
 </MudPaper>
 
 @code {
+    protected override void OnInitialized() => L.Changed += OnLanguageChanged;
+
+    private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.Changed -= OnLanguageChanged;
+
     private static readonly int[] Speeds = [1, 5, 10, 20];
 
     [Parameter] public bool Running { get; set; }

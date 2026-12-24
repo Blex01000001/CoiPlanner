@@ -644,6 +644,9 @@ async function main() {
             await page.locator(".res-header", { hasText: "Game date" }).waitFor();
             await goPlannerFromAnywhere(page);
             await page.waitForSelector(".planner canvas");
+            // 儀表板步驟把語言留在英文；後面的規劃頁步驟用中文找元素，切回中文
+            await page.click(".app-nav .app-lang");
+            await page.waitForSelector('[aria-label="產線規劃面板"]');
         });
 
         await step("電力開關：沒有發電機時停擺；停用電力後機器照常運轉，物料平衡的電力仍照算", async () => {
@@ -746,6 +749,21 @@ async function main() {
             await dropFile("basic.json");
             await page.waitForSelector(".planner-side:not(.d-none) .mud-alert", { state: "detached" });
             assert((await page.locator(".planner-side:not(.d-none)").innerText()).includes("沒有問題。"), "沒有顯示「沒有問題。」");
+        });
+
+        await step("產線規劃：語言鈕讓面板、模擬控制列與物料平衡在中英文間切換", async () => {
+            await closePanels();
+            await dropFile("basic.json");
+            await page.click('[aria-label="產線規劃面板"]');
+            await page.click(".app-nav .app-lang");   // 切到英文
+            await page.waitForFunction(() => document.querySelector(".planner-side:not(.d-none) h6")?.textContent === "Production plan");
+            assert((await page.locator(".planner-side:not(.d-none)").innerText()).includes("No issues."), "問題清單要換成英文");
+            assertEqual(await page.locator('.planner-sim-bar [aria-label="Reset simulation"]').count(), 1, "模擬控制列要換成英文");
+            await page.click('[aria-label="Material balance panel"]');
+            await page.waitForFunction(() => document.querySelector(".planner-side:not(.d-none) h6")?.textContent === "Material balance");
+            await page.click(".app-nav .app-lang");   // 換回中文，後面的步驟都用中文找元素
+            await page.waitForFunction(() => document.querySelector(".planner-side:not(.d-none) h6")?.textContent === "物料平衡");
+            await closePanels();
         });
 
         await step("速度按鈕：選中的速度反白，模擬速度跟著變", async () => {

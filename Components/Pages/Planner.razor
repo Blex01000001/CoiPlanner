@@ -11,8 +11,10 @@
 @using CoiPlanner.Components.Planning
 @using CoiPlanner.Domain.Models
 @using CoiPlanner.Domain.Services
+@using CoiPlanner.Services
 @implements IAsyncDisposable
 @inject IJSRuntime JS
+@inject Loc L
 @inject BrowserStorage Storage
 @inject GameData Data
 @inject PlanCalculator Calculator
@@ -21,12 +23,12 @@
 @inject IDialogService DialogService
 @inject ILogger<Planner> Logger
 
-<PageTitle>產線規劃 - CoiPlanner</PageTitle>
+<PageTitle>@L["planner.pageTitle"]</PageTitle>
 
 <div class="planner">
     <canvas @ref="_canvas"></canvas>
 
-    <MudTooltip Text="Fit view：顯示整個工作流" Placement="Placement.Left" RootClass="planner-fit">
+    <MudTooltip Text="@L["planner.fitTip"]" Placement="Placement.Left" RootClass="planner-fit">
         <MudFab Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.FitScreen"
                 OnClick="FitViewAsync" Disabled="_editor is null" aria-label="Fit view" />
     </MudTooltip>
@@ -36,13 +38,13 @@
 
     @* 右側：面板切換按鈕；一次只開一個面板，再按一次收合 *@
     <div class="planner-side-buttons">
-        <MudTooltip Text="產線規劃（說明、匯入匯出、問題）" Placement="Placement.Left">
+        <MudTooltip Text="@L["planner.planTip"]" Placement="Placement.Left">
             <MudFab Color="@(_panel == SidePanel.Plan ? Color.Primary : Color.Default)" Class="@IdleClass(SidePanel.Plan)" Size="Size.Small"
-                    StartIcon="@Icons.Material.Filled.Assessment" OnClick="() => TogglePanel(SidePanel.Plan)" aria-label="產線規劃面板" />
+                    StartIcon="@Icons.Material.Filled.Assessment" OnClick="() => TogglePanel(SidePanel.Plan)" aria-label="@L["planner.planPanel"]" />
         </MudTooltip>
-        <MudTooltip Text="物料平衡" Placement="Placement.Left">
+        <MudTooltip Text="@L["planner.balanceTip"]" Placement="Placement.Left">
             <MudFab Color="@(_panel == SidePanel.Balance ? Color.Primary : Color.Default)" Class="@IdleClass(SidePanel.Balance)" Size="Size.Small"
-                    StartIcon="@Icons.Material.Filled.TableChart" OnClick="() => TogglePanel(SidePanel.Balance)" aria-label="物料平衡面板" />
+                    StartIcon="@Icons.Material.Filled.TableChart" OnClick="() => TogglePanel(SidePanel.Balance)" aria-label="@L["planner.balancePanel"]" />
         </MudTooltip>
     </div>
 
