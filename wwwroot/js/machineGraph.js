@@ -97,6 +97,8 @@ class MachineGraphView {
     // ---- 資料 ----
 
     build(data, previous = new Map()) {
+        // 介面文字（卡片上的「未選配方」）由 C# 依語言傳入，JS 不存字典
+        this.strings = data.strings ?? {};
         const rng = mulberry32(SEED);
         const categories = [...new Set(data.nodes.map(n => n.category))];
         this.categoryColor = new Map(categories.map((c, i) => [c, `hsl(${Math.round(i * 137.5) % 360} 55% 40%)`]));
@@ -137,7 +139,7 @@ class MachineGraphView {
     layoutCard(d) {
         const ctx = this.ctx;
         ctx.font = TITLE_FONT;
-        const title = fit(ctx, d.warehouse ? "倉庫" : d.name, TITLE_MAX_W);
+        const title = fit(ctx, d.warehouse ? (this.strings.warehouse ?? d.name) : d.name, TITLE_MAX_W);
         const titleW = ctx.measureText(title).width;
         ctx.font = ITEM_FONT;
         const item = it => ({ id: it.id, name: fit(ctx, it.name, ITEM_MAX_W), color: it.color ?? "#9aa0a6" });
@@ -148,7 +150,7 @@ class MachineGraphView {
             single = true;
             bodyW = colW(inputs) * 2;
         } else if (d.inputs.length === 0 && d.outputs.length === 0) {
-            note = "未選配方";
+            note = this.strings.noRecipe ?? "";
             bodyW = ctx.measureText(note).width;
         } else {
             inputs = d.inputs.map(item); outputs = d.outputs.map(item);

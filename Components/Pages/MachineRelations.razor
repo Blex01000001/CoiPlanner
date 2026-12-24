@@ -1,7 +1,9 @@
 @page "/graph"
 @using CoiPlanner.Domain.Models
 @using CoiPlanner.Domain.Services
+@using CoiPlanner.Services
 @inject GameData Data
+@inject Loc L
 @inject IJSRuntime JS
 @inject BrowserStorage Storage
 @inject ISnackbar Snackbar
@@ -9,35 +11,35 @@
    再自己把它們連起來（從卡片邊框上物品的點拖到另一張卡片：輸出點拖到下游、輸入點拖到上游）；連線上標出傳的物品。
    連線規則在 MachineGraphBuilder；力導向佈局與繪製在 wwwroot/js/machineGraph.js（固定亂數種子，初始布局可重現）。
    加入的機器、倉庫與連線存在瀏覽器（BrowserStorage，不屬於規劃檔）。 *@
-<PageTitle>機器關聯圖 - CoiPlanner</PageTitle>
+<PageTitle>@L["graph.pageTitle"]</PageTitle>
 
 <div class="graph-page">
-    <canvas @ref="_canvas" class="graph-canvas" aria-label="機器關聯圖"></canvas>
+    <canvas @ref="_canvas" class="graph-canvas" aria-label="@L["nav.graph"]"></canvas>
     <MudText Typo="Typo.caption" Class="graph-caption mud-text-secondary" id="graph-caption">
-        機器 @_graph.Nodes.Count 台，連線 @_graph.Edges.Count 條。
-        滑過機器看它的連線，點機器選配方（一台只能選一個），點機器或連線後按 Delete 刪除，從卡片邊框上物品的點（右邊輸出、左邊輸入）拖到另一台來連線，拖動機器或空白處，滾輪縮放。
+        @L.Format("graph.count", _graph.Nodes.Count, _graph.Edges.Count)
+        @L["graph.help"]
     </MudText>
     @if (_graph.Nodes.Count == 0 && _loaded)
     {
-        <MudText Typo="Typo.h6" Class="graph-empty mud-text-secondary">從右側「加入機器」選擇要規劃的機器</MudText>
+        <MudText Typo="Typo.h6" Class="graph-empty mud-text-secondary">@L["graph.empty"]</MudText>
     }
 
     <MudPaper Class="graph-side pa-3" Elevation="4">
-        <MudAutocomplete T="Machine" @ref="_picker" Label="加入機器（可重複加入）" Placeholder="輸入機器名稱搜尋" ValueChanged="OnMachinePicked"
-                         SearchFunc="SearchMachines" ToStringFunc="m => m?.Name" Dense="true" Clearable="true" CoerceText="false" CoerceValue="false"
-                         MaxItems="60" Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="加入機器">
+        <MudAutocomplete T="Machine" @ref="_picker" Label="@L["graph.addMachine"]" Placeholder="@L["graph.searchMachine"]" ValueChanged="OnMachinePicked"
+                         SearchFunc="SearchMachines" ToStringFunc="m => m is null ? null : L.MachineName(m.Name)" Dense="true" Clearable="true" CoerceText="false" CoerceValue="false"
+                         MaxItems="60" Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="@L["graph.addMachineLabel"]">
             <ItemTemplate Context="m">
-                @m.Name <MudText Typo="Typo.caption" Inline="true" Class="mud-text-secondary">（@m.Category）</MudText>
+                @L.MachineName(m.Name) <MudText Typo="Typo.caption" Inline="true" Class="mud-text-secondary">（@L.Category(m.Category)）</MudText>
             </ItemTemplate>
         </MudAutocomplete>
-        <MudAutocomplete T="Product" @ref="_warehousePicker" Label="加入倉庫（選要存的物品）" Placeholder="輸入物品名稱搜尋" ValueChanged="OnWarehousePicked"
-                         SearchFunc="SearchProducts" ToStringFunc="p => p?.Name" Dense="true" Clearable="true" CoerceText="false" CoerceValue="false"
-                         MaxItems="60" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-2" aria-label="加入倉庫" />
+        <MudAutocomplete T="Product" @ref="_warehousePicker" Label="@L["graph.addWarehouse"]" Placeholder="@L["graph.searchProduct"]" ValueChanged="OnWarehousePicked"
+                         SearchFunc="SearchProducts" ToStringFunc="p => p is null ? null : L.DataItemName(p)" Dense="true" Clearable="true" CoerceText="false" CoerceValue="false"
+                         MaxItems="60" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-2" aria-label="@L["graph.addWarehouseLabel"]" />
 
-        <MudText Typo="Typo.subtitle2" Class="mt-3">已加入的機器（@(_machines.Count + _warehouses.Count)）</MudText>
+        <MudText Typo="Typo.subtitle2" Class="mt-3">@L.Format("graph.added", _machines.Count + _warehouses.Count)</MudText>
         @if (_machines.Count + _warehouses.Count > 0)
         {
-            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="ClearAllAsync">全部清除</MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="ClearAllAsync">@L["graph.clearAll"]</MudButton>
         }
         <div class="graph-machine-list">
             @foreach (var machine in _machines)
@@ -47,9 +49,9 @@
                 var selected = m.Id == _selectedId;
                 <div class="graph-machine-row @(selected ? "graph-machine-selected" : null)">
                     <MudButton Variant="Variant.Text" Size="Size.Small" Class="graph-machine-name" OnClick="() => SelectAsync(m.Id)">
-                        @def.Name #@m.Number <span class="mud-text-secondary ml-1">@def.Category</span>
+                        @L.MachineName(def.Name) #@m.Number <span class="mud-text-secondary ml-1">@L.Category(def.Category)</span>
                     </MudButton>
-                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" title="移除" aria-label="@($"移除{def.Name} #{m.Number}")" OnClick="() => RemoveNodeAsync(m.Id)" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" title="@L["graph.remove"]" aria-label="@L.Format("graph.removeMachine", L.MachineName(def.Name), m.Number)" OnClick="() => RemoveNodeAsync(m.Id)" />
                 </div>
                 @if (selected)
                 {
@@ -64,7 +66,7 @@
                         </MudRadioGroup>
                         @if (m.RecipeIds.Count > 0)
                         {
-                            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => OnRecipeChosenAsync(m, null)">不選配方</MudButton>
+                            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => OnRecipeChosenAsync(m, null)">@L["graph.noRecipe"]</MudButton>
                         }
                     </div>
                 }
@@ -73,17 +75,17 @@
             {
                 var w = warehouse;
                 <div class="graph-machine-row">
-                    <span class="graph-machine-name pa-1">倉庫：@_products[w.ProductId].Name</span>
-                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" title="移除" aria-label="@($"移除倉庫 {w.Id}")" OnClick="() => RemoveNodeAsync(w.Id)" />
+                    <span class="graph-machine-name pa-1">@L.Format("graph.warehouseOf", L.DataItemName(_products[w.ProductId]))</span>
+                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" title="@L["graph.remove"]" aria-label="@L.Format("graph.removeWarehouse", w.Id)" OnClick="() => RemoveNodeAsync(w.Id)" />
                 </div>
             }
         </div>
 
         <MudDivider Class="my-2" />
-        <MudText Typo="Typo.subtitle2">連線（@_links.Count）</MudText>
+        <MudText Typo="Typo.subtitle2">@L.Format("graph.links", _links.Count)</MudText>
         @if (_links.Count == 0)
         {
-            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">從卡片右邊輸出物品的點拖到另一台機器（或從左邊輸入的點拖到上游）來新增連線。</MudText>
+            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">@L["graph.linksHelp"]</MudText>
         }
         <div class="graph-link-list">
             @foreach (var link in _links)
@@ -92,9 +94,9 @@
                 var valid = IsLinkValid(l);
                 <div class="graph-machine-row" data-valid="@(valid ? "1" : "0")">
                     <span class="graph-machine-name pa-1 @(valid ? null : "mud-text-disabled")">
-                        @NodeName(l.FromId) → @NodeName(l.ToId)：@_products[l.ProductId].Name@(valid ? "" : "（失效：配方已取消）")
+                        @NodeName(l.FromId) → @NodeName(l.ToId)@L["graph.colon"]@L.DataItemName(_products[l.ProductId])@(valid ? "" : L["graph.invalid"])
                     </span>
-                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" title="刪除連線" aria-label="刪除連線" OnClick="() => RemoveLinkAsync(l)" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" title="@L["graph.deleteLink"]" aria-label="@L["graph.deleteLink"]" OnClick="() => RemoveLinkAsync(l)" />
                 </div>
             }
         </div>
