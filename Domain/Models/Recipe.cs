@@ -5,6 +5,9 @@ public sealed record Recipe
 {
     public required string Id { get; init; }
     public required string Name { get; init; }
+
+    /// <summary>英文名稱（選填）：給沒有遊戲名稱（<c>gameId</c>）的自訂機器與配方，英文介面用；沒有就顯示 <see cref="Name"/>。</summary>
+    public string? NameEn { get; init; }
     public IReadOnlyList<ItemAmount> Inputs { get; init; } = [];
     public IReadOnlyList<ItemAmount> Outputs { get; init; } = [];
     public required double CycleSeconds { get; init; }

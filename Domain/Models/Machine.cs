@@ -6,6 +6,9 @@ public sealed record Machine
     public required string Id { get; init; }
     public required string Name { get; init; }
 
+    /// <summary>英文名稱（選填）：給沒有遊戲名稱（<c>gameId</c>）的自訂機器與配方，英文介面用；沒有就顯示 <see cref="Name"/>。</summary>
+    public string? NameEn { get; init; }
+
     /// <summary>遊戲裡的 id（例如 <c>Product_SteamHi</c>），對應 <c>Resources/names.zh.json</c>；遊戲沒有的（自訂項目）為空。名稱必須與該表一致。</summary>
     public string? GameId { get; init; }
     /// <summary>右鍵選單「新增節點」的第一層分類。</summary>

@@ -10,6 +10,7 @@
     {
       "id": "boil_steam_coal",
       "name": "燃煤產生蒸汽",
+      "nameEn": "Burn coal for steam",
       "inputs": [ { "productId": "water", "quantity": 48 }, { "productId": "coal", "quantity": 30 } ],
       "outputs": [ { "productId": "steam_high", "quantity": 48 }, { "productId": "exhaust", "quantity": 60 } ],
       "cycleSeconds": 60
@@ -17,6 +18,7 @@
     {
       "id": "boil_steam_wood_chips",
       "name": "燃木屑產生蒸汽",
+      "nameEn": "Burn woodchips for steam",
       "inputs": [ { "productId": "water", "quantity": 48 }, { "productId": "wood_chips", "quantity": 48 } ],
       "outputs": [ { "productId": "steam_high", "quantity": 48 }, { "productId": "exhaust", "quantity": 36 } ],
       "cycleSeconds": 60
@@ -24,6 +26,7 @@
     {
       "id": "boil_steam_biomass",
       "name": "燃生質能產生蒸汽",
+      "nameEn": "Burn biomass for steam",
       "inputs": [ { "productId": "water", "quantity": 48 }, { "productId": "biomass", "quantity": 72 } ],
       "outputs": [ { "productId": "steam_high", "quantity": 48 }, { "productId": "exhaust", "quantity": 36 } ],
       "cycleSeconds": 60
@@ -31,6 +34,7 @@
     {
       "id": "boil_steam_animal_feed",
       "name": "燃動物飼料產生蒸汽",
+      "nameEn": "Burn animal feed for steam",
       "inputs": [ { "productId": "water", "quantity": 48 }, { "productId": "animal_feed", "quantity": 72 } ],
       "outputs": [ { "productId": "steam_high", "quantity": 48 }, { "productId": "exhaust", "quantity": 36 } ],
       "cycleSeconds": 60
@@ -38,6 +42,7 @@
     {
       "id": "boil_steam_light_oil",
       "name": "燃輕油產生蒸汽",
+      "nameEn": "Burn light oil for steam",
       "inputs": [ { "productId": "water", "quantity": 48 }, { "productId": "light_oil", "quantity": 54 } ],
       "outputs": [ { "productId": "steam_high", "quantity": 48 }, { "productId": "exhaust", "quantity": 72 } ],
       "cycleSeconds": 60
@@ -45,6 +50,7 @@
     {
       "id": "boil_steam_naphtha",
       "name": "燃石腦油產生蒸汽",
+      "nameEn": "Burn naphtha for steam",
       "inputs": [ { "productId": "water", "quantity": 48 }, { "productId": "naphtha", "quantity": 54 } ],
       "outputs": [ { "productId": "steam_high", "quantity": 48 }, { "productId": "exhaust", "quantity": 72 } ],
       "cycleSeconds": 60
@@ -52,6 +58,7 @@
     {
       "id": "boil_steam_ethanol",
       "name": "燃乙醇產生蒸汽",
+      "nameEn": "Burn ethanol for steam",
       "inputs": [ { "productId": "water", "quantity": 48 }, { "productId": "ethanol", "quantity": 54 } ],
       "outputs": [ { "productId": "steam_high", "quantity": 48 }, { "productId": "carbon_dioxide", "quantity": 72 } ],
       "cycleSeconds": 60
@@ -59,6 +66,7 @@
     {
       "id": "boil_steam_fuel_gas",
       "name": "燃燃氣產生蒸汽",
+      "nameEn": "Burn fuel gas for steam",
       "inputs": [ { "productId": "water", "quantity": 48 }, { "productId": "fuel_gas", "quantity": 72 } ],
       "outputs": [ { "productId": "steam_high", "quantity": 48 }, { "productId": "carbon_dioxide", "quantity": 72 } ],
       "cycleSeconds": 60
@@ -66,6 +74,7 @@
     {
       "id": "boil_steam_hydrogen",
       "name": "燃氫產生蒸汽",
+      "nameEn": "Burn hydrogen for steam",
       "inputs": [ { "productId": "water", "quantity": 48 }, { "productId": "hydrogen", "quantity": 72 } ],
       "outputs": [ { "productId": "steam_high", "quantity": 48 }, { "productId": "spent_gas", "quantity": 36 } ],
       "cycleSeconds": 60
@@ -73,6 +82,7 @@
     {
       "id": "boil_steam_heavy_oil",
       "name": "燃重油產生蒸汽",
+      "nameEn": "Burn heavy oil for steam",
       "inputs": [ { "productId": "water", "quantity": 48 }, { "productId": "heavy_oil", "quantity": 36 } ],
       "outputs": [ { "productId": "steam_high", "quantity": 48 }, { "productId": "exhaust", "quantity": 90 } ],
       "cycleSeconds": 60
@@ -80,6 +90,7 @@
     {
       "id": "boil_steam_medium_oil",
       "name": "燃中油產生蒸汽",
+      "nameEn": "Burn medium oil for steam",
       "inputs": [ { "productId": "water", "quantity": 48 }, { "productId": "medium_oil", "quantity": 42 } ],
       "outputs": [ { "productId": "steam_high", "quantity": 48 }, { "productId": "exhaust", "quantity": 90 } ],
       "cycleSeconds": 60
@@ -87,6 +98,7 @@
     {
       "id": "boil_steam_electric",
       "name": "電力產生蒸汽",
+      "nameEn": "Electric steam generation",
       "inputs": [ { "productId": "water", "quantity": 12 } ],
       "outputs": [ { "productId": "steam_high", "quantity": 12 } ],
       "cycleSeconds": 60

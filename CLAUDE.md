@@ -54,8 +54,8 @@ node tests/e2e/smoke.cjs                  # 瀏覽器冒煙測試，約 2 分鐘
 
 ## `Data/*.json` 欄位（細節以 `Domain/Models/` 的註解為準）
 - **物品**：`id`、`name`、`unit`、`kind`（運輸型態）、`color`；`background: true`＝背景統計值（如空氣污染）；選填 `gameId`（遊戲 id，如 `Product_SteamHi`；有的話 `name` 必須等於 `Resources/names.zh.json` 的中文名稱，`GameNameConsistencyTests` 檢查；遊戲沒有的自訂項目不寫）。
-- **配方**：`id`、`name`、`inputs`、`outputs`、`cycleSeconds`（一律 60）；選填 `powerMultiplier`（耗電倍率，預設 1）、`locked`（未解鎖，只顯示用）。
-- **機器**：`id`、`name`、選填 `gameId`（同物品，如 `CrusherLarge`）、`category`（右鍵選單第一層分類）、`recipeIds`；選填 `powerUseKw`、`powerGenerationKw`、`workers`、`maintenanceType`＋`maintenancePerMinute`、`computingTf`（只記錄）。
+- **配方**：`id`、`name`、必填 `nameEn`（英文介面用，配方都是自訂的；`GameNameConsistencyTests` 檢查）、`inputs`、`outputs`、`cycleSeconds`（一律 60）；選填 `powerMultiplier`（耗電倍率，預設 1）、`locked`（未解鎖，只顯示用）。
+- **機器**：`id`、`name`、選填 `gameId`（同物品，如 `CrusherLarge`）、選填 `nameEn`（只給沒有 gameId 的自訂機器，英文介面用）、`category`（右鍵選單第一層分類）、`recipeIds`；選填 `powerUseKw`、`powerGenerationKw`、`workers`、`maintenanceType`＋`maintenancePerMinute`、`computingTf`（只記錄）。
 - **運輸方式**：`id`、`name`、`kind`、`tiersPerMinute`（各等級每分鐘吞吐量）。
 
 ## 常見任務

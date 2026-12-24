@@ -24,6 +24,29 @@ public class GameNameConsistencyTests
     }
 
     [Fact]
+    public void Recipes_AllHaveUniqueEnglishNames_WithoutCjk()
+    {
+        // 配方是自訂的（遊戲配方名稱是「輸入 → 輸出」句式），英文介面靠 nameEn
+        foreach (var r in Data.Recipes)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(r.NameEn), $"配方 {r.Id} 缺 nameEn");
+            Assert.DoesNotMatch(@"[\u3000-\u9fff\uff00-\uffef]", r.NameEn!);
+        }
+        var names = Data.Recipes.Select(r => r.NameEn).ToList();
+        Assert.Equal(names.Count, names.Distinct().Count());
+    }
+
+    [Fact]
+    public void CustomMachineEnglishNames_AreEnglish_AndOnlyForMachinesWithoutGameId()
+    {
+        foreach (var m in Data.Machines.Where(m => m.NameEn is not null))
+        {
+            Assert.Null(m.GameId);   // 有 gameId 的機器英文名稱來自對照表
+            Assert.DoesNotMatch(@"[\u3000-\u9fff\uff00-\uffef]", m.NameEn!);
+        }
+    }
+
+    [Fact]
     public void GameIds_AreUnique()
     {
         var products = Data.Products.Where(p => p.GameId is not null).Select(p => p.GameId).ToList();
