@@ -3,7 +3,7 @@
 {
   "machines": [
     { "id": "water_pump", "name": "抽水機", "category": "採集", "recipeIds": [ "pump_water" ] },
-    { "id": "seawater_pump", "name": "海水泵", "category": "採集", "powerUseKw": 100, "workers": 1, "maintenanceType": "維修I", "maintenancePerMinute": 0.2, "recipeIds": [ "pump_seawater" ] },
+    { "id": "seawater_pump", "name": "海水泵", "gameId": "OceanWaterPumpT1", "category": "採集", "powerUseKw": 100, "workers": 1, "maintenanceType": "維修I", "maintenancePerMinute": 0.2, "recipeIds": [ "pump_seawater" ] },
     { "id": "coal_mine", "name": "煤礦場", "category": "採集", "recipeIds": [ "mine_coal" ] },
     { "id": "iron_ore_mine", "name": "鐵礦場", "category": "採集", "recipeIds": [ "mine_iron_ore" ] },
     { "id": "lime_quarry", "name": "石灰石場", "category": "採集", "recipeIds": [ "mine_lime" ] },
@@ -26,7 +26,7 @@
     },
     {
       "id": "mine_coal",
-      "name": "採煤礦",
+      "name": "採煤",
       "inputs": [],
       "outputs": [ { "productId": "coal", "quantity": 30 } ],
       "cycleSeconds": 60
@@ -47,7 +47,7 @@
     },
     {
       "id": "pump_crude_oil",
-      "name": "抽石油",
+      "name": "抽原油",
       "inputs": [],
       "outputs": [ { "productId": "crude_oil", "quantity": 60 } ],
       "cycleSeconds": 60

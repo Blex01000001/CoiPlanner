@@ -2,10 +2,10 @@
 // 數值由使用者提供，皆為每分鐘量：配方一律以 60 秒為一個週期，quantity 即每分鐘數量。
 {
   "machines": [
-    { "id": "rotary_kiln", "name": "迴轉窯(燃氣)", "category": "加工", "powerUseKw": 100, "workers": 10, "maintenanceType": "維修I", "maintenancePerMinute": 1.4, "recipeIds": [ "make_cement", "make_cement_hydrogen", "calcine_alumina_gas", "calcine_alumina_hydrogen" ] },
+    { "id": "rotary_kiln", "name": "旋轉窯(燃氣)", "gameId": "RotaryKilnGas", "category": "加工", "powerUseKw": 100, "workers": 10, "maintenanceType": "維修I", "maintenancePerMinute": 1.4, "recipeIds": [ "make_cement", "make_cement_hydrogen", "calcine_alumina_gas", "calcine_alumina_hydrogen" ] },
     { "id": "rotary_kiln_coal", "name": "迴轉窯", "category": "加工", "powerUseKw": 100, "workers": 6, "maintenanceType": "維修I", "maintenancePerMinute": 0.94, "recipeIds": [ "make_cement_coal" ] },
-    { "id": "mixer_2", "name": "攪拌機 II", "category": "加工", "powerUseKw": 200, "workers": 4, "maintenanceType": "維修I", "maintenancePerMinute": 1.9, "recipeIds": [ "mix_glass_mixture", "mix_glass_mixture_acid", "make_acid", "mix_sulfur_slag", "mix_brine", "make_filter_media_sand", "make_filter_media_manufactured_sand", "make_organic_fertilizer_compost", "make_organic_fertilizer_dirt", "make_fertilizer_2", "make_dirt", "make_animal_feed_potato", "make_animal_feed_wheat", "make_animal_feed_corn", "make_animal_feed_soybean", "make_compost_animal_feed", "make_compost_biomass", "make_compost_minced_meat" ] },
-    { "id": "concrete_mixer_3", "name": "混凝土攪拌機 III", "category": "加工", "powerUseKw": 400, "workers": 10, "maintenanceType": "維修I", "maintenancePerMinute": 2.8, "recipeIds": [ "mix_concrete_slag_sand", "mix_concrete_gravel_sand", "mix_concrete_slag_manufactured_sand", "mix_concrete_gravel_manufactured_sand" ] }
+    { "id": "mixer_2", "name": "攪拌機 II", "gameId": "IndustrialMixerT2", "category": "加工", "powerUseKw": 200, "workers": 4, "maintenanceType": "維修I", "maintenancePerMinute": 1.9, "recipeIds": [ "mix_glass_mixture", "mix_glass_mixture_acid", "make_acid", "mix_sulfur_slag", "mix_brine", "make_filter_media_sand", "make_filter_media_manufactured_sand", "make_organic_fertilizer_compost", "make_organic_fertilizer_dirt", "make_fertilizer_2", "make_dirt", "make_animal_feed_potato", "make_animal_feed_wheat", "make_animal_feed_corn", "make_animal_feed_soybean", "make_compost_animal_feed", "make_compost_biomass", "make_compost_minced_meat" ] },
+    { "id": "concrete_mixer_3", "name": "混凝土攪拌機 III", "gameId": "ConcreteMixerT3", "category": "加工", "powerUseKw": 400, "workers": 10, "maintenanceType": "維修I", "maintenancePerMinute": 2.8, "recipeIds": [ "mix_concrete_slag_sand", "mix_concrete_gravel_sand", "mix_concrete_slag_manufactured_sand", "mix_concrete_gravel_manufactured_sand" ] }
   ],
   "recipes": [
     {
@@ -23,7 +23,7 @@
     },
     {
       "id": "make_cement_hydrogen",
-      "name": "燒製水泥(氫氣)",
+      "name": "燒製水泥(氫)",
       "inputs": [ { "productId": "lime", "quantity": 18 }, { "productId": "hydrogen", "quantity": 6 } ],
       "outputs": [ { "productId": "cement", "quantity": 6 }, { "productId": "spent_gas", "quantity": 4.5 } ],
       "cycleSeconds": 60
@@ -38,7 +38,7 @@
     },
     {
       "id": "calcine_alumina_hydrogen",
-      "name": "煅燒氧化鋁(氫氣)",
+      "name": "煅燒氧化鋁(氫)",
       "inputs": [ { "productId": "hydrated_alumina", "quantity": 36 }, { "productId": "hydrogen", "quantity": 6 } ],
       "outputs": [ { "productId": "alumina", "quantity": 24 }, { "productId": "spent_gas", "quantity": 12 } ],
       "cycleSeconds": 60,
@@ -74,7 +74,7 @@
     },
     {
       "id": "mix_sulfur_slag",
-      "name": "硫磺製爐渣",
+      "name": "硫製礦渣",
       "inputs": [ { "productId": "sulfur", "quantity": 60 }, { "productId": "lime", "quantity": 12 } ],
       "outputs": [ { "productId": "slag", "quantity": 30 } ],
       "cycleSeconds": 60
@@ -88,14 +88,14 @@
     },
     {
       "id": "make_filter_media_sand",
-      "name": "製造過濾介質(砂)",
+      "name": "製造濾材(砂)",
       "inputs": [ { "productId": "gravel", "quantity": 48 }, { "productId": "sand", "quantity": 24 }, { "productId": "coal", "quantity": 6 } ],
       "outputs": [ { "productId": "filter_media", "quantity": 72 } ],
       "cycleSeconds": 60
     },
     {
       "id": "make_filter_media_manufactured_sand",
-      "name": "製造過濾介質(機制砂)",
+      "name": "製造濾材(人造砂)",
       "inputs": [ { "productId": "gravel", "quantity": 48 }, { "productId": "manufactured_sand", "quantity": 24 }, { "productId": "coal", "quantity": 6 } ],
       "outputs": [ { "productId": "filter_media", "quantity": 72 } ],
       "cycleSeconds": 60
@@ -151,7 +151,7 @@
     },
     {
       "id": "make_animal_feed_soybean",
-      "name": "製造動物飼料(大豆)",
+      "name": "製造動物飼料(黃豆)",
       "inputs": [ { "productId": "soybean", "quantity": 120 } ],
       "outputs": [ { "productId": "animal_feed", "quantity": 216 } ],
       "cycleSeconds": 60
@@ -179,7 +179,7 @@
     },
     {
       "id": "mix_concrete_slag_sand",
-      "name": "調配混凝土板(碎爐渣＋砂)",
+      "name": "調配混凝土板(碎礦渣＋砂)",
       "inputs": [ { "productId": "cement", "quantity": 6 }, { "productId": "sand", "quantity": 12 }, { "productId": "crushed_slag", "quantity": 36 }, { "productId": "water", "quantity": 24 } ],
       "outputs": [ { "productId": "concrete_slab", "quantity": 48 } ],
       "cycleSeconds": 60
@@ -193,14 +193,14 @@
     },
     {
       "id": "mix_concrete_slag_manufactured_sand",
-      "name": "調配混凝土板(碎爐渣＋機制砂)",
+      "name": "調配混凝土板(碎礦渣＋人造砂)",
       "inputs": [ { "productId": "cement", "quantity": 6 }, { "productId": "manufactured_sand", "quantity": 12 }, { "productId": "crushed_slag", "quantity": 36 }, { "productId": "water", "quantity": 24 } ],
       "outputs": [ { "productId": "concrete_slab", "quantity": 48 } ],
       "cycleSeconds": 60
     },
     {
       "id": "mix_concrete_gravel_manufactured_sand",
-      "name": "調配混凝土板(碎石＋機制砂)",
+      "name": "調配混凝土板(碎石＋人造砂)",
       "inputs": [ { "productId": "cement", "quantity": 6 }, { "productId": "manufactured_sand", "quantity": 12 }, { "productId": "gravel", "quantity": 36 }, { "productId": "water", "quantity": 24 } ],
       "outputs": [ { "productId": "concrete_slab", "quantity": 48 } ],
       "cycleSeconds": 60

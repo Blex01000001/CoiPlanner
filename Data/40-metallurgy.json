@@ -2,13 +2,13 @@
 // 數值由使用者提供，皆為每分鐘量：配方一律以 60 秒為一個週期，quantity 即每分鐘數量。
 {
   "machines": [
-    { "id": "crusher_large", "name": "粉碎機(大型)", "category": "冶金", "powerUseKw": 1000, "workers": 6, "maintenanceType": "維修I", "maintenancePerMinute": 3.8, "recipeIds": [ "crush_iron_ore", "crush_copper_ore", "crush_slag", "crush_rock", "grind_gravel", "crush_quartz", "grind_quartz_sand", "crush_uranium_ore", "crush_gold_ore", "grind_gold_ore", "crush_bauxite", "crush_titanium_ore" ] },
-    { "id": "blast_furnace_2", "name": "高爐 II", "category": "冶金", "workers": 18, "maintenanceType": "維修I", "maintenancePerMinute": 2.8, "recipeIds": [ "smelt_iron_blast", "smelt_iron_scrap", "smelt_copper_scrap", "smelt_copper_ore", "smelt_glass_mixture", "smelt_glass_cullet" ] },
-    { "id": "oxygen_furnace_2", "name": "氧氣轉爐 II", "category": "冶金", "recipeIds": [ "make_steel" ] },
-    { "id": "cooled_caster_2", "name": "水冷鑄造機 II", "category": "冶金", "recipeIds": [ "cast_steel_plate" ] },
-    { "id": "metal_caster_2", "name": "金屬鑄造機 II", "category": "冶金", "workers": 2, "recipeIds": [ "cast_iron_plate", "cast_impure_copper", "cast_aluminium" ] },
-    { "id": "copper_electrolyzer", "name": "銅電解槽", "category": "冶金", "powerUseKw": 400, "workers": 5, "maintenanceType": "維修I", "maintenancePerMinute": 1.9, "recipeIds": [ "electrolyze_copper_acid", "electrolyze_copper_water" ] },
-    { "id": "gold_furnace", "name": "金爐", "category": "冶金", "powerUseKw": 800, "workers": 6, "maintenanceType": "維修I", "maintenancePerMinute": 0.94, "recipeIds": [ "smelt_gold_concentrate", "smelt_gold_scrap" ] }
+    { "id": "crusher_large", "name": "碎石機 (大型)", "gameId": "CrusherLarge", "category": "冶金", "powerUseKw": 1000, "workers": 6, "maintenanceType": "維修I", "maintenancePerMinute": 3.8, "recipeIds": [ "crush_iron_ore", "crush_copper_ore", "crush_slag", "crush_rock", "grind_gravel", "crush_quartz", "grind_quartz_sand", "crush_uranium_ore", "crush_gold_ore", "grind_gold_ore", "crush_bauxite", "crush_titanium_ore" ] },
+    { "id": "blast_furnace_2", "name": "高爐 II", "gameId": "SmeltingFurnaceT2", "category": "冶金", "workers": 18, "maintenanceType": "維修I", "maintenancePerMinute": 2.8, "recipeIds": [ "smelt_iron_blast", "smelt_iron_scrap", "smelt_copper_scrap", "smelt_copper_ore", "smelt_glass_mixture", "smelt_glass_cullet" ] },
+    { "id": "oxygen_furnace_2", "name": "氧氣爐 II", "gameId": "OxygenFurnaceT2", "category": "冶金", "recipeIds": [ "make_steel" ] },
+    { "id": "cooled_caster_2", "name": "水冷鑄造機 II", "gameId": "CasterCooledT2", "category": "冶金", "recipeIds": [ "cast_steel_plate" ] },
+    { "id": "metal_caster_2", "name": "金屬鑄造機 II", "gameId": "CasterT2", "category": "冶金", "workers": 2, "recipeIds": [ "cast_iron_plate", "cast_impure_copper", "cast_aluminium" ] },
+    { "id": "copper_electrolyzer", "name": "銅電解機", "gameId": "CopperElectrolysis", "category": "冶金", "powerUseKw": 400, "workers": 5, "maintenanceType": "維修I", "maintenancePerMinute": 1.9, "recipeIds": [ "electrolyze_copper_acid", "electrolyze_copper_water" ] },
+    { "id": "gold_furnace", "name": "金熔爐", "gameId": "GoldFurnace", "category": "冶金", "powerUseKw": 800, "workers": 6, "maintenanceType": "維修I", "maintenancePerMinute": 0.94, "recipeIds": [ "smelt_gold_concentrate", "smelt_gold_scrap" ] }
   ],
   "recipes": [
     {
@@ -27,7 +27,7 @@
     },
     {
       "id": "crush_slag",
-      "name": "粉碎爐渣",
+      "name": "粉碎礦渣",
       "inputs": [ { "productId": "slag", "quantity": 144 } ],
       "outputs": [ { "productId": "crushed_slag", "quantity": 144 } ],
       "cycleSeconds": 60
@@ -41,7 +41,7 @@
     },
     {
       "id": "grind_gravel",
-      "name": "碎石製機制砂",
+      "name": "碎石製人造砂",
       "inputs": [ { "productId": "gravel", "quantity": 48 } ],
       "outputs": [ { "productId": "manufactured_sand", "quantity": 48 } ],
       "cycleSeconds": 60
@@ -84,7 +84,7 @@
     },
     {
       "id": "crush_bauxite",
-      "name": "粉碎鋁土礦",
+      "name": "粉碎鋁礬土",
       "inputs": [ { "productId": "bauxite", "quantity": 72 } ],
       "outputs": [ { "productId": "bauxite_powder", "quantity": 72 } ],
       "cycleSeconds": 60,
@@ -115,14 +115,14 @@
     },
     {
       "id": "smelt_iron_scrap",
-      "name": "高爐熔煉鐵廢料",
+      "name": "高爐熔煉鐵碎屑",
       "inputs": [ { "productId": "iron_scrap", "quantity": 48 }, { "productId": "coal", "quantity": 9 } ],
       "outputs": [ { "productId": "molten_iron", "quantity": 48 }, { "productId": "exhaust", "quantity": 27 } ],
       "cycleSeconds": 60
     },
     {
       "id": "smelt_copper_scrap",
-      "name": "高爐熔煉銅廢料",
+      "name": "高爐熔煉銅碎屑",
       "inputs": [ { "productId": "copper_scrap", "quantity": 48 }, { "productId": "coal", "quantity": 9 } ],
       "outputs": [ { "productId": "molten_copper", "quantity": 48 }, { "productId": "exhaust", "quantity": 27 } ],
       "cycleSeconds": 60
@@ -143,7 +143,7 @@
     },
     {
       "id": "smelt_glass_cullet",
-      "name": "高爐熔煉玻璃(碎玻璃)",
+      "name": "高爐熔煉玻璃(玻璃碎)",
       "inputs": [ { "productId": "cullet", "quantity": 72 }, { "productId": "coal", "quantity": 9 } ],
       "outputs": [ { "productId": "molten_glass", "quantity": 48 }, { "productId": "exhaust", "quantity": 27 } ],
       "cycleSeconds": 60
@@ -173,7 +173,7 @@
     },
     {
       "id": "cast_iron_plate",
-      "name": "鑄造鐵板",
+      "name": "鑄造鐵",
       "inputs": [ { "productId": "molten_iron", "quantity": 24 } ],
       "outputs": [ { "productId": "iron_plate", "quantity": 24 } ],
       "cycleSeconds": 60
@@ -215,7 +215,7 @@
     },
     {
       "id": "smelt_gold_scrap",
-      "name": "熔煉金廢料",
+      "name": "熔煉金碎屑",
       "inputs": [ { "productId": "gold_scrap", "quantity": 9 } ],
       "outputs": [ { "productId": "gold", "quantity": 9 } ],
       "cycleSeconds": 60,

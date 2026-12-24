@@ -559,7 +559,7 @@ public class RealGameDataTests
         AssertRecipe("make_cement_coal", new() { ["lime"] = 9, ["coal"] = 1.5 }, new() { ["cement"] = 3, ["exhaust"] = 9 });
 
         var gas = Data.Machines.Single(x => x.Id == "rotary_kiln");
-        Assert.Equal("迴轉窯(燃氣)", gas.Name);
+        Assert.Equal("旋轉窯(燃氣)", gas.Name);
         Assert.Equal((10, 100, "維修I", 1.4), (gas.Workers, gas.PowerUseKw, gas.MaintenanceType, gas.MaintenancePerMinute));
         Assert.Equal(4, gas.RecipeIds.Count);
         AssertRecipe("make_cement", new() { ["lime"] = 18, ["fuel_gas"] = 6 }, new() { ["cement"] = 6, ["carbon_dioxide"] = 18 });

@@ -125,7 +125,7 @@ async function main() {
             assert(cards[0].outputs.includes("海水"), "海水泵的卡片沒有列出海水");
             assert(cards[1].inputs.includes("海水"), "熱脫鹽器的卡片沒有列出海水");
             assertEqual(cards[2].note, "未選配方", "沒選配方的卡片");
-            assertEqual(cards[1].inputs.join(","), "海水,蒸汽(超高壓)", "熱脫鹽器只跑一個配方（超高壓蒸汽）");
+            assertEqual(cards[1].inputs.join(","), "海水,蒸汽 (超高壓)", "熱脫鹽器只跑一個配方（超高壓蒸汽）");
 
             // 從 from 卡片上某個物品的點（side：out＝右邊輸出、in＝左邊輸入）拖到 to 卡片中間放開
             const drag = async (from, to, product = "海水", side = "out") => {
@@ -319,8 +319,8 @@ async function main() {
             await page.click(".planner-sim-bar >> text=20×");
             await waitForClock(120);
             await page.click('[aria-label="物料平衡面板"]');
-            const coalBalance = await balanceOf("煤礦");
-            assert(Math.abs(coalBalance.demand - 20) < 0.5, `煤礦消耗 ${coalBalance.demand}（兩條都有流量應為 20）`);
+            const coalBalance = await balanceOf("煤");
+            assert(Math.abs(coalBalance.demand - 20) < 0.5, `煤消耗 ${coalBalance.demand}（兩條都有流量應為 20）`);
             await page.click('[aria-label="物料平衡面板"]');
         });
 
@@ -372,8 +372,8 @@ async function main() {
             await savedPlan(p => p.nodes.length === 1 && p.nodes[0].machineId === "thermal_desalinator");
             await drag([450, 174], [180, 420]);
             await dialog.waitFor();
-            assert((await dialog.innerText()).includes("資源 · 蒸汽(高壓)"), "輸入端應列出資源來源");
-            await dialog.getByRole("button", { name: /資源 · 蒸汽\(高壓\)/ }).click();
+            assert((await dialog.innerText()).includes("資源 · 蒸汽 (高壓)"), "輸入端應列出資源來源");
+            await dialog.getByRole("button", { name: /資源 · 蒸汽 \(高壓\)/ }).click();
             const fed = await savedPlan(p => p.sources.length === 1 && p.edges.length === 1);
             assertEqual(fed.edges[0].productId, "steam_high", "供應端連線的物品");
             assertEqual(fed.sources[0].productId, "steam_high", "新增的資源");
@@ -397,7 +397,7 @@ async function main() {
             const rows = panel.locator("tbody tr");
             await rows.first().waitFor();
             const text = await panel.innerText();
-            for (const expected of ["生質柴油", "蒸餾中油", "最便宜", "石油 1.667", "輕油 0.833", "副產品", "裂解裝置 · 裂解柴油(產石腦油)", "裂解裝置 · 裂解石腦油(產柴油)"])
+            for (const expected of ["生質柴油", "蒸餾中油", "最便宜", "原油 1.667", "輕油 0.833", "副產品", "裂解裝置 · 裂解柴油(產石腦油)", "裂解裝置 · 裂解石腦油(產柴油)"])
                 assert(text.includes(expected), `配方成本表缺「${expected}」：${text}`);
             // 預設權重都是 1：食用油、乙醇是外部輸入，生質柴油最便宜
             assert((await rows.first().innerText()).includes("生質柴油") && (await rows.first().innerText()).includes("最便宜"), "預設權重下生質柴油應該最便宜");
@@ -436,7 +436,7 @@ async function main() {
             await panel.waitFor();
             await panel.locator("input").first().fill("機械零件");
             await page.locator(".mud-popover-open .mud-list-item", { hasText: /^機械零件$/ }).click();
-            const ironRow = panel.locator("tbody tr", { hasText: "組裝機械零件(鐵板)" });
+            const ironRow = panel.locator("tbody tr", { hasText: "組裝機械零件(鐵)" });
             await ironRow.waitFor();
             const before = await ironRow.innerText();
             assert(before.includes("鐵廢料") && !before.includes("鐵礦石 "), `預設應該走鐵廢料：${before}`);

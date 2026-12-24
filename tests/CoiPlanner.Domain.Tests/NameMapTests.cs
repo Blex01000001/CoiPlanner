@@ -103,16 +103,19 @@ public class NameMapTests
     [Fact]
     public void Names_FollowTheWritingRules()
     {
-        var names = Data.Products.Select(p => ("物品", p.Id, p.Name))
-            .Concat(Data.Machines.Select(m => ("機器", m.Id, m.Name)))
-            .Concat(Data.Recipes.Select(r => ("配方", r.Id, r.Name)))
+        // 有 gameId 的名稱照遊戲，不受括號／空格規則限制（GameNameTests 保證與遊戲一致）
+        var names = Data.Products.Select(p => ("物品", p.Id, p.Name, p.GameId))
+            .Concat(Data.Machines.Select(m => ("機器", m.Id, m.Name, m.GameId)))
+            .Concat(Data.Recipes.Select(r => ("配方", r.Id, r.Name, (string?)null)))
             .ToList();
 
-        foreach (var (type, id, name) in names)
+        foreach (var (type, id, name, gameId) in names)
         {
             Assert.False(name.Contains('汙'), $"{type} {id}「{name}」要用「污」");
             Assert.False(name.Contains("蒸氣"), $"{type} {id}「{name}」要用「蒸汽」");
             Assert.False(Regex.IsMatch(name, @"[\u4e00-\u9fff)](I{1,3}|IV)(?![A-Za-z])"), $"{type} {id}「{name}」羅馬數字前要有一個空格");
+            if (gameId is not null)
+                continue;
             Assert.False(name.Contains('（') || name.Contains('）'), $"{type} {id}「{name}」括號要用半形");
             Assert.False(name.Contains(" ("), $"{type} {id}「{name}」括號前不加空格");
         }
