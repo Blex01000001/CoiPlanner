@@ -297,18 +297,34 @@ export function utcOffsetMinutes() {
 // 用瀏覽器內建的語音合成唸出英文提示（連上、斷線）。
 // 瀏覽器在頁面載入後還沒被點擊或按鍵前會擋掉語音（重新整理後尤其常見），所以擋掉時先記著，
 // 等第一次點擊或按鍵再補念（只補最新的一句）。沒有語音支援時靜默略過。
-// 語音音量（0～1），想調大小改這裡
-const SPEECH_VOLUME = 0.5;
 let pendingSpeech = null;
 let gestureHooked = false;
 
-function pickVoice() {
+// opts.voice 是設定裡選的 voiceURI；沒選或找不到就自動挑英文語音
+function pickVoice(voiceURI) {
     const voices = window.speechSynthesis.getVoices();
-    return voices.find(v => v.lang === "en-US") ?? voices.find(v => v.lang.startsWith("en")) ?? null;
+    return (voiceURI ? voices.find(v => v.voiceURI === voiceURI) : null)
+        ?? voices.find(v => v.lang === "en-US") ?? voices.find(v => v.lang.startsWith("en")) ?? null;
 }
 
-function deferUntilGesture(text) {
-    pendingSpeech = text;
+// 電腦上可用的英文語音（給設定面板的下拉選單）；清單常在載入後才準備好，最多等 1 秒
+export async function englishVoices() {
+    if (!("speechSynthesis" in window))
+        return [];
+    const synth = window.speechSynthesis;
+    if (synth.getVoices().length === 0) {
+        await new Promise(resolve => {
+            synth.addEventListener("voiceschanged", resolve, { once: true });
+            setTimeout(resolve, 1000);
+        });
+    }
+    return synth.getVoices()
+        .filter(v => v.lang.toLowerCase().startsWith("en"))
+        .map(v => ({ uri: v.voiceURI, name: v.name, lang: v.lang }));
+}
+
+function deferUntilGesture(text, opts) {
+    pendingSpeech = { text, opts };
     if (gestureHooked)
         return;
     gestureHooked = true;
@@ -316,37 +332,40 @@ function deferUntilGesture(text) {
         for (const ev of ["pointerdown", "keydown"])
             window.removeEventListener(ev, go, true);
         gestureHooked = false;
-        const t = pendingSpeech;
+        const p = pendingSpeech;
         pendingSpeech = null;
-        if (t)
-            say(t);
+        if (p)
+            say(p.text, p.opts);
     };
     for (const ev of ["pointerdown", "keydown"])
         window.addEventListener(ev, go, true);
 }
 
-function say(text) {
+function say(text, opts) {
     const synth = window.speechSynthesis;
     const u = new SpeechSynthesisUtterance(text);
     u.lang = "en-US";
-    u.volume = SPEECH_VOLUME;
-    const voice = pickVoice();
+    u.volume = opts?.volume ?? 0.5;
+    u.pitch = opts?.pitch ?? 1;
+    u.rate = opts?.rate ?? 1;
+    const voice = pickVoice(opts?.voice);
     if (voice)
         u.voice = voice;
     u.onerror = e => {
         if (e.error === "not-allowed")
-            deferUntilGesture(text);
+            deferUntilGesture(text, opts);
     };
     synth.cancel();
     synth.speak(u);
 }
 
-export function speak(text) {
+// opts：{ volume 0～1, pitch 0～2, rate 0.1～10, voice（voiceURI，空字串＝自動） }
+export function speak(text, opts) {
     try {
         if (!("speechSynthesis" in window))
             return;
         if (navigator.userActivation && !navigator.userActivation.hasBeenActive) {
-            deferUntilGesture(text);
+            deferUntilGesture(text, opts);
             return;
         }
         // 語音清單常在載入後才準備好；還沒好就等一下（最多 1 秒）再唸
@@ -356,13 +375,13 @@ export function speak(text) {
                 if (done)
                     return;
                 done = true;
-                say(text);
+                say(text, opts);
             };
             window.speechSynthesis.addEventListener("voiceschanged", run, { once: true });
             setTimeout(run, 1000);
             return;
         }
-        say(text);
+        say(text, opts);
     } catch {
         // 語音只是提示，失敗不影響其他功能
     }

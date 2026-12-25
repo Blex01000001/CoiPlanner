@@ -1,0 +1,133 @@
+@using CoiPlanner.Services
+@implements IDisposable
+@inject IJSRuntime JS
+@inject Loc L
+@inject SpeechSettingsStore Store
+@* 語音提示設定：標題列右上角的齒輪（在語言切換鈕旁邊），點開浮出面板（自己畫的，不用 MudBlazor 彈出選單，深色主題才不會出白色選單）。
+   可調：開關、音量、音調、語速、語音（口音，電腦上的英文語音）；兩個預覽鈕馬上唸「Connected」／「Disconnected」。設定改了就存瀏覽器。 *@
+<span class="res-speech">
+    <button type="button" class="res-lang res-gear" title="@L["speech.title"]" aria-label="@L["speech.title"]" aria-expanded="@_open.ToString().ToLowerInvariant()" @onclick="Toggle">
+        <MudIcon Icon="@Icons.Material.Filled.Settings" Size="Size.Small" />
+    </button>
+    @if (_open)
+    {
+        <div class="res-speech-backdrop" @onclick="Close"></div>
+        <div class="res-speech-panel" role="dialog" aria-label="@L["speech.title"]">
+            <h4>@L["speech.title"]</h4>
+            <label class="res-speech-row">
+                <input type="checkbox" checked="@_s.Enabled" @onchange="e => Set(s => s.Enabled = (bool)(e.Value ?? false))" />
+                <span>@L["speech.enabled"]</span>
+            </label>
+            <label class="res-speech-row">
+                <span>@L["speech.volume"]</span>
+                <input type="range" min="0" max="1" step="0.05" value="@Num(_s.Volume)" @oninput="e => Set(s => s.Volume = Parse(e, s.Volume))" />
+                <b>@((int)Math.Round(_s.Volume * 100))%</b>
+            </label>
+            <label class="res-speech-row">
+                <span>@L["speech.pitch"]</span>
+                <input type="range" min="0" max="2" step="0.1" value="@Num(_s.Pitch)" @oninput="e => Set(s => s.Pitch = Parse(e, s.Pitch))" />
+                <b>@_s.Pitch.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)</b>
+            </label>
+            <label class="res-speech-row">
+                <span>@L["speech.rate"]</span>
+                <input type="range" min="0.5" max="2" step="0.1" value="@Num(_s.Rate)" @oninput="e => Set(s => s.Rate = Parse(e, s.Rate))" />
+                <b>@_s.Rate.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)×</b>
+            </label>
+            <label class="res-speech-row">
+                <span>@L["speech.voice"]</span>
+                <select @onchange="e => Set(s => s.Voice = e.Value?.ToString() ?? string.Empty)">
+                    <option value="" selected="@(_s.Voice == "")">@L["speech.voiceAuto"]</option>
+                    @foreach (var v in _voices)
+                    {
+                        <option value="@v.Uri" selected="@(_s.Voice == v.Uri)">@v.Name (@v.Lang)</option>
+                    }
+                </select>
+            </label>
+            @if (_voicesLoaded && _voices.Count == 0)
+            {
+                <p class="res-speech-note">@L["speech.noVoices"]</p>
+            }
+            <div class="res-speech-actions">
+                <button type="button" @onclick='() => Preview("Connected")'>▶ @L["speech.previewConnected"]</button>
+                <button type="button" @onclick='() => Preview("Disconnected")'>▶ @L["speech.previewDisconnected"]</button>
+                <button type="button" @onclick="Reset">@L["speech.reset"]</button>
+            </div>
+        </div>
+    }
+</span>
+
+@code {
+    private sealed record VoiceInfo(string Uri, string Name, string Lang);
+
+    private bool _open;
+    private SpeechSettings _s = new();
+    private List<VoiceInfo> _voices = [];
+    private bool _voicesLoaded;
+
+    protected override void OnInitialized() => L.Changed += OnLanguageChanged;
+
+    private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.Changed -= OnLanguageChanged;
+
+    private static string Num(double d) => d.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private static double Parse(ChangeEventArgs e, double fallback) =>
+        double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : fallback;
+
+    private async Task Toggle()
+    {
+        if (_open)
+        {
+            _open = false;
+            return;
+        }
+        await Store.InitAsync();
+        _s = Store.Current.Clone();
+        _open = true;
+        if (!_voicesLoaded)
+        {
+            try
+            {
+                await using var module = await ImportAsync();
+                _voices = (await module.InvokeAsync<VoiceInfo[]>("englishVoices")).ToList();
+            }
+            catch (JSException)
+            {
+                // 沒有語音支援就只顯示「自動」
+            }
+            _voicesLoaded = true;
+        }
+    }
+
+    private void Close() => _open = false;
+
+    private async Task Set(Action<SpeechSettings> change)
+    {
+        change(_s);
+        _s.Normalize();
+        await Store.SaveAsync(_s);
+    }
+
+    private async Task Reset()
+    {
+        _s = new SpeechSettings();
+        await Store.SaveAsync(_s);
+    }
+
+    private async Task Preview(string text)
+    {
+        try
+        {
+            await using var module = await ImportAsync();
+            await module.InvokeVoidAsync("speak", text, _s);
+        }
+        catch (JSException)
+        {
+            // 語音只是提示，失敗不影響其他功能
+        }
+    }
+
+    private ValueTask<IJSObjectReference> ImportAsync() =>
+        JS.InvokeAsync<IJSObjectReference>("import", $"./js/resourceCharts.js?v={Uri.EscapeDataString(AssetVersion.Current)}");
+}

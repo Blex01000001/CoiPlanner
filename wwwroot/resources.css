@@ -1313,3 +1313,22 @@
 .res-summary .res-panel-title {
     margin-bottom: 6px;
 }
+
+/* 語音提示設定：標題列右上角的齒輪與浮出面板 */
+.res-speech { position: relative; display: inline-flex; margin-left: 8px; }
+.res-gear { margin-left: 0; display: inline-flex; align-items: center; padding: 3px 8px; }
+.res-speech-backdrop { position: fixed; inset: 0; z-index: 40; }
+.res-speech-panel {
+    position: absolute; top: calc(100% + 6px); right: 0; z-index: 41; width: 320px;
+    padding: 10px 14px 12px; border: 1px solid var(--res-border); border-radius: 8px;
+    background: #101a2b; color: #cfe3ff; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); font-size: 0.8rem;
+}
+.res-speech-panel h4 { margin: 0 0 8px; font-size: 0.85rem; }
+.res-speech-row { display: grid; grid-template-columns: 56px 1fr 44px; align-items: center; gap: 8px; margin: 6px 0; }
+.res-speech-row:first-of-type { grid-template-columns: auto 1fr; }
+.res-speech-row select { grid-column: 2 / 4; min-width: 0; background: #0b1220; color: inherit; border: 1px solid var(--res-border); border-radius: 4px; padding: 2px 4px; }
+.res-speech-row b { text-align: right; font-weight: 600; }
+.res-speech-note { margin: 4px 0; color: var(--res-dim); }
+.res-speech-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.res-speech-actions button { padding: 3px 10px; border: 1px solid var(--res-border); border-radius: 6px; background: transparent; color: var(--res-dim); font: inherit; cursor: pointer; }
+.res-speech-actions button:hover { color: #cfe3ff; border-color: #38bdf8; }
