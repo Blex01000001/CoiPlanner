@@ -17,7 +17,13 @@ public sealed class SpeechSettings
     /// <summary>語速 0.1～10（1＝正常）；介面只開放 0.5～2。</summary>
     public double Rate { get; set; } = 1;
 
-    /// <summary>語音的 voiceURI（決定口音，例如 en-US、en-GB）；空字串＝自動挑英文語音。</summary>
+    /// <summary>口音（BCP 47 語言碼，例如 en-US 美式、en-GB 英式；清單見 <see cref="Accents"/>）；空字串＝美式。</summary>
+    public string Accent { get; set; } = "";
+
+    /// <summary>可選的英文口音（語言碼）。排在前面的是最常見的。</summary>
+    public static readonly IReadOnlyList<string> Accents = ["en-US", "en-GB", "en-AU", "en-IN", "en-CA", "en-IE", "en-ZA", "en-NZ"];
+
+    /// <summary>指定的語音（voiceURI，限定在該口音內挑）；空字串＝自動挑該口音的語音。</summary>
     public string Voice { get; set; } = "";
 
     public SpeechSettings Clone() => (SpeechSettings)MemberwiseClone();
@@ -29,6 +35,7 @@ public sealed class SpeechSettings
         Pitch = Math.Clamp(double.IsNaN(Pitch) ? 1 : Pitch, 0, 2);
         Rate = Math.Clamp(double.IsNaN(Rate) ? 1 : Rate, 0.1, 10);
         Voice ??= "";
+        Accent = Accents.Contains(Accent) ? Accent : "";
         return this;
     }
 }

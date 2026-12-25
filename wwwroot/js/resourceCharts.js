@@ -300,11 +300,20 @@ export function utcOffsetMinutes() {
 let pendingSpeech = null;
 let gestureHooked = false;
 
-// opts.voice 是設定裡選的 voiceURI；沒選或找不到就自動挑英文語音
-function pickVoice(voiceURI) {
+// 語言碼統一成 en-GB 的寫法（Android 的語音是 en_GB）
+function normLang(lang) {
+    return (lang ?? "").replace("_", "-");
+}
+
+// opts.accent 是口音（en-GB 等，空字串＝en-US）；opts.voice 是選的 voiceURI（要和口音相符才用）。
+// 該口音沒有已安裝的語音時退回其他英文語音（口音就不會對）。
+function pickVoice(accent, voiceURI) {
     const voices = window.speechSynthesis.getVoices();
-    return (voiceURI ? voices.find(v => v.voiceURI === voiceURI) : null)
-        ?? voices.find(v => v.lang === "en-US") ?? voices.find(v => v.lang.startsWith("en")) ?? null;
+    const lang = accent || "en-US";
+    const sameAccent = voices.filter(v => normLang(v.lang) === lang);
+    return sameAccent.find(v => v.voiceURI === voiceURI)
+        ?? sameAccent[0]
+        ?? voices.find(v => normLang(v.lang).startsWith("en")) ?? null;
 }
 
 // 電腦上可用的英文語音（給設定面板的下拉選單）；清單常在載入後才準備好，最多等 1 秒
@@ -319,8 +328,8 @@ export async function englishVoices() {
         });
     }
     return synth.getVoices()
-        .filter(v => v.lang.toLowerCase().startsWith("en"))
-        .map(v => ({ uri: v.voiceURI, name: v.name, lang: v.lang }));
+        .filter(v => normLang(v.lang).toLowerCase().startsWith("en"))
+        .map(v => ({ uri: v.voiceURI, name: v.name, lang: normLang(v.lang) }));
 }
 
 function deferUntilGesture(text, opts) {
@@ -344,11 +353,11 @@ function deferUntilGesture(text, opts) {
 function say(text, opts) {
     const synth = window.speechSynthesis;
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-US";
+    u.lang = opts?.accent || "en-US";
     u.volume = opts?.volume ?? 0.5;
     u.pitch = opts?.pitch ?? 1;
     u.rate = opts?.rate ?? 1;
-    const voice = pickVoice(opts?.voice);
+    const voice = pickVoice(opts?.accent, opts?.voice);
     if (voice)
         u.voice = voice;
     u.onerror = e => {
@@ -359,7 +368,7 @@ function say(text, opts) {
     synth.speak(u);
 }
 
-// opts：{ volume 0～1, pitch 0～2, rate 0.1～10, voice（voiceURI，空字串＝自動） }
+// opts：{ volume 0～1, pitch 0～2, rate 0.1～10, accent（en-GB 等，空字串＝en-US）, voice（voiceURI，空字串＝自動） }
 export function speak(text, opts) {
     try {
         if (!("speechSynthesis" in window))
