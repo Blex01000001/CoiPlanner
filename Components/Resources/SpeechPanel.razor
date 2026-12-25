@@ -3,17 +3,21 @@
 @inject IJSRuntime JS
 @inject Loc L
 @inject SpeechSettingsStore Store
-@* 語音提示設定：標題列右上角的齒輪（在語言切換鈕旁邊），點開浮出面板（自己畫的，不用 MudBlazor 彈出選單，深色主題才不會出白色選單）。
-   可調：開關、音量、音調、語速、語音（口音，電腦上的英文語音）；兩個預覽鈕馬上唸「Connected」／「Disconnected」。設定改了就存瀏覽器。 *@
+@* 語音提示設定：標題列右上角的齒輪（在語言切換鈕旁邊），點開在畫面正中央跳出視窗、背景變暗（自己畫的，不用 MudBlazor 對話框，樣式才跟深色主題一致）。
+   可調：開關、音量、音調、語速、口音（美式、英式…）、語音（該口音在電腦上已安裝的語音）；兩個預覽鈕馬上唸「Connected」／「Disconnected」。設定改了就存瀏覽器。
+   口音沒有已安裝的語音時，選單裡標「未安裝」並提示（瀏覽器會退回其他英文語音，口音就不對）。 *@
 <span class="res-speech">
     <button type="button" class="res-lang res-gear" title="@L["speech.title"]" aria-label="@L["speech.title"]" aria-expanded="@_open.ToString().ToLowerInvariant()" @onclick="Toggle">
         <MudIcon Icon="@Icons.Material.Filled.Settings" Size="Size.Small" />
     </button>
     @if (_open)
     {
-        <div class="res-speech-backdrop" @onclick="Close"></div>
-        <div class="res-speech-panel" role="dialog" aria-label="@L["speech.title"]">
-            <h4>@L["speech.title"]</h4>
+        <div class="res-speech-backdrop" @onclick="Close">
+        <div class="res-speech-panel" role="dialog" aria-modal="true" aria-label="@L["speech.title"]" @onclick:stopPropagation="true">
+            <div class="res-speech-head">
+                <h4>@L["speech.title"]</h4>
+                <button type="button" class="res-speech-close" title="@L["speech.close"]" aria-label="@L["speech.close"]" @onclick="Close">✕</button>
+            </div>
             <label class="res-speech-row">
                 <input type="checkbox" checked="@_s.Enabled" @onchange="e => Set(s => s.Enabled = (bool)(e.Value ?? false))" />
                 <span>@L["speech.enabled"]</span>
@@ -34,12 +38,21 @@
                 <b>@_s.Rate.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)×</b>
             </label>
             <label class="res-speech-row">
+                <span>@L["speech.accent"]</span>
+                <select @onchange="SetAccent">
+                    @foreach (var accent in SpeechSettings.Accents)
+                    {
+                        <option value="@accent" selected="@(AccentCode == accent)">@(L["speech.accent." + accent] + (_voicesLoaded && !HasVoice(accent) ? " — " + L["speech.notInstalled"] : ""))</option>
+                    }
+                </select>
+            </label>
+            <label class="res-speech-row">
                 <span>@L["speech.voice"]</span>
                 <select @onchange="e => Set(s => s.Voice = e.Value?.ToString() ?? string.Empty)">
                     <option value="" selected="@(_s.Voice == "")">@L["speech.voiceAuto"]</option>
-                    @foreach (var v in _voices)
+                    @foreach (var v in _voices.Where(v => v.Lang == AccentCode))
                     {
-                        <option value="@v.Uri" selected="@(_s.Voice == v.Uri)">@v.Name (@v.Lang)</option>
+                        <option value="@v.Uri" selected="@(_s.Voice == v.Uri)">@v.Name</option>
                     }
                 </select>
             </label>
@@ -47,11 +60,16 @@
             {
                 <p class="res-speech-note">@L["speech.noVoices"]</p>
             }
+            else if (_voicesLoaded && !HasVoice(AccentCode))
+            {
+                <p class="res-speech-note res-speech-warn">@L.Format("speech.accentMissing", L["speech.accent." + AccentCode])</p>
+            }
             <div class="res-speech-actions">
                 <button type="button" @onclick='() => Preview("Connected")'>▶ @L["speech.previewConnected"]</button>
                 <button type="button" @onclick='() => Preview("Disconnected")'>▶ @L["speech.previewDisconnected"]</button>
                 <button type="button" @onclick="Reset">@L["speech.reset"]</button>
             </div>
+        </div>
         </div>
     }
 </span>
@@ -63,6 +81,10 @@
     private SpeechSettings _s = new();
     private List<VoiceInfo> _voices = [];
     private bool _voicesLoaded;
+
+    private string AccentCode => _s.Accent == "" ? "en-US" : _s.Accent;
+
+    private bool HasVoice(string code) => _voices.Any(v => v.Lang == code);
 
     protected override void OnInitialized() => L.Changed += OnLanguageChanged;
 
@@ -108,6 +130,13 @@
         _s.Normalize();
         await Store.SaveAsync(_s);
     }
+
+    // 換口音時，原本選的語音多半不屬於新口音，所以一併回到自動
+    private Task SetAccent(ChangeEventArgs e) => Set(s =>
+    {
+        s.Accent = e.Value?.ToString() ?? string.Empty;
+        s.Voice = string.Empty;
+    });
 
     private async Task Reset()
     {
