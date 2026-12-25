@@ -13,6 +13,7 @@
     {
       "id": "distill_crude_oil",
       "name": "蒸餾原油",
+      "nameEn": "Distill crude oil",
       "inputs": [
         { "productId": "crude_oil", "quantity": 60 },
         { "productId": "steam_high", "quantity": 6 }
@@ -27,6 +28,7 @@
     {
       "id": "distill_medium_oil",
       "name": "蒸餾中油",
+      "nameEn": "Distill medium oil",
       "inputs": [
         { "productId": "medium_oil", "quantity": 48 },
         { "productId": "steam_high", "quantity": 3 }
@@ -40,6 +42,7 @@
     {
       "id": "distill_light_oil",
       "name": "蒸餾輕油",
+      "nameEn": "Distill light oil",
       "inputs": [
         { "productId": "light_oil", "quantity": 30 },
         { "productId": "steam_high", "quantity": 3 }
@@ -53,6 +56,7 @@
     {
       "id": "crack_heavy_to_diesel",
       "name": "裂解重油(產柴油)",
+      "nameEn": "Crack heavy oil (to diesel)",
       "inputs": [ { "productId": "heavy_oil", "quantity": 24 }, { "productId": "hydrogen", "quantity": 9 } ],
       "outputs": [ { "productId": "diesel", "quantity": 36 }, { "productId": "fuel_gas", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -60,6 +64,7 @@
     {
       "id": "crack_heavy_to_naphtha",
       "name": "裂解重油(產石腦油)",
+      "nameEn": "Crack heavy oil (to naphtha)",
       "inputs": [ { "productId": "heavy_oil", "quantity": 24 }, { "productId": "hydrogen", "quantity": 9 } ],
       "outputs": [ { "productId": "naphtha", "quantity": 36 }, { "productId": "fuel_gas", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -67,6 +72,7 @@
     {
       "id": "crack_naphtha_to_diesel",
       "name": "裂解石腦油(產柴油)",
+      "nameEn": "Crack naphtha (to diesel)",
       "inputs": [ { "productId": "naphtha", "quantity": 24 }, { "productId": "hydrogen", "quantity": 9 } ],
       "outputs": [ { "productId": "diesel", "quantity": 24 }, { "productId": "fuel_gas", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -74,6 +80,7 @@
     {
       "id": "crack_diesel_to_naphtha",
       "name": "裂解柴油(產石腦油)",
+      "nameEn": "Crack diesel (to naphtha)",
       "inputs": [ { "productId": "diesel", "quantity": 24 }, { "productId": "steam_high", "quantity": 3 } ],
       "outputs": [ { "productId": "naphtha", "quantity": 18 }, { "productId": "fuel_gas", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -81,6 +88,7 @@
     {
       "id": "crack_naphtha_to_gas",
       "name": "裂解石腦油(產燃氣)",
+      "nameEn": "Crack naphtha (to fuel gas)",
       "inputs": [ { "productId": "naphtha", "quantity": 24 }, { "productId": "steam_high", "quantity": 2 } ],
       "outputs": [ { "productId": "fuel_gas", "quantity": 24 }, { "productId": "hydrogen", "quantity": 8 } ],
       "cycleSeconds": 60
@@ -88,6 +96,7 @@
     {
       "id": "crack_gas_to_diesel",
       "name": "轉化燃氣(產柴油)",
+      "nameEn": "Convert fuel gas (to diesel)",
       "inputs": [ { "productId": "fuel_gas", "quantity": 36 }, { "productId": "oxygen", "quantity": 18 } ],
       "outputs": [ { "productId": "diesel", "quantity": 24 }, { "productId": "water", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -95,6 +104,7 @@
     {
       "id": "reform_hydrogen",
       "name": "重整燃氣製氫",
+      "nameEn": "Reform fuel gas into hydrogen",
       "inputs": [ { "productId": "fuel_gas", "quantity": 24 }, { "productId": "steam_high", "quantity": 2 } ],
       "outputs": [ { "productId": "hydrogen", "quantity": 28 }, { "productId": "carbon_dioxide", "quantity": 24 } ],
       "cycleSeconds": 60
@@ -102,6 +112,7 @@
     {
       "id": "distill_titanium_chloride",
       "name": "蒸餾氯化鈦",
+      "nameEn": "Distill titanium chloride",
       "inputs": [ { "productId": "titanium_chloride", "quantity": 12 }, { "productId": "steam_high", "quantity": 3 } ],
       "outputs": [ { "productId": "titanium_chloride_pure", "quantity": 12 }, { "productId": "spent_gas", "quantity": 3 } ],
       "cycleSeconds": 60,
@@ -110,6 +121,7 @@
     {
       "id": "reform_hydrogen_ultra_steam",
       "name": "超高壓蒸汽製氫",
+      "nameEn": "Make hydrogen from super steam",
       "inputs": [ { "productId": "water", "quantity": 16 }, { "productId": "steam_ultra_high", "quantity": 12 } ],
       "outputs": [ { "productId": "hydrogen", "quantity": 32 }, { "productId": "oxygen", "quantity": 32 }, { "productId": "spent_gas", "quantity": 12 } ],
       "cycleSeconds": 60
@@ -117,6 +129,7 @@
     {
       "id": "polymerize_naphtha",
       "name": "聚合塑膠(石腦油)",
+      "nameEn": "Polymerize plastic (naphtha)",
       "inputs": [ { "productId": "naphtha", "quantity": 12 }, { "productId": "chlorine", "quantity": 8 } ],
       "outputs": [ { "productId": "plastic_pellets", "quantity": 36 }, { "productId": "exhaust", "quantity": 24 } ],
       "cycleSeconds": 60
@@ -124,6 +137,7 @@
     {
       "id": "polymerize_ethanol",
       "name": "聚合塑膠(乙醇)",
+      "nameEn": "Polymerize plastic (ethanol)",
       "inputs": [ { "productId": "ethanol", "quantity": 12 }, { "productId": "chlorine", "quantity": 8 } ],
       "outputs": [ { "productId": "plastic_pellets", "quantity": 36 }, { "productId": "exhaust", "quantity": 24 } ],
       "cycleSeconds": 60

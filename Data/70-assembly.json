@@ -8,6 +8,7 @@
     {
       "id": "assemble_mechanical_parts",
       "name": "組裝機械零件(鋼板)",
+      "nameEn": "Assemble mechanical parts (steel)",
       "inputs": [ { "productId": "steel_plate", "quantity": 24 } ],
       "outputs": [ { "productId": "mechanical_parts", "quantity": 48 } ],
       "cycleSeconds": 60
@@ -15,6 +16,7 @@
     {
       "id": "assemble_mechanical_parts_iron",
       "name": "組裝機械零件(鐵)",
+      "nameEn": "Assemble mechanical parts (iron)",
       "inputs": [ { "productId": "iron_plate", "quantity": 60 } ],
       "outputs": [ { "productId": "mechanical_parts", "quantity": 48 } ],
       "cycleSeconds": 60
@@ -22,6 +24,7 @@
     {
       "id": "assemble_building_parts_1_iron",
       "name": "組裝建築零件(鐵)",
+      "nameEn": "Assemble construction parts (iron)",
       "inputs": [ { "productId": "iron_plate", "quantity": 36 }, { "productId": "wood", "quantity": 36 }, { "productId": "concrete_slab", "quantity": 48 } ],
       "outputs": [ { "productId": "building_parts_1", "quantity": 48 } ],
       "cycleSeconds": 60
@@ -29,6 +32,7 @@
     {
       "id": "assemble_building_parts_1_steel",
       "name": "組裝建築零件(鋼)",
+      "nameEn": "Assemble construction parts (steel)",
       "inputs": [ { "productId": "steel_plate", "quantity": 24 }, { "productId": "wood", "quantity": 24 }, { "productId": "concrete_slab", "quantity": 36 } ],
       "outputs": [ { "productId": "building_parts_1", "quantity": 48 } ],
       "cycleSeconds": 60
@@ -36,6 +40,7 @@
     {
       "id": "assemble_building_parts_2",
       "name": "組裝建築零件 II",
+      "nameEn": "Assemble construction parts II",
       "inputs": [ { "productId": "building_parts_1", "quantity": 48 }, { "productId": "electronics_1", "quantity": 24 } ],
       "outputs": [ { "productId": "building_parts_2", "quantity": 24 } ],
       "cycleSeconds": 60
@@ -43,13 +48,15 @@
     {
       "id": "assemble_building_parts_3",
       "name": "組裝建築零件 III",
+      "nameEn": "Assemble construction parts III",
       "inputs": [ { "productId": "building_parts_2", "quantity": 24 }, { "productId": "steel_plate", "quantity": 12 } ],
       "outputs": [ { "productId": "building_parts_3", "quantity": 12 } ],
       "cycleSeconds": 60
     },
     {
       "id": "assemble_building_parts_4",
-      "name": "組裝建築零件V",
+      "name": "組裝建築零件 IV",
+      "nameEn": "Assemble construction parts IV",
       "inputs": [ { "productId": "building_parts_3", "quantity": 12 }, { "productId": "electronics_2", "quantity": 6 } ],
       "outputs": [ { "productId": "building_parts_4", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -57,6 +64,7 @@
     {
       "id": "assemble_vehicle_parts_1",
       "name": "組裝車輛零件",
+      "nameEn": "Assemble vehicle parts",
       "inputs": [ { "productId": "mechanical_parts", "quantity": 48 }, { "productId": "electronics_1", "quantity": 16 } ],
       "outputs": [ { "productId": "vehicle_parts_1", "quantity": 32 } ],
       "cycleSeconds": 60
@@ -64,6 +72,7 @@
     {
       "id": "assemble_vehicle_parts_2",
       "name": "組裝車輛零件 II",
+      "nameEn": "Assemble vehicle parts II",
       "inputs": [ { "productId": "vehicle_parts_1", "quantity": 16 }, { "productId": "steel_plate", "quantity": 8 }, { "productId": "glass", "quantity": 4 } ],
       "outputs": [ { "productId": "vehicle_parts_2", "quantity": 8 } ],
       "cycleSeconds": 60
@@ -71,6 +80,7 @@
     {
       "id": "assemble_vehicle_parts_3",
       "name": "組裝車輛零件 III",
+      "nameEn": "Assemble vehicle parts III",
       "inputs": [ { "productId": "vehicle_parts_2", "quantity": 16 }, { "productId": "electronics_2", "quantity": 4 } ],
       "outputs": [ { "productId": "vehicle_parts_3", "quantity": 8 } ],
       "cycleSeconds": 60
@@ -78,6 +88,7 @@
     {
       "id": "assemble_lab_equipment_1",
       "name": "組裝實驗室設備",
+      "nameEn": "Assemble lab equipment",
       "inputs": [ { "productId": "mechanical_parts", "quantity": 32 }, { "productId": "electronics_1", "quantity": 16 } ],
       "outputs": [ { "productId": "lab_equipment_1", "quantity": 48 } ],
       "cycleSeconds": 60
@@ -85,6 +96,7 @@
     {
       "id": "assemble_lab_equipment_2",
       "name": "組裝實驗室設備 II",
+      "nameEn": "Assemble lab equipment II",
       "inputs": [ { "productId": "lab_equipment_1", "quantity": 24 }, { "productId": "paper", "quantity": 8 }, { "productId": "glass", "quantity": 8 } ],
       "outputs": [ { "productId": "lab_equipment_2", "quantity": 24 } ],
       "cycleSeconds": 60
@@ -92,13 +104,15 @@
     {
       "id": "assemble_lab_equipment_3",
       "name": "組裝實驗室設備 III",
+      "nameEn": "Assemble lab equipment III",
       "inputs": [ { "productId": "lab_equipment_2", "quantity": 24 }, { "productId": "electronics_2", "quantity": 4 } ],
       "outputs": [ { "productId": "lab_equipment_3", "quantity": 24 } ],
       "cycleSeconds": 60
     },
     {
       "id": "assemble_lab_equipment_4",
-      "name": "組裝實驗室設備V",
+      "name": "組裝實驗室設備 IV",
+      "nameEn": "Assemble lab equipment IV",
       "inputs": [ { "productId": "lab_equipment_3", "quantity": 16 }, { "productId": "electronics_3", "quantity": 2 } ],
       "outputs": [ { "productId": "lab_equipment_4", "quantity": 16 } ],
       "cycleSeconds": 60
@@ -106,6 +120,7 @@
     {
       "id": "assemble_rail_parts",
       "name": "組裝鐵軌零件",
+      "nameEn": "Assemble rail parts",
       "inputs": [ { "productId": "concrete_slab", "quantity": 16 }, { "productId": "steel_plate", "quantity": 8 } ],
       "outputs": [ { "productId": "rail_parts", "quantity": 32 } ],
       "cycleSeconds": 60
@@ -113,6 +128,7 @@
     {
       "id": "assemble_furniture",
       "name": "組裝居家用品",
+      "nameEn": "Assemble household goods",
       "inputs": [ { "productId": "glass", "quantity": 16 }, { "productId": "steel_plate", "quantity": 8 }, { "productId": "wood", "quantity": 16 } ],
       "outputs": [ { "productId": "furniture", "quantity": 32 } ],
       "cycleSeconds": 60
@@ -120,6 +136,7 @@
     {
       "id": "assemble_appliances",
       "name": "組裝家電設備",
+      "nameEn": "Assemble household appliances",
       "inputs": [ { "productId": "electronics_1", "quantity": 16 }, { "productId": "electronics_2", "quantity": 8 }, { "productId": "steel_plate", "quantity": 8 } ],
       "outputs": [ { "productId": "appliances", "quantity": 24 } ],
       "cycleSeconds": 60
@@ -127,6 +144,7 @@
     {
       "id": "assemble_luxury_goods",
       "name": "組裝奢侈品",
+      "nameEn": "Assemble luxury goods",
       "inputs": [ { "productId": "gold", "quantity": 4 }, { "productId": "imported_goods", "quantity": 12 } ],
       "outputs": [ { "productId": "luxury_goods", "quantity": 16 } ],
       "cycleSeconds": 60
@@ -134,6 +152,7 @@
     {
       "id": "assemble_printed_circuit_board",
       "name": "組裝印刷電路板",
+      "nameEn": "Assemble PCB",
       "inputs": [ { "productId": "glass", "quantity": 6 }, { "productId": "plastic_pellets", "quantity": 12 }, { "productId": "copper_plate", "quantity": 6 } ],
       "outputs": [ { "productId": "printed_circuit_board", "quantity": 24 } ],
       "cycleSeconds": 60
@@ -141,6 +160,7 @@
     {
       "id": "assemble_electronics_1",
       "name": "組裝電子產品",
+      "nameEn": "Assemble electronics",
       "inputs": [ { "productId": "rubber", "quantity": 8 }, { "productId": "copper_plate", "quantity": 48 } ],
       "outputs": [ { "productId": "electronics_1", "quantity": 48 } ],
       "cycleSeconds": 60
@@ -148,6 +168,7 @@
     {
       "id": "assemble_electronics_2",
       "name": "組裝電子產品 II",
+      "nameEn": "Assemble electronics II",
       "inputs": [ { "productId": "printed_circuit_board", "quantity": 12 }, { "productId": "electronics_1", "quantity": 24 }, { "productId": "polysilicon", "quantity": 6 } ],
       "outputs": [ { "productId": "electronics_2", "quantity": 12 } ],
       "cycleSeconds": 60
@@ -155,6 +176,7 @@
     {
       "id": "assemble_uranium_rod",
       "name": "組裝鈾棒",
+      "nameEn": "Assemble uranium rod",
       "inputs": [ { "productId": "enriched_uranium", "quantity": 4 }, { "productId": "steel_plate", "quantity": 2 } ],
       "outputs": [ { "productId": "uranium_rod", "quantity": 4 } ],
       "cycleSeconds": 60
@@ -162,6 +184,7 @@
     {
       "id": "assemble_solar_cell",
       "name": "組裝太陽能電池(多晶矽)",
+      "nameEn": "Assemble solar cell (poly)",
       "inputs": [ { "productId": "steel_plate", "quantity": 1 }, { "productId": "polysilicon", "quantity": 12 }, { "productId": "glass", "quantity": 4 } ],
       "outputs": [ { "productId": "solar_cell", "quantity": 8 } ],
       "cycleSeconds": 60
@@ -169,6 +192,7 @@
     {
       "id": "assemble_electronics_3",
       "name": "組裝電子產品 III",
+      "nameEn": "Assemble electronics III",
       "inputs": [ { "productId": "microchip", "quantity": 3 }, { "productId": "electronics_2", "quantity": 6 } ],
       "outputs": [ { "productId": "electronics_3", "quantity": 3 } ],
       "cycleSeconds": 60
@@ -176,6 +200,7 @@
     {
       "id": "assemble_server",
       "name": "組裝伺服器",
+      "nameEn": "Assemble server",
       "inputs": [ { "productId": "steel_plate", "quantity": 2 }, { "productId": "electronics_3", "quantity": 4 } ],
       "outputs": [ { "productId": "server", "quantity": 2 } ],
       "cycleSeconds": 60
@@ -183,6 +208,7 @@
     {
       "id": "assemble_medical_equipment",
       "name": "組裝醫療設備",
+      "nameEn": "Assemble medical equipment",
       "inputs": [ { "productId": "steel_plate", "quantity": 12 }, { "productId": "plastic_pellets", "quantity": 12 } ],
       "outputs": [ { "productId": "medical_equipment", "quantity": 12 } ],
       "cycleSeconds": 60
@@ -190,6 +216,7 @@
     {
       "id": "assemble_medical_supplies_1",
       "name": "組裝醫療用品",
+      "nameEn": "Assemble medical supplies",
       "inputs": [ { "productId": "medical_equipment", "quantity": 24 }, { "productId": "disinfectant", "quantity": 24 } ],
       "outputs": [ { "productId": "medical_supplies_1", "quantity": 48 } ],
       "cycleSeconds": 60
@@ -197,6 +224,7 @@
     {
       "id": "assemble_medical_supplies_2",
       "name": "組裝醫療用品 II",
+      "nameEn": "Assemble medical supplies II",
       "inputs": [ { "productId": "medical_supplies_1", "quantity": 48 }, { "productId": "antibiotics", "quantity": 24 } ],
       "outputs": [ { "productId": "medical_supplies_2", "quantity": 48 } ],
       "cycleSeconds": 60
@@ -204,6 +232,7 @@
     {
       "id": "assemble_medical_supplies_3",
       "name": "組裝醫療用品 III",
+      "nameEn": "Assemble medical supplies III",
       "inputs": [ { "productId": "medical_supplies_2", "quantity": 48 }, { "productId": "anesthetic", "quantity": 24 }, { "productId": "morphine", "quantity": 24 } ],
       "outputs": [ { "productId": "medical_supplies_3", "quantity": 48 } ],
       "cycleSeconds": 60
@@ -211,6 +240,7 @@
     {
       "id": "assemble_packaged_food_meat",
       "name": "組裝包裝食品(肉)",
+      "nameEn": "Assemble food pack (meat)",
       "inputs": [ { "productId": "meat", "quantity": 12 }, { "productId": "bread", "quantity": 24 } ],
       "outputs": [ { "productId": "packaged_food", "quantity": 16 } ],
       "cycleSeconds": 60
@@ -218,6 +248,7 @@
     {
       "id": "assemble_packaged_food_eggs",
       "name": "組裝包裝食品(蛋)",
+      "nameEn": "Assemble food pack (eggs)",
       "inputs": [ { "productId": "eggs", "quantity": 12 }, { "productId": "bread", "quantity": 24 } ],
       "outputs": [ { "productId": "packaged_food", "quantity": 16 } ],
       "cycleSeconds": 60
@@ -225,6 +256,7 @@
     {
       "id": "assemble_packaged_food_tofu",
       "name": "組裝包裝食品(豆腐)",
+      "nameEn": "Assemble food pack (tofu)",
       "inputs": [ { "productId": "tofu", "quantity": 24 }, { "productId": "vegetables", "quantity": 32 } ],
       "outputs": [ { "productId": "packaged_food", "quantity": 16 } ],
       "cycleSeconds": 60
@@ -232,6 +264,7 @@
     {
       "id": "assemble_office_supplies",
       "name": "組裝辦公用品",
+      "nameEn": "Assemble office supplies",
       "inputs": [ { "productId": "paper", "quantity": 12 }, { "productId": "furniture", "quantity": 8 }, { "productId": "electronics_2", "quantity": 4 } ],
       "outputs": [ { "productId": "office_supplies", "quantity": 24 } ],
       "cycleSeconds": 60
@@ -239,6 +272,7 @@
     {
       "id": "assemble_composite_panel",
       "name": "組裝複合面板",
+      "nameEn": "Assemble composite panel",
       "inputs": [ { "productId": "aluminium", "quantity": 16 }, { "productId": "steel_plate", "quantity": 2 }, { "productId": "plastic_pellets", "quantity": 4 } ],
       "outputs": [ { "productId": "composite_panel", "quantity": 16 } ],
       "cycleSeconds": 60
@@ -246,6 +280,7 @@
     {
       "id": "assemble_composite_core",
       "name": "組裝基本複合核心",
+      "nameEn": "Assemble composite core basic",
       "inputs": [ { "productId": "composite_panel", "quantity": 16 }, { "productId": "steel_plate", "quantity": 8 }, { "productId": "electronics_2", "quantity": 2 } ],
       "outputs": [ { "productId": "composite_core", "quantity": 8 } ],
       "cycleSeconds": 60
@@ -253,6 +288,7 @@
     {
       "id": "assemble_space_station_part_basic",
       "name": "組裝太空站零件(基礎)",
+      "nameEn": "Assemble station parts (basic)",
       "inputs": [ { "productId": "composite_core", "quantity": 8 }, { "productId": "solar_cell", "quantity": 4 }, { "productId": "chemical_fuel", "quantity": 2 } ],
       "outputs": [ { "productId": "space_station_part_basic", "quantity": 4 } ],
       "cycleSeconds": 60
@@ -260,6 +296,7 @@
     {
       "id": "assemble_crew_rations",
       "name": "組裝機組補給品",
+      "nameEn": "Assemble crew supplies",
       "inputs": [ { "productId": "packaged_food", "quantity": 4 }, { "productId": "medical_supplies_2", "quantity": 2 }, { "productId": "plastic_pellets", "quantity": 2 } ],
       "outputs": [ { "productId": "crew_rations", "quantity": 8 } ],
       "cycleSeconds": 60

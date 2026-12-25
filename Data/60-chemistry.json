@@ -14,6 +14,7 @@
     {
       "id": "separate_air",
       "name": "空氣分離",
+      "nameEn": "Air separation",
       "inputs": [],
       "outputs": [
         { "productId": "oxygen", "quantity": 36 },
@@ -24,6 +25,7 @@
     {
       "id": "evaporate_seawater_brine",
       "name": "蒸發海水(鹽水)",
+      "nameEn": "Evaporate seawater (brine)",
       "inputs": [ { "productId": "seawater", "quantity": 96 } ],
       "outputs": [ { "productId": "brine", "quantity": 48 } ],
       "cycleSeconds": 60
@@ -31,6 +33,7 @@
     {
       "id": "evaporate_seawater_salt",
       "name": "蒸發海水(製鹽)",
+      "nameEn": "Evaporate seawater (salt)",
       "inputs": [ { "productId": "seawater", "quantity": 96 } ],
       "outputs": [ { "productId": "salt", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -38,6 +41,7 @@
     {
       "id": "evaporate_brine",
       "name": "蒸發鹽水(製鹽)",
+      "nameEn": "Evaporate brine (salt)",
       "inputs": [ { "productId": "brine", "quantity": 96 } ],
       "outputs": [ { "productId": "salt", "quantity": 12 } ],
       "cycleSeconds": 60
@@ -45,6 +49,7 @@
     {
       "id": "electrolyze_brine",
       "name": "電解鹽水",
+      "nameEn": "Electrolyze brine",
       "inputs": [ { "productId": "brine", "quantity": 72 } ],
       "outputs": [ { "productId": "chlorine", "quantity": 48 } ],
       "cycleSeconds": 60
@@ -52,6 +57,7 @@
     {
       "id": "electrolyze_water",
       "name": "電解水",
+      "nameEn": "Electrolyze water",
       "inputs": [ { "productId": "water", "quantity": 8 } ],
       "outputs": [ { "productId": "oxygen", "quantity": 32 }, { "productId": "hydrogen", "quantity": 16 } ],
       "cycleSeconds": 60,
@@ -60,6 +66,7 @@
     {
       "id": "electrolyze_ammonia",
       "name": "電解氨",
+      "nameEn": "Electrolyze ammonia",
       "inputs": [ { "productId": "ammonia", "quantity": 48 } ],
       "outputs": [ { "productId": "nitrogen", "quantity": 96 }, { "productId": "hydrogen", "quantity": 48 } ],
       "cycleSeconds": 60
@@ -67,6 +74,7 @@
     {
       "id": "make_fertilizer",
       "name": "製造肥料 I",
+      "nameEn": "Make fertilizer I",
       "inputs": [ { "productId": "ammonia", "quantity": 12 }, { "productId": "oxygen", "quantity": 18 } ],
       "outputs": [ { "productId": "fertilizer_1", "quantity": 30 } ],
       "cycleSeconds": 60
@@ -74,6 +82,7 @@
     {
       "id": "make_fertilizer_organic",
       "name": "製造肥料 I(有機肥料)",
+      "nameEn": "Make fertilizer I (organic fertilizer)",
       "inputs": [ { "productId": "fertilizer_organic", "quantity": 30 }, { "productId": "ammonia", "quantity": 12 }, { "productId": "oxygen", "quantity": 18 } ],
       "outputs": [ { "productId": "fertilizer_1", "quantity": 45 } ],
       "cycleSeconds": 60
@@ -81,6 +90,7 @@
     {
       "id": "synthesize_ammonia",
       "name": "合成氨",
+      "nameEn": "Synthesize ammonia",
       "inputs": [ { "productId": "hydrogen", "quantity": 6 }, { "productId": "nitrogen", "quantity": 12 } ],
       "outputs": [ { "productId": "ammonia", "quantity": 6 } ],
       "cycleSeconds": 60,
@@ -89,6 +99,7 @@
     {
       "id": "make_paper",
       "name": "製造紙",
+      "nameEn": "Make paper",
       "inputs": [ { "productId": "wood_chips", "quantity": 6 }, { "productId": "lime", "quantity": 1.5 }, { "productId": "steam_high", "quantity": 1.5 } ],
       "outputs": [ { "productId": "paper", "quantity": 12 } ],
       "cycleSeconds": 60
@@ -96,6 +107,7 @@
     {
       "id": "make_diesel_biofuel",
       "name": "生質柴油",
+      "nameEn": "Make biodiesel",
       "inputs": [ { "productId": "ethanol", "quantity": 7.5 }, { "productId": "edible_oil", "quantity": 15 } ],
       "outputs": [ { "productId": "diesel", "quantity": 27 } ],
       "cycleSeconds": 60
@@ -103,6 +115,7 @@
     {
       "id": "make_graphite",
       "name": "製造石墨",
+      "nameEn": "Make graphite",
       "inputs": [ { "productId": "coal", "quantity": 4 }, { "productId": "chlorine", "quantity": 12 } ],
       "outputs": [ { "productId": "graphite", "quantity": 12 }, { "productId": "sour_water", "quantity": 4 } ],
       "cycleSeconds": 60,
@@ -111,6 +124,7 @@
     {
       "id": "make_disinfectant",
       "name": "製造消毒劑",
+      "nameEn": "Make disinfectant",
       "inputs": [ { "productId": "ethanol", "quantity": 4.5 }, { "productId": "plastic_pellets", "quantity": 3 } ],
       "outputs": [ { "productId": "disinfectant", "quantity": 12 } ],
       "cycleSeconds": 60
@@ -118,6 +132,7 @@
     {
       "id": "desalinate_ultra_steam",
       "name": "熱脫鹽(超高壓蒸汽)",
+      "nameEn": "Thermal desalination (super steam)",
       "inputs": [ { "productId": "seawater", "quantity": 108 }, { "productId": "steam_ultra_high", "quantity": 6 } ],
       "outputs": [ { "productId": "water", "quantity": 72 }, { "productId": "brine", "quantity": 42 } ],
       "cycleSeconds": 60
@@ -125,6 +140,7 @@
     {
       "id": "desalinate",
       "name": "熱脫鹽(高壓蒸汽)",
+      "nameEn": "Thermal desalination (high steam)",
       "inputs": [ { "productId": "seawater", "quantity": 108 }, { "productId": "steam_high", "quantity": 12 } ],
       "outputs": [ { "productId": "water", "quantity": 78 }, { "productId": "brine", "quantity": 42 } ],
       "cycleSeconds": 60
@@ -132,6 +148,7 @@
     {
       "id": "desalinate_low_steam",
       "name": "熱脫鹽(低壓蒸汽)",
+      "nameEn": "Thermal desalination (low steam)",
       "inputs": [ { "productId": "seawater", "quantity": 72 }, { "productId": "low_steam", "quantity": 24 } ],
       "outputs": [ { "productId": "water", "quantity": 72 }, { "productId": "brine", "quantity": 24 } ],
       "cycleSeconds": 60
@@ -139,6 +156,7 @@
     {
       "id": "treat_wastewater_sand",
       "name": "處理廢水(砂)",
+      "nameEn": "Treat waste water (sand)",
       "inputs": [ { "productId": "wastewater", "quantity": 160 }, { "productId": "sand", "quantity": 8 }, { "productId": "chlorine", "quantity": 8 } ],
       "outputs": [ { "productId": "water", "quantity": 80 }, { "productId": "sludge", "quantity": 24 } ],
       "cycleSeconds": 60
@@ -146,6 +164,7 @@
     {
       "id": "treat_wastewater_filter",
       "name": "處理廢水(濾材)",
+      "nameEn": "Treat waste water (filter media)",
       "inputs": [ { "productId": "wastewater", "quantity": 160 }, { "productId": "filter_media", "quantity": 8 }, { "productId": "chlorine", "quantity": 16 } ],
       "outputs": [ { "productId": "water", "quantity": 120 }, { "productId": "sludge", "quantity": 36 } ],
       "cycleSeconds": 60
@@ -153,6 +172,7 @@
     {
       "id": "treat_toxic_slurry",
       "name": "處理有毒漿液",
+      "nameEn": "Treat toxic slurry",
       "inputs": [ { "productId": "toxic_slurry", "quantity": 108 }, { "productId": "filter_media", "quantity": 6 }, { "productId": "brine", "quantity": 18 } ],
       "outputs": [ { "productId": "water", "quantity": 36 }, { "productId": "slag", "quantity": 60 } ],
       "cycleSeconds": 60
@@ -160,6 +180,7 @@
     {
       "id": "ferment_sugar",
       "name": "發酵糖(乙醇)",
+      "nameEn": "Ferment sugar (ethanol)",
       "inputs": [ { "productId": "sugar", "quantity": 16 }, { "productId": "oxygen", "quantity": 16 } ],
       "outputs": [ { "productId": "ethanol", "quantity": 12 }, { "productId": "carbon_dioxide", "quantity": 16 } ],
       "cycleSeconds": 60,
@@ -168,6 +189,7 @@
     {
       "id": "ferment_corn_mash",
       "name": "發酵玉米糊(乙醇)",
+      "nameEn": "Ferment corn mash (ethanol)",
       "inputs": [ { "productId": "corn_mash", "quantity": 12 }, { "productId": "oxygen", "quantity": 16 } ],
       "outputs": [ { "productId": "ethanol", "quantity": 8 }, { "productId": "carbon_dioxide", "quantity": 12 } ],
       "cycleSeconds": 60
@@ -175,6 +197,7 @@
     {
       "id": "ferment_antibiotics",
       "name": "發酵抗生素",
+      "nameEn": "Ferment antibiotics",
       "inputs": [ { "productId": "sugar", "quantity": 4 }, { "productId": "ammonia", "quantity": 1 }, { "productId": "oxygen", "quantity": 8 } ],
       "outputs": [ { "productId": "antibiotics", "quantity": 8 }, { "productId": "carbon_dioxide", "quantity": 4 } ],
       "cycleSeconds": 60,

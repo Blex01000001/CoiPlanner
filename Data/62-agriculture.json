@@ -10,6 +10,7 @@
     {
       "id": "digest_sludge",
       "name": "消化污泥",
+      "nameEn": "Digest sludge",
       "inputs": [ { "productId": "sludge", "quantity": 18 } ],
       "outputs": [ { "productId": "fuel_gas", "quantity": 8 }, { "productId": "compost", "quantity": 3 } ],
       "cycleSeconds": 60
@@ -17,6 +18,7 @@
     {
       "id": "digest_potato",
       "name": "消化馬鈴薯",
+      "nameEn": "Digest potato",
       "inputs": [ { "productId": "potato", "quantity": 14 } ],
       "outputs": [ { "productId": "fuel_gas", "quantity": 8 }, { "productId": "compost", "quantity": 1 } ],
       "cycleSeconds": 60
@@ -24,6 +26,7 @@
     {
       "id": "digest_vegetables",
       "name": "消化蔬菜",
+      "nameEn": "Digest vegetables",
       "inputs": [ { "productId": "vegetables", "quantity": 14 } ],
       "outputs": [ { "productId": "fuel_gas", "quantity": 8 }, { "productId": "compost", "quantity": 1 } ],
       "cycleSeconds": 60
@@ -31,6 +34,7 @@
     {
       "id": "digest_fruit",
       "name": "消化水果",
+      "nameEn": "Digest fruit",
       "inputs": [ { "productId": "fruit", "quantity": 12 } ],
       "outputs": [ { "productId": "fuel_gas", "quantity": 12 }, { "productId": "compost", "quantity": 1 } ],
       "cycleSeconds": 60
@@ -38,6 +42,7 @@
     {
       "id": "digest_poppy",
       "name": "消化罌粟",
+      "nameEn": "Digest poppy",
       "inputs": [ { "productId": "poppy", "quantity": 14 } ],
       "outputs": [ { "productId": "fuel_gas", "quantity": 8 }, { "productId": "compost", "quantity": 1 } ],
       "cycleSeconds": 60,
@@ -46,6 +51,7 @@
     {
       "id": "digest_wheat",
       "name": "消化小麥",
+      "nameEn": "Digest wheat",
       "inputs": [ { "productId": "wheat", "quantity": 12 } ],
       "outputs": [ { "productId": "fuel_gas", "quantity": 12 }, { "productId": "compost", "quantity": 1 } ],
       "cycleSeconds": 60
@@ -53,6 +59,7 @@
     {
       "id": "digest_corn",
       "name": "消化玉米",
+      "nameEn": "Digest corn",
       "inputs": [ { "productId": "corn", "quantity": 14 } ],
       "outputs": [ { "productId": "fuel_gas", "quantity": 14 }, { "productId": "compost", "quantity": 1 } ],
       "cycleSeconds": 60
@@ -60,6 +67,7 @@
     {
       "id": "digest_soybean",
       "name": "消化黃豆",
+      "nameEn": "Digest soybean",
       "inputs": [ { "productId": "soybean", "quantity": 14 } ],
       "outputs": [ { "productId": "fuel_gas", "quantity": 12 }, { "productId": "compost", "quantity": 1 } ],
       "cycleSeconds": 60
@@ -67,6 +75,7 @@
     {
       "id": "digest_sugarcane",
       "name": "消化甘蔗",
+      "nameEn": "Digest sugar cane",
       "inputs": [ { "productId": "sugarcane", "quantity": 12 } ],
       "outputs": [ { "productId": "fuel_gas", "quantity": 8 }, { "productId": "compost", "quantity": 1 } ],
       "cycleSeconds": 60,
@@ -75,6 +84,7 @@
     {
       "id": "digest_minced_meat",
       "name": "消化碎肉",
+      "nameEn": "Digest meat trimmings",
       "inputs": [ { "productId": "minced_meat", "quantity": 8 } ],
       "outputs": [ { "productId": "fuel_gas", "quantity": 4 }, { "productId": "compost", "quantity": 2 } ],
       "cycleSeconds": 60
@@ -82,6 +92,7 @@
     {
       "id": "digest_eggs",
       "name": "消化蛋",
+      "nameEn": "Digest eggs",
       "inputs": [ { "productId": "eggs", "quantity": 12 } ],
       "outputs": [ { "productId": "fuel_gas", "quantity": 12 }, { "productId": "compost", "quantity": 1 } ],
       "cycleSeconds": 60
@@ -89,6 +100,7 @@
     {
       "id": "make_tofu",
       "name": "製作豆腐",
+      "nameEn": "Make tofu",
       "inputs": [ { "productId": "soybean", "quantity": 9 }, { "productId": "water", "quantity": 6 }, { "productId": "sulfur", "quantity": 1.5 }, { "productId": "lime", "quantity": 1.5 } ],
       "outputs": [ { "productId": "tofu", "quantity": 12 }, { "productId": "animal_feed", "quantity": 4.5 } ],
       "cycleSeconds": 60
@@ -96,6 +108,7 @@
     {
       "id": "process_chicken",
       "name": "處理雞胴體",
+      "nameEn": "Treat chicken carcass",
       "inputs": [ { "productId": "chicken_carcass", "quantity": 30 }, { "productId": "water", "quantity": 9 }, { "productId": "salt", "quantity": 3 } ],
       "outputs": [ { "productId": "meat", "quantity": 15 }, { "productId": "minced_meat", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -103,6 +116,7 @@
     {
       "id": "mince_chicken",
       "name": "雞胴體製碎肉",
+      "nameEn": "Mince chicken carcass",
       "inputs": [ { "productId": "chicken_carcass", "quantity": 30 } ],
       "outputs": [ { "productId": "minced_meat", "quantity": 27 } ],
       "cycleSeconds": 60
@@ -110,6 +124,7 @@
     {
       "id": "make_sausage",
       "name": "製作香腸",
+      "nameEn": "Make sausage",
       "inputs": [ { "productId": "minced_meat", "quantity": 24 }, { "productId": "flour", "quantity": 6 }, { "productId": "salt", "quantity": 9 } ],
       "outputs": [ { "productId": "sausage", "quantity": 24 } ],
       "cycleSeconds": 60
@@ -117,6 +132,7 @@
     {
       "id": "make_snack_potato",
       "name": "製作零食(馬鈴薯)",
+      "nameEn": "Make snack (potato)",
       "inputs": [ { "productId": "potato", "quantity": 24 }, { "productId": "salt", "quantity": 6 }, { "productId": "edible_oil", "quantity": 3 }, { "productId": "plastic_pellets", "quantity": 3 } ],
       "outputs": [ { "productId": "snack", "quantity": 18 }, { "productId": "biomass", "quantity": 3 } ],
       "cycleSeconds": 60
@@ -124,6 +140,7 @@
     {
       "id": "make_snack_corn",
       "name": "製作零食(玉米)",
+      "nameEn": "Make snack (corn)",
       "inputs": [ { "productId": "corn", "quantity": 24 }, { "productId": "salt", "quantity": 6 }, { "productId": "edible_oil", "quantity": 3 }, { "productId": "plastic_pellets", "quantity": 3 } ],
       "outputs": [ { "productId": "snack", "quantity": 24 }, { "productId": "biomass", "quantity": 3 } ],
       "cycleSeconds": 60
@@ -131,6 +148,7 @@
     {
       "id": "make_sugar",
       "name": "甘蔗製糖",
+      "nameEn": "Make sugar from sugar cane",
       "inputs": [ { "productId": "sugarcane", "quantity": 15 }, { "productId": "water", "quantity": 3 } ],
       "outputs": [ { "productId": "sugar", "quantity": 12 }, { "productId": "biomass", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -138,6 +156,7 @@
     {
       "id": "mill_wheat",
       "name": "研磨小麥",
+      "nameEn": "Mill wheat",
       "inputs": [ { "productId": "wheat", "quantity": 16 } ],
       "outputs": [ { "productId": "flour", "quantity": 16 }, { "productId": "animal_feed", "quantity": 2 } ],
       "cycleSeconds": 60
@@ -145,6 +164,7 @@
     {
       "id": "mill_soybean",
       "name": "研磨黃豆",
+      "nameEn": "Mill soybean",
       "inputs": [ { "productId": "soybean", "quantity": 16 } ],
       "outputs": [ { "productId": "edible_oil", "quantity": 6 }, { "productId": "animal_feed", "quantity": 8 } ],
       "cycleSeconds": 60
@@ -152,6 +172,7 @@
     {
       "id": "mill_canola",
       "name": "研磨油菜",
+      "nameEn": "Mill canola",
       "inputs": [ { "productId": "canola", "quantity": 16 } ],
       "outputs": [ { "productId": "edible_oil", "quantity": 12 }, { "productId": "animal_feed", "quantity": 4 } ],
       "cycleSeconds": 60
@@ -159,6 +180,7 @@
     {
       "id": "mill_corn",
       "name": "研磨玉米",
+      "nameEn": "Mill corn",
       "inputs": [ { "productId": "corn", "quantity": 12 }, { "productId": "water", "quantity": 3 } ],
       "outputs": [ { "productId": "corn_mash", "quantity": 9 }, { "productId": "animal_feed", "quantity": 3 } ],
       "cycleSeconds": 60
