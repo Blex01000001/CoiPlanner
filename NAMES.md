@@ -13,7 +13,7 @@
 
 | 別名 | 正式名稱 | id | 類型 | 狀態 | 備註 |
 |---|---|---|---|---|---|
-| 乏氣 | 乏汽 | spent_gas | 物品 | 已確認 | 氫氣鍋爐的產出、熱脫鹽用的蒸汽之一 |
+| 乏氣 | 蒸汽 (無壓) | spent_gas | 物品 | 已確認 | 氫氣鍋爐的產出、熱脫鹽用的蒸汽之一 |
 | 鐵水 | 熔融鐵 | molten_iron | 物品 | 已確認 |  |
 | 鋼板 | 鋼 | steel_plate | 物品 | 已確認 |  |
 | 鐵礦 | 鐵礦石 | iron_ore | 物品 | 已確認 |  |
@@ -29,6 +29,19 @@
 | 矽(多晶) | 多晶矽 | polysilicon | 物品 | 已確認 | 舊名稱 |
 | 肥料I | 肥料 I | fertilizer_1 | 物品 | 已確認 | 使用者資料的寫法，羅馬數字前沒有空格 |
 | 裝配機 IV | 裝配廠 IV | assembly_4 | 機器 | 待確認 |  |
+| 生物質 | 生質能 | biomass | 物品 | 已確認 | 改用遊戲名稱前的舊名稱 |
+| 乏汽 | 蒸汽 (無壓) | spent_gas | 物品 | 已確認 | 改用遊戲名稱前的舊名稱 |
+| 混凝土板 | 混凝土平板 | concrete_slab | 物品 | 已確認 | 改用遊戲名稱前的舊名稱 |
+| 濃縮鈾 | 濃縮鈾(4%) | enriched_uranium | 物品 | 已確認 | 改用遊戲名稱前的舊名稱 |
+| 家具 | 居家用品 | furniture | 物品 | 已確認 | 改用遊戲名稱前的舊名稱 |
+| 家用電器 | 家電設備 | appliances | 物品 | 已確認 | 改用遊戲名稱前的舊名稱 |
+| 太陽能電池 | 太陽能電池 (多晶矽) | solar_cell | 物品 | 已確認 | 改用遊戲名稱前的舊名稱 |
+| 醫用器材 | 醫療設備 | medical_equipment | 物品 | 已確認 | 改用遊戲名稱前的舊名稱 |
+| 基礎複合芯材 | 基本複合核心 | composite_core | 物品 | 已確認 | 改用遊戲名稱前的舊名稱 |
+| 船員補給食品 | 機組補給品 | crew_rations | 物品 | 已確認 | 改用遊戲名稱前的舊名稱 |
+| 光學鏡片 | 透鏡 | optical_lens | 物品 | 已確認 | 改用遊戲名稱前的舊名稱 |
+| 金精礦 | 濃縮金礦石 | gold_concentrate | 物品 | 已確認 | 改用遊戲名稱前的舊名稱 |
+| 生物污泥 | 污泥 | sludge | 物品 | 已確認 | 改用遊戲名稱前的舊名稱 |
 | 煤礦 | 煤 | coal | 物品 | 已確認 | 改用遊戲名稱前的舊名稱 |
 | 蒸汽(高壓) | 蒸汽 (高壓) | steam_high | 物品 | 已確認 | 改用遊戲名稱前的舊名稱 |
 | 爐渣 | 礦渣 | slag | 物品 | 已確認 | 改用遊戲名稱前的舊名稱 |
@@ -104,13 +117,12 @@
 | 砂 | sand | 人造砂 | manufactured_sand | 待確認 |
 | 木材 | wood | 木屑 | wood_chips | 待確認 |
 | 肉 | meat | 碎肉 | minced_meat | 待確認 |
-| 污泥 | sludge | 生物污泥 | bio_sludge | 待確認 |
-| 水泥 | cement | 混凝土板 | concrete_slab | 待確認 |
+| 水泥 | cement | 混凝土平板 | concrete_slab | 待確認 |
 | 氧化鋁 | alumina | 水合氧化鋁 | hydrated_alumina | 待確認 |
 | 肥料 I | fertilizer_1 | 肥料 (有機) | fertilizer_organic | 待確認 |
 | 鋼 | steel_plate | 熔融鋼 | molten_steel | 待確認 |
 | 玉米 | corn | 玉米糊 | corn_mash | 待確認 |
-| 金礦粉 | gold_powder | 金精礦 | gold_concentrate | 已確認 |
+| 金礦粉 | gold_powder | 濃縮金礦石 | gold_concentrate | 已確認 |
 | 氯化鈦 | titanium_chloride | 氯化鈦（純） | titanium_chloride_pure | 待確認 |
 
 ## 3. 寫法規則

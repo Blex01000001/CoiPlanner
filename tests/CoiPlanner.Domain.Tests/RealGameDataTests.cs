@@ -124,7 +124,7 @@ public class RealGameDataTests
         var low = Recipe("desalinate_low_steam");
         Assert.Equal(new Dictionary<string, double> { ["seawater"] = 72, ["low_steam"] = 24 }, Amounts(low.Inputs));
         Assert.Equal(new Dictionary<string, double> { ["water"] = 72, ["brine"] = 24 }, Amounts(low.Outputs));
-        Assert.Equal("乏汽", Data.Products.Single(p => p.Id == "spent_gas").Name);
+        Assert.Equal("蒸汽 (無壓)", Data.Products.Single(p => p.Id == "spent_gas").Name);
     }
 
     [Fact]
@@ -653,7 +653,7 @@ public class RealGameDataTests
         Assert.Equal(3, m.RecipeIds.Count);
 
         AssertRecipe("treat_wastewater_sand", new() { ["wastewater"] = 160, ["sand"] = 8, ["chlorine"] = 8 }, new() { ["water"] = 80, ["sludge"] = 24 });
-        AssertRecipe("treat_wastewater_filter", new() { ["wastewater"] = 160, ["filter_media"] = 8, ["chlorine"] = 16 }, new() { ["water"] = 120, ["bio_sludge"] = 36 });
+        AssertRecipe("treat_wastewater_filter", new() { ["wastewater"] = 160, ["filter_media"] = 8, ["chlorine"] = 16 }, new() { ["water"] = 120, ["sludge"] = 36 });
         AssertRecipe("treat_toxic_slurry", new() { ["toxic_slurry"] = 108, ["filter_media"] = 6, ["brine"] = 18 }, new() { ["water"] = 36, ["slag"] = 60 });
     }
 

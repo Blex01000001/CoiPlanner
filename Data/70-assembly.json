@@ -112,14 +112,14 @@
     },
     {
       "id": "assemble_furniture",
-      "name": "組裝家具",
+      "name": "組裝居家用品",
       "inputs": [ { "productId": "glass", "quantity": 16 }, { "productId": "steel_plate", "quantity": 8 }, { "productId": "wood", "quantity": 16 } ],
       "outputs": [ { "productId": "furniture", "quantity": 32 } ],
       "cycleSeconds": 60
     },
     {
       "id": "assemble_appliances",
-      "name": "組裝家用電器",
+      "name": "組裝家電設備",
       "inputs": [ { "productId": "electronics_1", "quantity": 16 }, { "productId": "electronics_2", "quantity": 8 }, { "productId": "steel_plate", "quantity": 8 } ],
       "outputs": [ { "productId": "appliances", "quantity": 24 } ],
       "cycleSeconds": 60
@@ -161,7 +161,7 @@
     },
     {
       "id": "assemble_solar_cell",
-      "name": "組裝太陽能電池",
+      "name": "組裝太陽能電池(多晶矽)",
       "inputs": [ { "productId": "steel_plate", "quantity": 1 }, { "productId": "polysilicon", "quantity": 12 }, { "productId": "glass", "quantity": 4 } ],
       "outputs": [ { "productId": "solar_cell", "quantity": 8 } ],
       "cycleSeconds": 60
@@ -182,7 +182,7 @@
     },
     {
       "id": "assemble_medical_equipment",
-      "name": "組裝醫用器材",
+      "name": "組裝醫療設備",
       "inputs": [ { "productId": "steel_plate", "quantity": 12 }, { "productId": "plastic_pellets", "quantity": 12 } ],
       "outputs": [ { "productId": "medical_equipment", "quantity": 12 } ],
       "cycleSeconds": 60
@@ -245,7 +245,7 @@
     },
     {
       "id": "assemble_composite_core",
-      "name": "組裝基礎複合芯材",
+      "name": "組裝基本複合核心",
       "inputs": [ { "productId": "composite_panel", "quantity": 16 }, { "productId": "steel_plate", "quantity": 8 }, { "productId": "electronics_2", "quantity": 2 } ],
       "outputs": [ { "productId": "composite_core", "quantity": 8 } ],
       "cycleSeconds": 60
@@ -259,7 +259,7 @@
     },
     {
       "id": "assemble_crew_rations",
-      "name": "組裝船員補給食品",
+      "name": "組裝機組補給品",
       "inputs": [ { "productId": "packaged_food", "quantity": 4 }, { "productId": "medical_supplies_2", "quantity": 2 }, { "productId": "plastic_pellets", "quantity": 2 } ],
       "outputs": [ { "productId": "crew_rations", "quantity": 8 } ],
       "cycleSeconds": 60

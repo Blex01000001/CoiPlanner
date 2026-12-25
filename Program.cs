@@ -23,6 +23,7 @@ builder.Services.AddSingleton(new RecipeCostCalculator(gameData));
 builder.Services.AddSingleton<ProductionPlanSerializer>();
 builder.Services.AddSingleton<BrowserStorage>();
 builder.Services.AddSingleton(GameNameMaps.Load(typeof(Program).Assembly));   // 英文與中文名稱對照表
+builder.Services.AddSingleton<SpeechSettingsStore>();   // 語音提示設定（資源儀表板）
 builder.Services.AddSingleton<Loc>();   // 介面語言（資源儀表板）
 
 // 資源儀表板：只讀的遊戲 Web API（GET /api/v1/*）。ResourceStore 是 Singleton，離開頁面後資料還在，輪詢由頁面啟停
