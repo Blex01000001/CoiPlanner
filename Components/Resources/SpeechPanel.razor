@@ -116,9 +116,15 @@
         await Store.InitAsync();
         _s = Store.Current.Clone();
         _open = true;
-        // 沒讀到清單時每次打開都再試一次（清單可能晚一點才有）
-        if (!ListKnown)
+        // 沒讀到清單時每次打開都再試一次；視窗還開著而清單還是空的，就隔幾秒再試（清單可能很晚才有）
+        for (var attempt = 0; attempt < 6 && _open && !ListKnown; attempt++)
         {
+            if (attempt > 0)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2));
+                if (!_open)
+                    break;
+            }
             try
             {
                 await using var module = await ImportAsync();
@@ -129,8 +135,11 @@
             catch (JSException)
             {
                 // 沒有語音支援就只顯示「自動」
+                _voicesLoaded = true;
+                break;
             }
             _voicesLoaded = true;
+            StateHasChanged();
         }
     }
 
