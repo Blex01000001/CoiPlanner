@@ -310,26 +310,39 @@ function normLang(lang) {
 function pickVoice(accent, voiceURI) {
     const voices = window.speechSynthesis.getVoices();
     const lang = accent || "en-US";
-    const sameAccent = voices.filter(v => normLang(v.lang) === lang);
+    const sameAccent = voices.filter(v => normLang(v.lang).toLowerCase() === lang.toLowerCase());
     return sameAccent.find(v => v.voiceURI === voiceURI)
         ?? sameAccent[0]
         ?? voices.find(v => normLang(v.lang).startsWith("en")) ?? null;
 }
 
-// 電腦上可用的英文語音（給設定面板的下拉選單）；清單常在載入後才準備好，最多等 1 秒
+// 電腦上可用的英文語音（給設定面板的下拉選單）。回傳 { total: 瀏覽器回報的語音總數, voices: 英文語音 }。
+// 語音清單常在頁面載入後才準備好（也有瀏覽器的隱私保護會把清單藏起來，total 就是 0），
+// 所以每 0.2 秒查一次、最多等 3 秒，有 voiceschanged 事件也馬上重查。
 export async function englishVoices() {
     if (!("speechSynthesis" in window))
-        return [];
+        return { total: 0, voices: [] };
     const synth = window.speechSynthesis;
-    if (synth.getVoices().length === 0) {
-        await new Promise(resolve => {
-            synth.addEventListener("voiceschanged", resolve, { once: true });
-            setTimeout(resolve, 1000);
-        });
-    }
-    return synth.getVoices()
-        .filter(v => normLang(v.lang).toLowerCase().startsWith("en"))
-        .map(v => ({ uri: v.voiceURI, name: v.name, lang: normLang(v.lang) }));
+    await new Promise(resolve => {
+        const started = Date.now();
+        const check = () => {
+            if (synth.getVoices().length > 0 || Date.now() - started > 3000) {
+                clearInterval(timer);
+                synth.removeEventListener("voiceschanged", check);
+                resolve();
+            }
+        };
+        const timer = setInterval(check, 200);
+        synth.addEventListener("voiceschanged", check);
+        check();
+    });
+    const all = synth.getVoices();
+    return {
+        total: all.length,
+        voices: all
+            .filter(v => normLang(v.lang).toLowerCase().startsWith("en"))
+            .map(v => ({ uri: v.voiceURI, name: v.name, lang: normLang(v.lang) })),
+    };
 }
 
 function deferUntilGesture(text, opts) {

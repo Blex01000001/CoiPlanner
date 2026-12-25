@@ -42,7 +42,7 @@
                 <select @onchange="SetAccent">
                     @foreach (var accent in SpeechSettings.Accents)
                     {
-                        <option value="@accent" selected="@(AccentCode == accent)">@(L["speech.accent." + accent] + (_voicesLoaded && !HasVoice(accent) ? " — " + L["speech.notInstalled"] : ""))</option>
+                        <option value="@accent" selected="@(AccentCode == accent)">@(L["speech.accent." + accent] + (ListKnown && !HasVoice(accent) ? " — " + L["speech.notInstalled"] : ""))</option>
                     }
                 </select>
             </label>
@@ -56,11 +56,15 @@
                     }
                 </select>
             </label>
-            @if (_voicesLoaded && _voices.Count == 0)
+            @if (_voicesLoaded && _total == 0)
             {
-                <p class="res-speech-note">@L["speech.noVoices"]</p>
+                <p class="res-speech-note res-speech-warn">@L["speech.listHidden"]</p>
             }
-            else if (_voicesLoaded && !HasVoice(AccentCode))
+            else if (_voicesLoaded && _voices.Count == 0)
+            {
+                <p class="res-speech-note">@L.Format("speech.noVoices", _total)</p>
+            }
+            else if (ListKnown && !HasVoice(AccentCode))
             {
                 <p class="res-speech-note res-speech-warn">@L.Format("speech.accentMissing", L["speech.accent." + AccentCode])</p>
             }
@@ -76,11 +80,16 @@
 
 @code {
     private sealed record VoiceInfo(string Uri, string Name, string Lang);
+    private sealed record VoiceList(int Total, VoiceInfo[] Voices);
 
     private bool _open;
     private SpeechSettings _s = new();
     private List<VoiceInfo> _voices = [];
     private bool _voicesLoaded;
+    private int _total;
+
+    // 讀得到英文語音清單才能判斷口音有沒有安裝；讀不到（0 個）時不亂說「未安裝」，仍照口音直接念
+    private bool ListKnown => _voicesLoaded && _voices.Count > 0;
 
     private string AccentCode => _s.Accent == "" ? "en-US" : _s.Accent;
 
@@ -107,12 +116,15 @@
         await Store.InitAsync();
         _s = Store.Current.Clone();
         _open = true;
-        if (!_voicesLoaded)
+        // 沒讀到清單時每次打開都再試一次（清單可能晚一點才有）
+        if (!ListKnown)
         {
             try
             {
                 await using var module = await ImportAsync();
-                _voices = (await module.InvokeAsync<VoiceInfo[]>("englishVoices")).ToList();
+                var list = await module.InvokeAsync<VoiceList>("englishVoices");
+                _total = list.Total;
+                _voices = list.Voices.ToList();
             }
             catch (JSException)
             {
