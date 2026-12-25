@@ -8,6 +8,7 @@
 - 遊戲資料目前 42 種機器，其他產線尚未輸入，等使用者提供資料。
 - 冒煙測試有 2 步在 `feature/domain-model` 上就失敗（見已知問題），下次改畫面前先確認。
 - 全站共用一個中英切換（預設英文，`Services/Loc.cs`＋`Domain/Services/UiStrings.cs`）：資源儀表板、資料瀏覽、配方成本、產線規劃（含畫布）、機器關聯圖已翻。沒有 `gameId` 的自訂機器、配方名稱在英文介面仍顯示資料檔的中文。
+- 資源儀表板連上遊戲唸 "Connected"、連上後斷線唸 "Disconnected"（瀏覽器內建語音 `speechSynthesis`，`resourceCharts.js` 的 `speak`）；瀏覽器在頁面被點擊或按鍵前會擋，所以先記著等第一次操作再補念。標題列右上角齒輪（`SpeechPanel`）可調開關、音量、音調、語速、語音並預覽，設定存 `coiplanner.speech`。
 - 下一步：等使用者指定待辦，或貼新機器資料。
 
 ## 待辦
