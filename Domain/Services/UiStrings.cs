@@ -19,6 +19,19 @@ public static class UiStrings
         ["lang.switch"] = ("中文", "English"),
         ["lang.switchTip"] = ("切換為中文 (Switch to Chinese)", "Switch to English (切換為英文)"),
 
+        // 語音提示設定
+        ["speech.title"] = ("Voice alerts", "語音提示"),
+        ["speech.enabled"] = ("Speak when the game connects or disconnects", "連上或斷線時唸出來"),
+        ["speech.volume"] = ("Volume", "音量"),
+        ["speech.pitch"] = ("Pitch", "音調"),
+        ["speech.rate"] = ("Speed", "語速"),
+        ["speech.voice"] = ("Voice", "語音"),
+        ["speech.voiceAuto"] = ("Auto (English)", "自動（英文）"),
+        ["speech.noVoices"] = ("No English voice found on this computer.", "這台電腦找不到英文語音。"),
+        ["speech.previewConnected"] = ("Preview “Connected”", "預覽「Connected」"),
+        ["speech.previewDisconnected"] = ("Preview “Disconnected”", "預覽「Disconnected」"),
+        ["speech.reset"] = ("Reset", "還原預設"),
+
         ["page.title"] = ("Resource Dashboard - CoiPlanner", "資源儀表板 - CoiPlanner"),
         ["page.loading"] = ("Loading data…", "讀取資料中…"),
 
