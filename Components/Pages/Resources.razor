@@ -5,6 +5,7 @@
 @inject ResourceStore Store
 @inject BrowserStorage Storage
 @inject Loc L
+@inject IJSRuntime JS
 @* 資源儀表板（整頁滿版、不捲動）：從 Captain of Industry 內建的本機 Web API（只讀、只送 GET）顯示。
    左：釘選／自選／全部分頁與廢棄物面板；中：產出與消耗、歷史存量折線圖與每月來源、去向堆疊長條（共用時間範圍）；右：工廠摘要與進出口；標題下方：存量警報跑馬燈；最下面：資訊橫條（StatusFooter）。
    資料與輪詢在 ResourceStore，指標在 Domain 的 ResourceMetrics；這個頁面只管版面與選取。 *@
@@ -163,8 +164,40 @@
         _surges = ProductionSurges.Evaluate(_rows, Store.RecentHistory);
     }
 
-    private void OnStoreChanged() => _ = InvokeAsync(() =>
+    // 連上遊戲、或連上後又斷線時，用英文語音提示（一開始就連不上不算斷線；重試期間不重複唸）
+    private ConnectionState _lastState = ConnectionState.Connecting;
+    private bool _everConnected;
+
+    private async Task AnnounceConnectionAsync()
     {
+        var state = Store.State;
+        if (state == _lastState)
+            return;
+        _lastState = state;
+        string? text = null;
+        if (state == ConnectionState.Connected)
+        {
+            _everConnected = true;
+            text = "Connected";
+        }
+        else if (state == ConnectionState.Disconnected && _everConnected)
+            text = "Disconnected";
+        if (text is null)
+            return;
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", $"./js/resourceCharts.js?v={Uri.EscapeDataString(AssetVersion.Current)}");
+            await module.InvokeVoidAsync("speak", text);
+        }
+        catch (JSException)
+        {
+            // 語音只是提示，失敗不影響其他功能
+        }
+    }
+
+    private void OnStoreChanged() => _ = InvokeAsync(async () =>
+    {
+        await AnnounceConnectionAsync();
         Refresh();
         StateHasChanged();
     });
