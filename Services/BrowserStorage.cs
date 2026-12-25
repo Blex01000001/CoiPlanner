@@ -33,6 +33,9 @@ public static class StorageKeys
     /// <summary>資源儀表板：圖表選的時間範圍（<c>HistoryRange</c> 的名稱）。</summary>
     public const string ResourceRange = "coiplanner.resourceRange";
 
+    /// <summary>資源儀表板：語音提示的設定（<c>SpeechSettings</c> 的 JSON：開關、音量、音調、語速、語音）。</summary>
+    public const string Speech = "coiplanner.speech";
+
     /// <summary>介面語言（<c>Language</c> 的名稱：English／Chinese；沒有時是英文）。</summary>
     public const string Language = "coiplanner.language";
 

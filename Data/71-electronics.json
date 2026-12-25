@@ -107,7 +107,7 @@
     },
     {
       "id": "polish_optical_lens",
-      "name": "拋光光學鏡片",
+      "name": "拋光透鏡",
       "inputs": [ { "productId": "sapphire_wafer", "quantity": 2 }, { "productId": "diamond_paste", "quantity": 2 }, { "productId": "ethanol", "quantity": 2 } ],
       "outputs": [ { "productId": "optical_lens", "quantity": 2 } ],
       "cycleSeconds": 60
