@@ -294,14 +294,75 @@ export function utcOffsetMinutes() {
     return -new Date().getTimezoneOffset();
 }
 
-// 用瀏覽器內建的語音合成唸出英文提示（連上、斷線）。沒有語音支援或瀏覽器擋住時靜默略過。
+// 用瀏覽器內建的語音合成唸出英文提示（連上、斷線）。
+// 瀏覽器在頁面載入後還沒被點擊或按鍵前會擋掉語音（重新整理後尤其常見），所以擋掉時先記著，
+// 等第一次點擊或按鍵再補念（只補最新的一句）。沒有語音支援時靜默略過。
+// 語音音量（0～1），想調大小改這裡
+const SPEECH_VOLUME = 0.5;
+let pendingSpeech = null;
+let gestureHooked = false;
+
+function pickVoice() {
+    const voices = window.speechSynthesis.getVoices();
+    return voices.find(v => v.lang === "en-US") ?? voices.find(v => v.lang.startsWith("en")) ?? null;
+}
+
+function deferUntilGesture(text) {
+    pendingSpeech = text;
+    if (gestureHooked)
+        return;
+    gestureHooked = true;
+    const go = () => {
+        for (const ev of ["pointerdown", "keydown"])
+            window.removeEventListener(ev, go, true);
+        gestureHooked = false;
+        const t = pendingSpeech;
+        pendingSpeech = null;
+        if (t)
+            say(t);
+    };
+    for (const ev of ["pointerdown", "keydown"])
+        window.addEventListener(ev, go, true);
+}
+
+function say(text) {
+    const synth = window.speechSynthesis;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US";
+    u.volume = SPEECH_VOLUME;
+    const voice = pickVoice();
+    if (voice)
+        u.voice = voice;
+    u.onerror = e => {
+        if (e.error === "not-allowed")
+            deferUntilGesture(text);
+    };
+    synth.cancel();
+    synth.speak(u);
+}
+
 export function speak(text) {
     try {
         if (!("speechSynthesis" in window))
             return;
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = "en-US";
-        window.speechSynthesis.speak(u);
+        if (navigator.userActivation && !navigator.userActivation.hasBeenActive) {
+            deferUntilGesture(text);
+            return;
+        }
+        // 語音清單常在載入後才準備好；還沒好就等一下（最多 1 秒）再唸
+        if (window.speechSynthesis.getVoices().length === 0) {
+            let done = false;
+            const run = () => {
+                if (done)
+                    return;
+                done = true;
+                say(text);
+            };
+            window.speechSynthesis.addEventListener("voiceschanged", run, { once: true });
+            setTimeout(run, 1000);
+            return;
+        }
+        say(text);
     } catch {
         // 語音只是提示，失敗不影響其他功能
     }
