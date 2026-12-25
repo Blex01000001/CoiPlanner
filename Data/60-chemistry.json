@@ -147,7 +147,7 @@
       "id": "treat_wastewater_filter",
       "name": "處理廢水(濾材)",
       "inputs": [ { "productId": "wastewater", "quantity": 160 }, { "productId": "filter_media", "quantity": 8 }, { "productId": "chlorine", "quantity": 16 } ],
-      "outputs": [ { "productId": "water", "quantity": 120 }, { "productId": "bio_sludge", "quantity": 36 } ],
+      "outputs": [ { "productId": "water", "quantity": 120 }, { "productId": "sludge", "quantity": 36 } ],
       "cycleSeconds": 60
     },
     {

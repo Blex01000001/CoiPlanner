@@ -208,7 +208,7 @@
     },
     {
       "id": "smelt_gold_concentrate",
-      "name": "熔煉金精礦",
+      "name": "熔煉濃縮金礦石",
       "inputs": [ { "productId": "gold_concentrate", "quantity": 18 }, { "productId": "sand", "quantity": 3 } ],
       "outputs": [ { "productId": "gold", "quantity": 9 }, { "productId": "exhaust", "quantity": 12 } ],
       "cycleSeconds": 60

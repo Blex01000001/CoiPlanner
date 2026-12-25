@@ -23,7 +23,7 @@
     },
     {
       "id": "boil_steam_biomass",
-      "name": "燃生物質產生蒸汽",
+      "name": "燃生質能產生蒸汽",
       "inputs": [ { "productId": "water", "quantity": 48 }, { "productId": "biomass", "quantity": 72 } ],
       "outputs": [ { "productId": "steam_high", "quantity": 48 }, { "productId": "exhaust", "quantity": 36 } ],
       "cycleSeconds": 60
