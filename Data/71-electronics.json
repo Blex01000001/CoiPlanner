@@ -10,6 +10,7 @@
     {
       "id": "process_wafer_1a",
       "name": "晶圓製程(階段 1A)",
+      "nameEn": "Wafer process (stage 1A)",
       "inputs": [ { "productId": "silicon_wafer", "quantity": 6 }, { "productId": "acid", "quantity": 2 }, { "productId": "water", "quantity": 2 } ],
       "outputs": [ { "productId": "wafer_1a", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -17,6 +18,7 @@
     {
       "id": "process_wafer_1b",
       "name": "晶圓製程(階段 1B)",
+      "nameEn": "Wafer process (stage 1B)",
       "inputs": [ { "productId": "wafer_1a", "quantity": 6 }, { "productId": "copper_plate", "quantity": 2 }, { "productId": "plastic_pellets", "quantity": 2 } ],
       "outputs": [ { "productId": "wafer_1b", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -24,6 +26,7 @@
     {
       "id": "process_wafer_1c",
       "name": "晶圓製程(階段 1C)",
+      "nameEn": "Wafer process (stage 1C)",
       "inputs": [ { "productId": "wafer_1b", "quantity": 6 }, { "productId": "gold", "quantity": 2 } ],
       "outputs": [ { "productId": "wafer_1c", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -31,6 +34,7 @@
     {
       "id": "process_wafer_2a",
       "name": "晶圓製程(階段 2A)",
+      "nameEn": "Wafer process (stage 2A)",
       "inputs": [ { "productId": "wafer_1c", "quantity": 6 }, { "productId": "acid", "quantity": 2 }, { "productId": "water", "quantity": 2 } ],
       "outputs": [ { "productId": "wafer_2a", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -38,6 +42,7 @@
     {
       "id": "process_wafer_2b",
       "name": "晶圓製程(階段 2B)",
+      "nameEn": "Wafer process (stage 2B)",
       "inputs": [ { "productId": "wafer_2a", "quantity": 6 }, { "productId": "copper_plate", "quantity": 2 }, { "productId": "plastic_pellets", "quantity": 2 } ],
       "outputs": [ { "productId": "wafer_2b", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -45,6 +50,7 @@
     {
       "id": "process_wafer_2c",
       "name": "晶圓製程(階段 2C)",
+      "nameEn": "Wafer process (stage 2C)",
       "inputs": [ { "productId": "wafer_2b", "quantity": 6 }, { "productId": "gold", "quantity": 2 } ],
       "outputs": [ { "productId": "wafer_2c", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -52,6 +58,7 @@
     {
       "id": "process_wafer_3a",
       "name": "晶圓製程(階段 3A)",
+      "nameEn": "Wafer process (stage 3A)",
       "inputs": [ { "productId": "wafer_2c", "quantity": 6 }, { "productId": "acid", "quantity": 2 }, { "productId": "water", "quantity": 2 } ],
       "outputs": [ { "productId": "wafer_3a", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -59,6 +66,7 @@
     {
       "id": "process_wafer_3b",
       "name": "晶圓製程(階段 3B)",
+      "nameEn": "Wafer process (stage 3B)",
       "inputs": [ { "productId": "wafer_3a", "quantity": 6 }, { "productId": "copper_plate", "quantity": 2 }, { "productId": "plastic_pellets", "quantity": 2 } ],
       "outputs": [ { "productId": "wafer_3b", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -66,6 +74,7 @@
     {
       "id": "process_wafer_3c",
       "name": "晶圓製程(階段 3C)",
+      "nameEn": "Wafer process (stage 3C)",
       "inputs": [ { "productId": "wafer_3b", "quantity": 6 }, { "productId": "gold", "quantity": 2 } ],
       "outputs": [ { "productId": "wafer_3c", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -73,6 +82,7 @@
     {
       "id": "process_wafer_4a",
       "name": "晶圓製程(階段 4A)",
+      "nameEn": "Wafer process (stage 4A)",
       "inputs": [ { "productId": "wafer_3c", "quantity": 6 }, { "productId": "acid", "quantity": 2 }, { "productId": "water", "quantity": 2 } ],
       "outputs": [ { "productId": "wafer_4a", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -80,6 +90,7 @@
     {
       "id": "process_wafer_4b",
       "name": "晶圓製程(階段 4B)",
+      "nameEn": "Wafer process (stage 4B)",
       "inputs": [ { "productId": "wafer_4a", "quantity": 6 }, { "productId": "copper_plate", "quantity": 2 }, { "productId": "plastic_pellets", "quantity": 2 } ],
       "outputs": [ { "productId": "wafer_4b", "quantity": 6 } ],
       "cycleSeconds": 60
@@ -87,6 +98,7 @@
     {
       "id": "make_microchip",
       "name": "製造微晶片",
+      "nameEn": "Make microchips",
       "inputs": [ { "productId": "wafer_4b", "quantity": 6 }, { "productId": "gold", "quantity": 2 } ],
       "outputs": [ { "productId": "microchip", "quantity": 12 } ],
       "cycleSeconds": 60
@@ -94,6 +106,7 @@
     {
       "id": "crystallize_silicon_wafer",
       "name": "結晶矽晶圓",
+      "nameEn": "Crystallize silicon wafer",
       "inputs": [ { "productId": "polysilicon", "quantity": 24 }, { "productId": "water", "quantity": 4 } ],
       "outputs": [ { "productId": "silicon_wafer", "quantity": 12 } ],
       "cycleSeconds": 60
@@ -101,6 +114,7 @@
     {
       "id": "crystallize_sapphire_wafer",
       "name": "結晶藍寶石晶圓",
+      "nameEn": "Crystallize sapphire wafer",
       "inputs": [ { "productId": "alumina", "quantity": 8 } ],
       "outputs": [ { "productId": "sapphire_wafer", "quantity": 8 } ],
       "cycleSeconds": 60
@@ -108,6 +122,7 @@
     {
       "id": "polish_optical_lens",
       "name": "拋光透鏡",
+      "nameEn": "Polish lens",
       "inputs": [ { "productId": "sapphire_wafer", "quantity": 2 }, { "productId": "diamond_paste", "quantity": 2 }, { "productId": "ethanol", "quantity": 2 } ],
       "outputs": [ { "productId": "optical_lens", "quantity": 2 } ],
       "cycleSeconds": 60

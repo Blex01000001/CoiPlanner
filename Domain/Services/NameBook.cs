@@ -16,7 +16,7 @@ public sealed class NameBook
 
     public NameBook(GameNames english, GameNames chinese)
     {
-        _en = english;
+        _en = english.NormalizedEnglish();   // 顯示用統一寫法；下面的反查仍用遊戲原本的寫法
         _zh = chinese;
         _machineIds = Reverse(english.Machines, chinese.Machines);
         _recipeIds = Reverse(english.Recipes, chinese.Recipes);

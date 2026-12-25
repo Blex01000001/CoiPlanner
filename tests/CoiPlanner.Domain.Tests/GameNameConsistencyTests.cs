@@ -24,6 +24,29 @@ public class GameNameConsistencyTests
     }
 
     [Fact]
+    public void Recipes_AllHaveUniqueEnglishNames_WithoutCjk()
+    {
+        // 配方是自訂的（遊戲配方名稱是「輸入 → 輸出」句式），英文介面靠 nameEn
+        foreach (var r in Data.Recipes)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(r.NameEn), $"配方 {r.Id} 缺 nameEn");
+            Assert.DoesNotMatch(@"[\u3000-\u9fff\uff00-\uffef]", r.NameEn!);
+        }
+        var names = Data.Recipes.Select(r => r.NameEn).ToList();
+        Assert.Equal(names.Count, names.Distinct().Count());
+    }
+
+    [Fact]
+    public void CustomMachineEnglishNames_AreEnglish_AndOnlyForMachinesWithoutGameId()
+    {
+        foreach (var m in Data.Machines.Where(m => m.NameEn is not null))
+        {
+            Assert.Null(m.GameId);   // 有 gameId 的機器英文名稱來自對照表
+            Assert.DoesNotMatch(@"[\u3000-\u9fff\uff00-\uffef]", m.NameEn!);
+        }
+    }
+
+    [Fact]
     public void GameIds_AreUnique()
     {
         var products = Data.Products.Where(p => p.GameId is not null).Select(p => p.GameId).ToList();
@@ -53,5 +76,44 @@ public class GameNameConsistencyTests
         using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Resources/names.zh.json")));
         var dup = doc.RootElement.GetProperty("products").EnumerateObject().GroupBy(p => p.Value.GetString()).Where(g => g.Count() > 1).Select(g => g.Key);
         Assert.Empty(dup);
+    }
+}
+
+public class EnglishNamesTests
+{
+    private static readonly GameNames En = GameNames.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Resources/names.en.json"))).NormalizedEnglish();
+
+    [Theory]
+    [InlineData("Construction Parts II", "Construction parts II")]
+    [InlineData("Maintenance II depot", "Maintenance depot II")]
+    [InlineData("Microchips stage 1 a", "Microchips stage 1a")]
+    [InlineData("Rotary Kiln (gas)", "Rotary kiln (gas)")]
+    [InlineData("Concrete Mixer III", "Concrete mixer III")]
+    [InlineData("PCB", "PCB")]
+    [InlineData("MOX rod", "MOX rod")]
+    [InlineData("Distillation (stage II)", "Distillation (stage II)")]
+    public void Normalize_UsesSentenceCaseAndTrailingNumerals(string raw, string expected) =>
+        Assert.Equal(expected, EnglishNames.Normalize(raw));
+
+    [Fact]
+    public void NormalizedEnglishMap_IsConsistent()
+    {
+        var all = new List<string>();
+        foreach (var id in new[] { "Product_ConstructionParts", "Product_LabEquipment4", "Product_MicrochipsStage1A" })
+            all.Add(En.Product(id)!);
+        Assert.Equal(["Construction parts", "Lab equipment IV", "Microchips stage 1a"], all);
+        Assert.Equal("Maintenance depot II", En.Machine("MaintenanceDepotT2"));
+        // 配方名稱裡嵌的物品名稱跟著換
+        Assert.Equal("Construction parts + Electronics → Construction parts II", En.Recipe("Cp2Assembly"));
+        // 不再有 Title Case（第二個單字以後大寫開頭，縮寫與羅馬數字除外）
+        foreach (var name in En.Machines.Values.Concat(new[] { En.Product("Product_VehicleParts3")! }))
+            Assert.DoesNotMatch(@"^\S+ [A-Z][a-z]+", name);
+    }
+
+    [Fact]
+    public void NormalizedEnglishMap_NamesAreUnique()
+    {
+        var machines = En.Machines.Values.ToList();
+        Assert.Equal(machines.Count, machines.Distinct().Count());
     }
 }

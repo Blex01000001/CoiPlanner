@@ -13,6 +13,7 @@
     {
       "id": "pump_water",
       "name": "抽水",
+      "nameEn": "Pump water",
       "inputs": [],
       "outputs": [ { "productId": "water", "quantity": 60 } ],
       "cycleSeconds": 60
@@ -20,6 +21,7 @@
     {
       "id": "pump_seawater",
       "name": "抽海水",
+      "nameEn": "Pump seawater",
       "inputs": [],
       "outputs": [ { "productId": "seawater", "quantity": 108 } ],
       "cycleSeconds": 60
@@ -27,6 +29,7 @@
     {
       "id": "mine_coal",
       "name": "採煤",
+      "nameEn": "Mine coal",
       "inputs": [],
       "outputs": [ { "productId": "coal", "quantity": 30 } ],
       "cycleSeconds": 60
@@ -34,6 +37,7 @@
     {
       "id": "mine_iron_ore",
       "name": "採鐵礦",
+      "nameEn": "Mine iron ore",
       "inputs": [],
       "outputs": [ { "productId": "iron_ore", "quantity": 30 } ],
       "cycleSeconds": 60
@@ -41,6 +45,7 @@
     {
       "id": "mine_lime",
       "name": "採石灰石",
+      "nameEn": "Mine limestone",
       "inputs": [],
       "outputs": [ { "productId": "lime", "quantity": 60 } ],
       "cycleSeconds": 60
@@ -48,6 +53,7 @@
     {
       "id": "pump_crude_oil",
       "name": "抽原油",
+      "nameEn": "Pump crude oil",
       "inputs": [],
       "outputs": [ { "productId": "crude_oil", "quantity": 60 } ],
       "cycleSeconds": 60

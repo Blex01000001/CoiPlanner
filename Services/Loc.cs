@@ -10,8 +10,12 @@ public enum Language { English, Chinese }
 /// 預設英文，選擇存在瀏覽器（<see cref="StorageKeys.Language"/>）；字串表在 <see cref="UiStrings"/>。
 /// 物品、機器、配方名稱：依介面語言查對照表（<see cref="NameBook"/>，id → 名稱），查不到就用遊戲給的名稱。
 /// </summary>
-public sealed class Loc(BrowserStorage storage, NameBook names)
+public sealed class Loc(BrowserStorage storage, NameBook names, CoiPlanner.Domain.Models.GameData data)
 {
+    // 自訂（沒有遊戲名稱）的機器與配方：資料檔的中文名稱 → nameEn；英文介面用
+    private readonly Dictionary<string, string> _customMachines = data.Machines.Where(m => m.NameEn is not null).ToDictionary(m => m.Name, m => m.NameEn!);
+    private readonly Dictionary<string, string> _customRecipes = data.Recipes.Where(r => r.NameEn is not null).ToDictionary(r => r.Name, r => r.NameEn!);
+
     public Language Language { get; private set; } = Language.English;
 
     /// <summary>語言變了；頁面收到後重畫。</summary>
@@ -86,10 +90,12 @@ public sealed class Loc(BrowserStorage storage, NameBook names)
         UiStrings.All.Keys.Where(k => k.StartsWith(prefix)).ToDictionary(k => k[prefix.Length..], Get);
 
     /// <summary>機器名稱（遊戲當時語言的名稱）換成介面語言；對照表沒有就原樣。</summary>
-    public string MachineName(string name) => names.Machine(name, IsChinese);
+    public string MachineName(string name) =>
+        !IsChinese && _customMachines.TryGetValue(name, out var en) ? en : names.Machine(name, IsChinese);
 
     /// <summary>配方名稱（遊戲當時語言的名稱）換成介面語言；對照表沒有就原樣。</summary>
-    public string RecipeName(string name) => names.Recipe(name, IsChinese);
+    public string RecipeName(string name) =>
+        !IsChinese && _customRecipes.TryGetValue(name, out var en) ? en : names.Recipe(name, IsChinese);
 
     /// <summary>
     /// 搜尋用：名稱含 <paramref name="query"/> 就算符合，不分大小寫；顯示的名稱和遊戲給的名稱都可以搜
