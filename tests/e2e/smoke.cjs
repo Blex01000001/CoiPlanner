@@ -48,8 +48,13 @@ async function main() {
             }
         });
 
-        await step("起始頁是產線規劃；左側按鈕可切換到資料瀏覽再回來", async () => {
+        await step("起始頁（/）是資源儀表板；/planner 是產線規劃，左側按鈕可切換到資料瀏覽", async () => {
+            await mockGameApi(page);
             await page.goto(BASE);
+            await page.waitForSelector(".res-nav-btn, .res-page, [class*='res-']");
+            assert((await page.title()).includes("資源儀表板") || (await page.title()).includes("Resource"), "根網址應顯示資源儀表板");
+            assert((await page.locator(".app-nav").count()) === 0, "儀表板不顯示左側按鈕欄");
+            await page.goto(`${BASE}/planner`);
             await page.waitForSelector(".planner canvas");
             await page.click('.app-nav [aria-label="資料瀏覽"]');
             await page.waitForSelector(".mud-tab");
@@ -109,7 +114,7 @@ async function main() {
 
         await step("機器關聯圖：一開始是空的；同一種機器可重複加入並各自選配方；一台只選一個配方；從物品的輸出點（或輸入點反向）拖到另一台來連線，編號用 #N；點機器或連線按 Delete 刪除，連線上標物品；刪除、重新整理後仍記得", async () => {
             await page.evaluate(() => localStorage.removeItem("coiplanner.graphPlan"));
-            await page.goto(`${BASE}/`);
+            await page.goto(`${BASE}/planner`);
             await page.click('.app-nav [aria-label="機器關聯圖"]');
             await page.waitForSelector('canvas.graph-canvas[data-ready="1"]');
             assertEqual(new URL(page.url()).pathname, "/graph", "機器關聯圖的網址");
@@ -633,7 +638,7 @@ async function main() {
         await step("資源儀表板：介面語言預設英文，標題列最右邊的按鈕切換中文／英文並記在瀏覽器，圖表也跟著換", async () => {
             await mockGameApi(page);
             await page.evaluate(() => localStorage.removeItem("coiplanner.language"));
-            await page.goto(BASE);   // 重新載入：語言服務重新從瀏覽器讀取（沒有存 → 預設英文）
+            await page.goto(`${BASE}/planner`);   // 重新載入：語言服務重新從瀏覽器讀取（沒有存 → 預設英文）
             await page.waitForSelector(".planner canvas");
             await page.click('.app-nav [aria-label="Resource dashboard"]');
             const root = page.locator(".res-page");

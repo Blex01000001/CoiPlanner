@@ -10,7 +10,7 @@
     {
         <div class="res-nav-backdrop" @onclick="() => _open = false"></div>
         <nav class="res-nav-menu" aria-label="@L["nav.menu"]">
-            <a class="res-nav-item" href="@Navigation.BaseUri">@L["nav.planner"]</a>
+            <a class="res-nav-item" href="@($"{Navigation.BaseUri}planner")">@L["nav.planner"]</a>
             <a class="res-nav-item" href="@($"{Navigation.BaseUri}data")">@L["nav.data"]</a>
             <a class="res-nav-item" href="@($"{Navigation.BaseUri}cost")">@L["nav.cost"]</a>
             <a class="res-nav-item" href="@($"{Navigation.BaseUri}graph")">@L["nav.graph"]</a>
