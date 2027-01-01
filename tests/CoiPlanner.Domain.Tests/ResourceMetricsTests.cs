@@ -436,6 +436,30 @@ public class ResourceMetricsTests
         Assert.Equal(["B", "A"], alerts.Select(x => x.Row.Id));
     }
 
+    [Fact]
+    public void StockAlerts_NewlyCritical_ReportsOnlyOnEntry()
+    {
+        var a = new GameProduct("A", "甲", "countable", true);
+        var b = new GameProduct("B", "乙", "countable", true);
+        ResourceRow Row(GameProduct p, double quantity) => ResourceMetrics.Build(p, Stats([0, 0, 0, 0, 0], [0, 0, 0, 0, 0], quantity: quantity), null);
+        var history = new HistoryResponse("1-1-1", 1, "month", "1-1-1", new()
+        {
+            ["A"] = new() { ["produced"] = [0, 0, 0, 0], ["consumed"] = [10, 10, 10, 1], ["quantity"] = [100, 90, 80, 20] },   // 2 個月：危急
+            ["B"] = new() { ["produced"] = [0, 0, 0, 0], ["consumed"] = [10, 10, 10, 1], ["quantity"] = [100, 90, 80, 70] },   // 7 個月：警告
+        }, []);
+        var previous = new HashSet<string>();
+
+        var first = StockAlerts.NewlyCritical(StockAlerts.Evaluate([Row(a, 20), Row(b, 70)], history), previous);
+        var again = StockAlerts.NewlyCritical(StockAlerts.Evaluate([Row(a, 20), Row(b, 70)], history), previous);
+        var cleared = StockAlerts.NewlyCritical([], previous);
+        var reentered = StockAlerts.NewlyCritical(StockAlerts.Evaluate([Row(a, 20)], history), previous);
+
+        Assert.Equal(["A"], first.Select(x => x.Row.Id));
+        Assert.Empty(again);
+        Assert.Empty(cleared);
+        Assert.Equal(["A"], reentered.Select(x => x.Row.Id));
+    }
+
     // 突增用的月史：produced 是「前 3 個完整月、上月、進行中的本月」
     private static HistoryResponse SurgeHistory(params double[] produced) =>
         new("1-1-16", 1, "month", "1-1-16", new() { [Iron.Id] = new() { ["produced"] = produced } }, []);

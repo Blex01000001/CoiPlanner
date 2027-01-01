@@ -21,7 +21,7 @@ public static class UiStrings
 
         // 語音提示設定
         ["speech.title"] = ("Voice alerts", "語音提示"),
-        ["speech.enabled"] = ("Speak when the game connects or disconnects", "連上或斷線時唸出來"),
+        ["speech.enabled"] = ("Speak on connect, disconnect and critical stock", "連上、斷線或存量危急時唸出來"),
         ["speech.volume"] = ("Volume", "音量"),
         ["speech.pitch"] = ("Pitch", "音調"),
         ["speech.rate"] = ("Speed", "語速"),

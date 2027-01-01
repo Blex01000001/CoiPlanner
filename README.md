@@ -6,11 +6,11 @@ It has five pages. The headline feature is the **Resource Dashboard**, a live, r
 
 | Page | Route | What it does |
 |---|---|---|
-| Production planner | `/` (`/planner`) | ComfyUI-style node editor with a step-by-step simulation |
+| Production planner | `/planner` | ComfyUI-style node editor with a step-by-step simulation |
 | Data browser | `/data` | Products, recipes, machines and transports |
 | Recipe cost | `/cost` | Compare every recipe that produces an item, expanded down to raw materials |
 | Machine relation graph | `/graph` | Free-form graph of machines and warehouses |
-| **Resource dashboard** | `/resources` | Live dashboard fed by the game's built-in local Web API |
+| **Resource dashboard** | `/` (`/resources`) | Live dashboard fed by the game's built-in local Web API |
 
 ---
 
@@ -113,7 +113,7 @@ The game API only exposes this month, last month, this year, last year and lifet
 
 ## Other pages
 
-- **Production planner** (`/`): place machines and resource sources on a canvas, wire them up, pick a transport tier per connection, and run a step-by-step simulation showing real flow, utilization, status (green running, yellow throttled, red stalled or invalid, blue starting) and a material balance panel. Plans autosave to the browser and can be exported or imported as JSON.
+- **Production planner** (`/planner`): place machines and resource sources on a canvas, wire them up, pick a transport tier per connection, and run a step-by-step simulation showing real flow, utilization, status (green running, yellow throttled, red stalled or invalid, blue starting) and a material balance panel. Plans autosave to the browser and can be exported or imported as JSON.
 - **Data browser** (`/data`): browse products, recipes, machines and transports.
 - **Recipe cost** (`/cost`): pick an item and compare every recipe that makes it, expanded to raw materials, with weighted input cost, by-products, and the power, workers and maintenance needed to sustain 1 unit per minute.
 - **Machine relation graph** (`/graph`): add machines (several of the same kind, one recipe each) and single-item warehouses as rounded cards, then draw links between item ports. Saved in the browser and independent from planning and simulation.

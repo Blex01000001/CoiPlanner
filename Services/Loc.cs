@@ -62,6 +62,9 @@ public sealed class Loc(BrowserStorage storage, NameBook names, CoiPlanner.Domai
     /// 物品顯示名稱：用目前介面語言的對照表（遊戲現在是別的語言也一樣）；對照表沒有這個 id（新版遊戲才有的物品）時，
     /// 用遊戲 API 給的名稱（<paramref name="gameName"/>）。
     /// </summary>
+    /// <summary>英文名稱（語音固定用英文，不管介面語言）。</summary>
+    public string EnglishItemName(string productId, string gameName) => names.Product(productId, false) ?? gameName;
+
     public string ItemName(string productId, string gameName) => names.Product(productId, IsChinese) ?? gameName;
 
     /// <summary>資料檔（Data/*.json）的物品名稱換成介面語言：有 <c>gameId</c> 的查對照表，沒有（自訂項目）或查不到就用資料檔的名稱。</summary>
