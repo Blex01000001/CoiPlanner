@@ -156,11 +156,12 @@ function create(el) {
                 ...b,
                 tooltip: { ...b.tooltip, confine: true, formatter: p => p.value ? data.names[p.value[1]] + "<br/>" + data.labels[p.value[0]] + "：<b>" + Number(p.value[3]).toLocaleString(undefined, { maximumFractionDigits: 1 }) + "</b>" : "" },
                 grid: { left: 150, right: 10, top: 22, bottom: 4 },
-                xAxis: { type: "category", data: data.labels, position: "top", ...categoryAxis, axisLabel: { color: text, fontSize: 10, interval: 0 }, axisTick: { show: false } },
+                // 欄很多（十年＝120 個月）：只在每年 1 月標年份
+                xAxis: { type: "category", data: data.labels, position: "top", ...categoryAxis, axisLabel: { color: text, fontSize: 10, interval: (i, v) => String(v).endsWith("-1"), formatter: v => String(v).split("-")[0] }, axisTick: { show: false } },
                 yAxis: { type: "category", data: data.names, inverse: true, triggerEvent: true, ...categoryAxis, axisLabel: { color: text, fontSize: 10, interval: 0 }, axisTick: { show: false } },
                 visualMap: { show: false, min: -1, max: 1, dimension: 2, inRange: { color: ["#ef4444", "#1b2638", "#22c55e"] } },
                 graphic: data.ids.length === 0 ? { type: "text", left: "center", top: "middle", style: { text: data.noData, fill: text, fontSize: 13 } } : [],
-                series: [{ type: "heatmap", data: data.cells, itemStyle: { borderColor: "#04070c", borderWidth: 1 }, emphasis: { itemStyle: { borderColor: "#fff" } } }],
+                series: [{ type: "heatmap", data: data.cells, itemStyle: { borderColor: "#04070c", borderWidth: data.labels.length > 60 ? 0 : 1 }, emphasis: { itemStyle: { borderColor: "#fff" } } }],
             }, true);
             chart.off("click");
             chart.on("click", p => {

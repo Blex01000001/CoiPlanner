@@ -8,11 +8,7 @@
    資源很多時在面板裡上下捲動（整頁不捲）；點格子或列名就選取該資源，上面的圖表跟著切換。
    資料是全部產品的月史（ResourceStore.GetHeatmapHistoryAsync），切到這個分頁才抓。 *@
 <div class="res-heat-kinds">
-    @foreach (var (kind, key) in Kinds)
-    {
-        var k = kind;
-        <button type="button" class="@("res-range-btn" + (k == _kind ? " res-range-on" : ""))" @onclick="() => SetKind(k)">@L[key]</button>
-    }
+    <span class="res-heat-note">@L["heat.range"]</span>
     <span class="res-help" tabindex="0" role="note" aria-label="@HelpText" data-tip="@HelpText">?</span>
 </div>
 @if (_error is not null)
@@ -24,13 +20,11 @@
 </div>
 
 @code {
-    private static readonly (HeatmapKind Kind, string Key)[] Kinds =
-        [(HeatmapKind.Net, "heat.net"), (HeatmapKind.StockLevel, "heat.stock"), (HeatmapKind.Waste, "heat.waste")];
-
     private static readonly string ScriptVersion = AssetVersion.Current;
 
     [Parameter, EditorRequired] public IReadOnlyList<ResourceRow> Rows { get; set; } = [];
     [Parameter, EditorRequired] public ResourceStore Store { get; set; } = null!;
+    [Parameter] public HeatmapKind Kind { get; set; } = HeatmapKind.Net;
     [Parameter] public int? Limit { get; set; }
     [Parameter] public bool Active { get; set; }
     [Parameter] public EventCallback<string> OnSelect { get; set; }
@@ -39,7 +33,7 @@
     private IJSObjectReference? _module;
     private IJSObjectReference? _chart;
     private DotNetObjectReference<HeatmapPanel>? _self;
-    private HeatmapKind _kind = HeatmapKind.Net;
+    private HeatmapKind _kind = HeatmapKind.Net;   // 畫在圖上的種類；Kind 參數變了才重算
     private HeatmapData? _data;
     private HistoryResponse? _history;
     private string? _loadedKey;
@@ -67,10 +61,11 @@
     protected override async Task OnParametersSetAsync()
     {
         // 清單分頁（釘選／自選／全部）換了，範圍跟著換，要重算
-        var scope = string.Join(',', Rows.Select(r => r.Id)) + "|" + Limit;
+        var scope = string.Join(',', Rows.Select(r => r.Id)) + "|" + Limit + "|" + Kind;
         if (scope != _scope)
         {
             _scope = scope;
+            _kind = Kind;
             if (_history is not null)
                 Rebuild();
         }
@@ -107,14 +102,9 @@
 
     private void Rebuild()
     {
+        _kind = Kind;
         _data = Heatmaps.Build(_kind, Rows, _history, Limit);
         _dirty = true;
-    }
-
-    private void SetKind(HeatmapKind kind)
-    {
-        _kind = kind;
-        Rebuild();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

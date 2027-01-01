@@ -18,7 +18,7 @@ public sealed record HeatmapData(List<string> Labels, List<HeatmapRow> Rows);
 /// </summary>
 public static class Heatmaps
 {
-    public const int Months = 12;
+    public const int Months = 120;   // 十年；整段塞進面板寬度，不橫向捲動
     public const string Series = "produced,consumed,quantity";
 
     public static HeatmapData Build(HeatmapKind kind, IEnumerable<ResourceRow> rows, HistoryResponse? history, int? limit = null)
