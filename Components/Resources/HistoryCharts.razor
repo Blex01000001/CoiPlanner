@@ -43,11 +43,14 @@
    遊戲 API 沒有每個月的機器明細，所以瀏覽器每個遊戲月記一次（見 SourceSnapshotStore）；沒有記錄的月份退回分類。 *@
 <section class="res-panel res-chart-panel res-bottom-panel">
     <div class="res-tabs" role="tablist">
-        <button type="button" role="tab" class="@("res-tab" + (!_heatTab ? " res-tab-on" : ""))" aria-selected="@(!_heatTab)" @onclick="() => _heatTab = false">@L["hist.tabFlows"]</button>
-        <button type="button" role="tab" class="@("res-tab" + (_heatTab ? " res-tab-on" : ""))" aria-selected="@_heatTab" @onclick="() => _heatTab = true">@L["hist.tabHeat"]</button>
+        @foreach (var (tab, key) in BottomTabs)
+        {
+            var t = tab;
+            <button type="button" role="tab" class="@("res-tab" + (t == _bottomTab ? " res-tab-on" : ""))" aria-selected="@(t == _bottomTab)" @onclick="() => _bottomTab = t">@L[key]</button>
+        }
     </div>
     @* 分頁用 CSS 隱藏而不是不渲染：圖表一直存在，切回來不用重畫 *@
-    <div class="@("res-bottom-body" + (_heatTab ? " d-none" : ""))">
+    <div class="@("res-bottom-body" + (IsHeat ? " d-none" : ""))">
         @* 每月來源與去向：每個月一根堆疊長條，依「哪台機器跑哪個配方」堆疊（進口、出口、燃料也各一段）。
            遊戲 API 沒有每個月的機器明細，所以瀏覽器每個遊戲月記一次（見 SourceSnapshotStore）；沒有記錄的月份退回分類。 *@
         <div class="res-bottom-sub">
@@ -59,8 +62,8 @@
             <div class="res-chart" @ref="_sinksEl"></div>
         </div>
     </div>
-    <div class="@("res-bottom-body" + (_heatTab ? "" : " d-none"))">
-        <HeatmapPanel Rows="Rows" Limit="HeatLimit" Store="Store" Active="_heatTab" OnSelect="OnSelect" />
+    <div class="@("res-bottom-body" + (IsHeat ? "" : " d-none"))">
+        <HeatmapPanel Rows="Rows" Limit="HeatLimit" Store="Store" Active="IsHeat" Kind="HeatKind" OnSelect="OnSelect" />
     </div>
 </section>
 
@@ -71,7 +74,13 @@
     [Parameter] public EventCallback<string> OnSelect { get; set; }
     [Parameter] public int? HeatLimit { get; set; }
 
-    private bool _heatTab;   // 下方分頁：false＝來源與去向，true＝熱力圖
+    // 下方分頁：來源與去向，以及三種熱力圖（各一個分頁，共用同一個圖）
+    private enum BottomTab { Flows, Net, Stock, Waste }
+    private static readonly (BottomTab Tab, string Key)[] BottomTabs =
+        [(BottomTab.Flows, "hist.tabFlows"), (BottomTab.Net, "heat.net"), (BottomTab.Stock, "heat.stock"), (BottomTab.Waste, "heat.waste")];
+    private BottomTab _bottomTab = BottomTab.Flows;
+    private bool IsHeat => _bottomTab != BottomTab.Flows;
+    private HeatmapKind HeatKind => _bottomTab switch { BottomTab.Stock => HeatmapKind.StockLevel, BottomTab.Waste => HeatmapKind.Waste, _ => HeatmapKind.Net };
 
     private ElementReference _flowsEl;
     private ElementReference _stockEl;

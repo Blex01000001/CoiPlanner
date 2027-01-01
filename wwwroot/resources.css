@@ -1367,6 +1367,7 @@
 .res-heat-scroll {
     flex: 1;
     min-height: 0;
+    overflow-x: hidden;   /* 十年整段塞進寬度，不橫向捲動 */
     overflow-y: auto;
 }
 
@@ -1398,4 +1399,9 @@
 
 .res-bottom-sub .res-chart {
     min-height: 40px;
+}
+
+.res-heat-note {
+    font-size: 0.7rem;
+    color: var(--res-dim);
 }
