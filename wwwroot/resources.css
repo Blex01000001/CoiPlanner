@@ -1339,3 +1339,63 @@
 .res-speech-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .res-speech-actions button { padding: 3px 10px; border: 1px solid var(--res-border); border-radius: 6px; background: transparent; color: #cfe3ff; font: inherit; cursor: pointer; }
 .res-speech-actions button:hover { color: #cfe3ff; border-color: #38bdf8; }
+
+/* 中欄下方的分頁面板：來源與去向 ｜ 熱力圖 */
+.res-bottom-panel {
+    flex: 2;
+    min-height: 0;
+}
+
+.res-bottom-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.res-bottom-body.d-none {
+    display: none;
+}
+
+.res-bottom-sub {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.res-heat-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.res-heat-scroll .res-heat-chart {
+    min-height: 100%;
+}
+
+.res-heat-kinds {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-bottom: 4px;
+}
+
+.res-heat-kinds .res-help {
+    margin-left: 6px;
+}
+
+/* 下方分頁面板放不下時在自己裡面收縮，不要撐高整頁；標題只留一行 */
+.res-bottom-panel {
+    overflow: hidden;
+}
+
+.res-bottom-sub .res-panel-title {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.res-bottom-sub .res-chart {
+    min-height: 40px;
+}

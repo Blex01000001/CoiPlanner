@@ -524,6 +524,15 @@ async function main() {
             assert((await page.locator(".res-waste-row").count()) > 0, "左下要有廢棄物面板");
             assert(!(await page.locator(".res-list-head").innerText()).includes("可撐"), "釘選清單沒有「可撐」欄");
             assert((await root.locator(".res-brand").innerText()).includes("RESOURCE DASHBOARD"), "左上標題是英文");
+            // 中欄下方是分頁：來源與去向（預設）｜熱力圖（淨增減、庫存水位、廢棄物）
+            assertEqual(await page.locator(".res-bottom-panel .res-tab").count(), 2, "中欄下方有兩個分頁");
+            assert(await page.locator(".res-bottom-panel .res-bottom-body").first().isVisible(), "預設顯示來源與去向");
+            await page.click('.res-bottom-panel .res-tab:has-text("熱力圖")');
+            await page.waitForFunction(() => { const c = document.querySelector(".res-heat-chart"); const i = c && echarts.getInstanceByDom(c); return i && i.getOption().series?.[0]?.type === "heatmap"; });
+            assertEqual(await page.locator(".res-heat-kinds .res-range-btn").count(), 3, "熱力圖有淨增減、庫存水位、廢棄物三個切換鈕");
+            await page.click('.res-heat-kinds .res-range-btn:has-text("廢棄物")');
+            await page.click('.res-bottom-panel .res-tab:has-text("來源與去向")');
+            assert(await page.locator(".res-bottom-panel .res-bottom-body").first().isVisible(), "切回來源與去向");
             const scrolls = await root.evaluate(e => e.scrollHeight > e.clientHeight + 1);
             assert(!scrolls, "儀表板應該是一整頁、不可捲動");
 
