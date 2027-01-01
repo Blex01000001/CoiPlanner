@@ -587,6 +587,12 @@ async function main() {
             await page.click(".res-remove");
             assertEqual(await page.locator(".res-item").count(), 0, "移除後自選是空的");
 
+            // 食物分頁：固定清單，欄位一樣
+            await page.click(".res-tab-food");
+            await page.waitForSelector(".res-item");
+            assertEqual(await headers(), ["名稱", "存量", "淨產量", "容量"], "食物分頁的欄位也一樣");
+            assert((await page.locator(".res-item").count()) >= 5, "食物分頁要有食物");
+
             await page.click(".res-tab-all");
             await page.waitForSelector(".res-item");
             assertEqual(await headers(), ["名稱", "存量", "淨產量", "容量"], "全部分頁的欄位要和釘選一樣");

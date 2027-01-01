@@ -36,6 +36,7 @@
                     <div class="res-tabs" role="tablist">
                         <button type="button" role="tab" class="@("res-tab" + (_tab == ListTab.Pinned ? " res-tab-on" : "")) res-tab-pinned" aria-selected="@(_tab == ListTab.Pinned)" @onclick="() => _tab = ListTab.Pinned">@L["tab.pinned"] <span>@PinnedRows.Count</span></button>
                         <button type="button" role="tab" class="@("res-tab" + (_tab == ListTab.Custom ? " res-tab-on" : "")) res-tab-custom" aria-selected="@(_tab == ListTab.Custom)" @onclick="() => _tab = ListTab.Custom">@L["tab.custom"] <span>@CustomRows.Count</span></button>
+                        <button type="button" role="tab" class="@("res-tab" + (_tab == ListTab.Food ? " res-tab-on" : "")) res-tab-food" aria-selected="@(_tab == ListTab.Food)" @onclick="() => _tab = ListTab.Food">@L["tab.food"] <span>@FoodRows.Count</span></button>
                         <button type="button" role="tab" class="@("res-tab" + (_tab == ListTab.All ? " res-tab-on" : "")) res-tab-all" aria-selected="@(_tab == ListTab.All)" @onclick="() => _tab = ListTab.All">@L["tab.all"] <span>@_rows.Count</span></button>
                     </div>
                     <div class="res-tab-body">
@@ -46,6 +47,10 @@
                         else if (_tab == ListTab.Custom)
                         {
                             <CustomList AllRows="_rows" ChosenIds="_custom" Store="Store" SelectedId="Selected" OnSelect="Select" Alerts="_alertMap" OnAdd="AddCustomAsync" OnRemove="RemoveCustomAsync" />
+                        }
+                        else if (_tab == ListTab.Food)
+                        {
+                            <ResourceList Rows="FoodRows" Store="Store" SelectedId="Selected" OnSelect="Select" Alerts="_alertMap" EmptyText="@L["list.emptyFood"]" />
                         }
                         else
                         {
@@ -80,7 +85,7 @@
 </div>
 
 @code {
-    private enum ListTab { Pinned, Custom, All }
+    private enum ListTab { Pinned, Custom, Food, All }
 
     private string? _selectedId;
     private ListTab _tab = ListTab.Pinned;
@@ -115,6 +120,8 @@
         await Storage.SetJsonAsync(StorageKeys.ResourceCustom, _custom);
     }
 
+    private List<ResourceRow> FoodRows => FoodProducts.Select(_rows);
+
     private List<ResourceRow> PinnedRows
     {
         get
@@ -126,7 +133,7 @@
 
     // 熱力圖的範圍跟著左邊清單目前的分頁（釘選／自選／全部）；「全部」太多列，只取最紅的前幾列
     private const int HeatAllLimit = 20;
-    private List<ResourceRow> HeatRows => _tab switch { ListTab.Pinned => PinnedRows, ListTab.Custom => CustomRows, _ => _rows };
+    private List<ResourceRow> HeatRows => _tab switch { ListTab.Pinned => PinnedRows, ListTab.Custom => CustomRows, ListTab.Food => FoodRows, _ => _rows };
 
     // 廢棄物面板固定列出全部廢棄物，含還沒解鎖的（顯示 0），所以不受「顯示未解鎖」影響
     private List<ResourceRow> _wasteRows = [];
