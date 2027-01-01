@@ -131,6 +131,10 @@ All rates are **per minute**. Recipe and throughput numbers come only from `Data
 
 ## Running
 
+**Windows, one click:** double-click `start.bat`. It pulls the latest `feature/domain-model` from GitHub (fast-forward only; skipped with a notice if offline, on another branch, or if the pull fails), builds only when the version changed, starts the site on `http://localhost:5062` (next free port if busy) and opens the browser. Needs Git and the .NET 8 SDK. Browser storage (plans, custom watch list) is per address, so it is separate from the GitHub Pages copy; export and re-import the plan once.
+
+Manual commands:
+
 ```bash
 dotnet run --project CoiPlanner.csproj    # dev server (serves static files only)
 dotnet test                               # unit tests (Domain)
