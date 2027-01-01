@@ -171,6 +171,28 @@
     private ConnectionState _lastState = ConnectionState.Connecting;
     private bool _everConnected;
 
+    // 存量危急語音：只在產品「進入」危急時唸一次（持續危急不重複）；語音固定英文
+    private readonly HashSet<string> _criticalSpoken = [];
+
+    private async Task AnnounceCriticalAsync()
+    {
+        var fresh = StockAlerts.NewlyCritical(_alerts, _criticalSpoken);
+        var settings = Speech.Current;
+        if (fresh.Count == 0 || !settings.Enabled)
+            return;
+        var names = fresh.Take(3).Select(a => L.EnglishItemName(a.Row.Id, a.Row.Name)).ToList();
+        var text = "Critical stock: " + string.Join(", ", names) + (fresh.Count > 3 ? $", and {fresh.Count - 3} more" : "");
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", $"./js/resourceCharts.js?v={Uri.EscapeDataString(AssetVersion.Current)}");
+            await module.InvokeVoidAsync("speak", text, settings);
+        }
+        catch (JSException)
+        {
+            // 語音只是提示，失敗不影響其他功能
+        }
+    }
+
     private async Task AnnounceConnectionAsync()
     {
         var state = Store.State;
@@ -205,6 +227,7 @@
         await AnnounceConnectionAsync();
         Refresh();
         StateHasChanged();
+        await AnnounceCriticalAsync();
     });
 
     private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
