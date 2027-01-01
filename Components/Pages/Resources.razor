@@ -59,7 +59,7 @@
             <div class="res-col res-col-center">
                 @if (Selected is { } id)
                 {
-                    <HistoryCharts ProductId="@id" Name="@NameOf(id)" />
+                    <HistoryCharts ProductId="@id" Name="@NameOf(id)" Rows="HeatRows" HeatLimit="_tab == ListTab.All ? HeatAllLimit : null" OnSelect="Select" />
                 }
             </div>
 
@@ -123,6 +123,10 @@
             return Store.PinnedIds.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
         }
     }
+
+    // 熱力圖的範圍跟著左邊清單目前的分頁（釘選／自選／全部）；「全部」太多列，只取最紅的前幾列
+    private const int HeatAllLimit = 20;
+    private List<ResourceRow> HeatRows => _tab switch { ListTab.Pinned => PinnedRows, ListTab.Custom => CustomRows, _ => _rows };
 
     // 廢棄物面板固定列出全部廢棄物，含還沒解鎖的（顯示 0），所以不受「顯示未解鎖」影響
     private List<ResourceRow> _wasteRows = [];

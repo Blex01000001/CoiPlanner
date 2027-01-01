@@ -41,19 +41,37 @@
 
 @* 每月來源與去向：每個月一根堆疊長條，依「哪台機器跑哪個配方」堆疊（進口、出口、燃料也各一段）。
    遊戲 API 沒有每個月的機器明細，所以瀏覽器每個遊戲月記一次（見 SourceSnapshotStore）；沒有記錄的月份退回分類。 *@
-<section class="res-panel res-chart-panel res-chart-panel-small">
-    <h3 class="res-panel-title">@L["hist.origins"] <b>@Name</b> <span>@L.Format("hist.byMachine", L.Range(_range), WhoNote)</span></h3>
-    <div class="res-chart" @ref="_originsEl"></div>
-</section>
-
-<section class="res-panel res-chart-panel res-chart-panel-small">
-    <h3 class="res-panel-title">@L["hist.sinks"] <b>@Name</b> <span>@L.Format("hist.byMachine", L.Range(_range), WhoNote)</span></h3>
-    <div class="res-chart" @ref="_sinksEl"></div>
+<section class="res-panel res-chart-panel res-bottom-panel">
+    <div class="res-tabs" role="tablist">
+        <button type="button" role="tab" class="@("res-tab" + (!_heatTab ? " res-tab-on" : ""))" aria-selected="@(!_heatTab)" @onclick="() => _heatTab = false">@L["hist.tabFlows"]</button>
+        <button type="button" role="tab" class="@("res-tab" + (_heatTab ? " res-tab-on" : ""))" aria-selected="@_heatTab" @onclick="() => _heatTab = true">@L["hist.tabHeat"]</button>
+    </div>
+    @* 分頁用 CSS 隱藏而不是不渲染：圖表一直存在，切回來不用重畫 *@
+    <div class="@("res-bottom-body" + (_heatTab ? " d-none" : ""))">
+        @* 每月來源與去向：每個月一根堆疊長條，依「哪台機器跑哪個配方」堆疊（進口、出口、燃料也各一段）。
+           遊戲 API 沒有每個月的機器明細，所以瀏覽器每個遊戲月記一次（見 SourceSnapshotStore）；沒有記錄的月份退回分類。 *@
+        <div class="res-bottom-sub">
+            <h3 class="res-panel-title">@L["hist.origins"] <b>@Name</b> <span>@L.Format("hist.byMachine", L.Range(_range), WhoNote)</span></h3>
+            <div class="res-chart" @ref="_originsEl"></div>
+        </div>
+        <div class="res-bottom-sub">
+            <h3 class="res-panel-title">@L["hist.sinks"] <b>@Name</b> <span>@L.Format("hist.byMachine", L.Range(_range), WhoNote)</span></h3>
+            <div class="res-chart" @ref="_sinksEl"></div>
+        </div>
+    </div>
+    <div class="@("res-bottom-body" + (_heatTab ? "" : " d-none"))">
+        <HeatmapPanel Rows="Rows" Limit="HeatLimit" Store="Store" Active="_heatTab" OnSelect="OnSelect" />
+    </div>
 </section>
 
 @code {
     [Parameter, EditorRequired] public string ProductId { get; set; } = "";
     [Parameter] public string Name { get; set; } = "";
+    [Parameter] public IReadOnlyList<ResourceRow> Rows { get; set; } = [];
+    [Parameter] public EventCallback<string> OnSelect { get; set; }
+    [Parameter] public int? HeatLimit { get; set; }
+
+    private bool _heatTab;   // 下方分頁：false＝來源與去向，true＝熱力圖
 
     private ElementReference _flowsEl;
     private ElementReference _stockEl;
