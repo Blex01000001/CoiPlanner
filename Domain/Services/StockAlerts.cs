@@ -58,4 +58,18 @@ public static class StockAlerts
         }
         return alerts.OrderBy(a => a.MonthsLeft).ToList();
     }
+
+    /// <summary>
+    /// 語音警報用：目前危急、而且上一次評估時還不在危急清單裡的警報（持續危急不重複）。
+    /// <paramref name="previous"/> 會被更新成現在危急的產品 id，掉出危急後再進入會再報一次。
+    /// </summary>
+    public static List<StockAlert> NewlyCritical(IEnumerable<StockAlert> alerts, HashSet<string> previous)
+    {
+        var critical = alerts.Where(a => a.Level == AlertLevel.Critical).ToList();
+        var fresh = critical.Where(a => !previous.Contains(a.Row.Id)).ToList();
+        previous.Clear();
+        foreach (var a in critical)
+            previous.Add(a.Row.Id);
+        return fresh;
+    }
 }
