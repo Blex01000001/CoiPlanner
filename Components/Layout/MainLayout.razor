@@ -16,7 +16,7 @@
     {
     <div class="app-nav">
         <MudIconButton Icon="@Icons.Material.Filled.AccountTree" Variant="Variant.Filled" Size="Size.Small"
-                       Color="@ButtonColor(NavPage.Planner)" Class="@ButtonClass(NavPage.Planner)" Href="@Navigation.BaseUri" title="@L["nav.planner"]" aria-label="@L["nav.planner"]" />
+                       Color="@ButtonColor(NavPage.Planner)" Class="@ButtonClass(NavPage.Planner)" Href="@($"{Navigation.BaseUri}planner")" title="@L["nav.planner"]" aria-label="@L["nav.planner"]" />
         <MudIconButton Icon="@Icons.Material.Filled.MenuBook" Variant="Variant.Filled" Size="Size.Small"
                        Color="@ButtonColor(NavPage.Data)" Class="@ButtonClass(NavPage.Data)" Href="@($"{Navigation.BaseUri}data")" title="@L["nav.data"]" aria-label="@L["nav.data"]" />
         <MudIconButton Icon="@Icons.Material.Filled.Calculate" Variant="Variant.Filled" Size="Size.Small"
@@ -55,14 +55,14 @@
 
     private enum NavPage { Planner, Data, Cost, Graph, Resources }
 
-    // 產線規劃是起始頁（/ 與 /planner）；其餘依路徑：/data 資料瀏覽、/cost 配方成本、/graph 機器關聯圖、/resources 資源儀表板
+    // 資源儀表板是起始頁（/ 與 /resources）；其餘依路徑：/planner 產線規劃、/data 資料瀏覽、/cost 配方成本、/graph 機器關聯圖
     private NavPage Current => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/') switch
     {
         "data" => NavPage.Data,
         "cost" => NavPage.Cost,
         "graph" => NavPage.Graph,
-        "resources" => NavPage.Resources,
-        _ => NavPage.Planner,
+        "planner" => NavPage.Planner,
+        _ => NavPage.Resources,
     };
 
     private Color ButtonColor(NavPage page) => Current == page ? Color.Primary : Color.Default;
