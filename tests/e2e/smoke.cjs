@@ -537,6 +537,15 @@ async function main() {
                 await page.waitForFunction(() => { const c = document.querySelector(".res-heat-chart"); const i = c && echarts.getInstanceByDom(c); return i && i.getOption().series?.[0]?.type === "heatmap"; });
             }
             assert(!(await page.locator(".res-heat-scroll").evaluate(e => e.scrollWidth > e.clientWidth + 1)), "熱力圖不可橫向捲動");
+            // 熱力圖的範圍跟著折線圖：每個範圍（30 天到 10 年）都要畫得出來、不橫向捲動；庫存水位在 30 天用日資料
+            await page.click('.res-bottom-panel .res-tab:has-text("庫存水位")');
+            const ranges = page.locator(".res-range-buttons .res-range-btn");
+            for (let i = 0; i < await ranges.count(); i++) {
+                await ranges.nth(i).click();
+                await page.waitForFunction(() => { const c = document.querySelector(".res-heat-chart"); const i = c && echarts.getInstanceByDom(c); return i && i.getOption().series?.[0]?.type === "heatmap"; });
+                assert(!(await page.locator(".res-heat-scroll").evaluate(e => e.scrollWidth > e.clientWidth + 1)), "熱力圖不可橫向捲動（範圍 " + i + "）");
+            }
+            await ranges.nth(2).click();   // 回到預設的 1 年
             await page.click('.res-bottom-panel .res-tab:has-text("來源與去向")');
             assert(await page.locator(".res-bottom-panel .res-bottom-body").first().isVisible(), "切回來源與去向");
             const scrolls = await root.evaluate(e => e.scrollHeight > e.clientHeight + 1);

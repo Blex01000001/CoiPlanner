@@ -284,9 +284,13 @@ public sealed class ResourceStore(GameApiClient api, SourceSnapshotStore snapsho
             return HistoryRanges.Build(range, productId, monthly, daily);
         }, InProgressRefresh);
 
-    /// <summary>熱力圖用：全部產品最近一年的每月產出、消耗、存量（含進行中的月份）。按需抓，一個遊戲月內快取；進行中的存量點每 30 秒可重抓。</summary>
-    public Task<HistoryResponse> GetHeatmapHistoryAsync(CancellationToken ct = default) =>
-        CachedAsync("heatmap", MonthKey(Game?.Date ?? ""), () => api.GetHistoryAsync(null, "month", Heatmaps.Series, Heatmaps.Months + 1, ct), InProgressRefresh);
+    /// <summary>熱力圖用：全部產品在這個範圍內每月的產出、消耗、存量（含進行中的月份），範圍和折線圖共用（<see cref="HistoryRanges.MonthCount"/>）。按需抓，一個遊戲月內快取；進行中的存量點每 30 秒可重抓。</summary>
+    public Task<HistoryResponse> GetHeatmapHistoryAsync(HistoryRange range, CancellationToken ct = default) =>
+        CachedAsync($"heatmap|{range}", MonthKey(Game?.Date ?? ""), () => api.GetHistoryAsync(null, "month", Heatmaps.Series, HistoryRanges.MonthCount(range) + 1, ct), InProgressRefresh);
+
+    /// <summary>30 天範圍的庫存水位熱力圖：全部產品最近 30 天的每日存量（日資料只有存量）。換日才重抓。</summary>
+    public Task<HistoryResponse> GetHeatmapDailyAsync(CancellationToken ct = default) =>
+        CachedAsync("heatmapDaily", Game?.Date ?? "", () => api.GetHistoryAsync(null, "day", "quantity", HistoryRanges.DailyCount, ct));
 
     // 快取鍵含場次與日期／月份（換遊戲、換日、換月自然失效）；maxAge 讓進行中的資料（本月的點、今天的點）超過時間也重抓。
     private async Task<T> CachedAsync<T>(string key, string stamp, Func<Task<T>> fetch, TimeSpan? maxAge = null) where T : class

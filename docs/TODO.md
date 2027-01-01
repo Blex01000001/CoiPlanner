@@ -9,7 +9,7 @@
 - 冒煙測試有 2 步在 `feature/domain-model` 上就失敗（見已知問題），下次改畫面前先確認。
 - 全站共用一個中英切換（預設英文，`Services/Loc.cs`＋`Domain/Services/UiStrings.cs`）：資源儀表板、資料瀏覽、配方成本、產線規劃（含畫布）、機器關聯圖已翻（`NoHardcodedChineseTests` 防止頁面與 JS 殘留硬寫中文）。沒有 `gameId` 的自訂機器、配方名稱在英文介面仍顯示資料檔的中文。
 - 資源儀表板連上遊戲唸 "Connected"、連上後斷線唸 "Disconnected"（瀏覽器內建語音 `speechSynthesis`，`resourceCharts.js` 的 `speak`）；瀏覽器在頁面被點擊或按鍵前會擋，所以先記著等第一次操作再補念。標題列右上角齒輪（`SpeechPanel`，置中跳出視窗＋背景變暗）可調開關、音量、音調、語速、口音、語音並預覽（讀不到瀏覽器的語音清單時不標「未安裝」，只提示並仍照口音念），設定存 `coiplanner.speech`。存量警報進入「危急」時也會唸一次 "Critical stock: 名稱"（英文名稱，最多 3 個，持續危急不重複；`Resources.razor` 的 `AnnounceCriticalAsync`、`StockAlerts.NewlyCritical`）。
-- 資源儀表板中欄下方是四個分頁「來源與去向｜淨增減｜庫存水位｜廢棄物」（十年、每欄一個月，不橫向捲動）（`HeatmapPanel`、`Domain/Services/Heatmaps.cs`）；熱力圖尚未在實際遊戲資料上看過版面（冒煙測試只驗證會出圖），列數多時在面板內捲動，請使用者看 1920×1080 的實際樣子。
+- 資源儀表板中欄下方是四個分頁「來源與去向｜淨增減｜庫存水位｜廢棄物」（範圍跟著折線圖，不橫向捲動）（`HeatmapPanel`、`Domain/Services/Heatmaps.cs`）；熱力圖尚未在實際遊戲資料上看過版面（冒煙測試只驗證會出圖），列數多時在面板內捲動，請使用者看 1920×1080 的實際樣子。
 - 下一步：等使用者指定待辦，或貼新機器資料。
 - `start.bat`（根目錄）：雙擊就 `git pull --ff-only` 更新、版本變了才建置、啟動 `localhost:5062` 並開瀏覽器；尚未在 Windows 上實測。
 
