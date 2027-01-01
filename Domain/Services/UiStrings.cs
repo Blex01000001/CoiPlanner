@@ -160,7 +160,7 @@ public static class UiStrings
         ["hist.origins"] = ("Monthly sources", "每月來源"),
         ["hist.sinks"] = ("Monthly sinks", "每月去向"),
         ["hist.tabFlows"] = ("Sources & sinks", "來源與去向"),
-        ["heat.range"] = ("Last 10 years, one column per month", "最近十年，每欄一個月"),
+        ["heat.range"] = ("Range follows the charts above: {0}", "範圍跟著上面的圖：{0}"),
         ["heat.net"] = ("Net change", "淨增減"),
         ["heat.stock"] = ("Stock level", "庫存水位"),
         ["heat.waste"] = ("Waste", "廢棄物"),

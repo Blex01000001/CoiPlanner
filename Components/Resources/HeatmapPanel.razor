@@ -8,7 +8,7 @@
    資源很多時在面板裡上下捲動（整頁不捲）；點格子或列名就選取該資源，上面的圖表跟著切換。
    資料是全部產品的月史（ResourceStore.GetHeatmapHistoryAsync），切到這個分頁才抓。 *@
 <div class="res-heat-kinds">
-    <span class="res-heat-note">@L["heat.range"]</span>
+    <span class="res-heat-note">@L.Format("heat.range", L.Range(Range))</span>
     <span class="res-help" tabindex="0" role="note" aria-label="@HelpText" data-tip="@HelpText">?</span>
 </div>
 @if (_error is not null)
@@ -24,6 +24,7 @@
 
     [Parameter, EditorRequired] public IReadOnlyList<ResourceRow> Rows { get; set; } = [];
     [Parameter, EditorRequired] public ResourceStore Store { get; set; } = null!;
+    [Parameter] public HistoryRange Range { get; set; } = HistoryRanges.Default;
     [Parameter] public HeatmapKind Kind { get; set; } = HeatmapKind.Net;
     [Parameter] public int? Limit { get; set; }
     [Parameter] public bool Active { get; set; }
@@ -36,6 +37,7 @@
     private HeatmapKind _kind = HeatmapKind.Net;   // 畫在圖上的種類；Kind 參數變了才重算
     private HeatmapData? _data;
     private HistoryResponse? _history;
+    private HistoryResponse? _daily;   // 30 天範圍的庫存水位用的日存量
     private string? _loadedKey;
     private string? _error;
     private bool _dirty;
@@ -61,7 +63,7 @@
     protected override async Task OnParametersSetAsync()
     {
         // 清單分頁（釘選／自選／全部）換了，範圍跟著換，要重算
-        var scope = string.Join(',', Rows.Select(r => r.Id)) + "|" + Limit + "|" + Kind;
+        var scope = string.Join(',', Rows.Select(r => r.Id)) + "|" + Limit + "|" + Kind + "|" + Range;
         if (scope != _scope)
         {
             _scope = scope;
@@ -78,7 +80,7 @@
         if (!Active || Store.Game is null)
             return;
         var bucket = Store.Game is { IsPaused: false } ? DateTime.UtcNow.Ticks / ResourceStore.InProgressRefresh.Ticks : 0;
-        var key = $"{Store.Game.SessionId}|{Store.Game.Date}|{bucket}";
+        var key = $"{Store.Game.SessionId}|{Store.Game.Date}|{bucket}|{Range}";
         if (key == _loadedKey)
             return;
         _loadedKey = key;
@@ -86,7 +88,8 @@
         _cts = new CancellationTokenSource();
         try
         {
-            _history = await Store.GetHeatmapHistoryAsync(_cts.Token);
+            _history = await Store.GetHeatmapHistoryAsync(Range, _cts.Token);
+            _daily = HistoryRanges.StockIsDaily(Range) ? await Store.GetHeatmapDailyAsync(_cts.Token) : null;
             _error = null;
             Rebuild();
         }
@@ -103,7 +106,7 @@
     private void Rebuild()
     {
         _kind = Kind;
-        _data = Heatmaps.Build(_kind, Rows, _history, Limit);
+        _data = Heatmaps.Build(_kind, Rows, _history, Limit, _daily);
         _dirty = true;
     }
 
@@ -124,7 +127,10 @@
             for (var x = 0; x < _data.Labels.Count; x++)
                 if (_data.Rows[y].Colors[x] is { } color)
                     cells.Add([x, y, color, _data.Rows[y].Values[x] ?? 0]);
-        await _chart.InvokeVoidAsync("showHeatmap", new { labels = _data.Labels, ids = _data.Rows.Select(r => r.Id), names, cells, noData = L["heat.noData"] }, _self);
+        // 橫軸標籤：日資料每 5 天一個、欄很多（超過 24 個月）只標年份、其他每欄都標
+        var labelMode = _data.Daily ? "sparse" : _data.Labels.Count > 24 ? "year" : "all";
+        var labels = _data.Daily ? _data.Labels.Select(L.DayLabel).ToList() : _data.Labels;
+        await _chart.InvokeVoidAsync("showHeatmap", new { labels, labelMode, ids = _data.Rows.Select(r => r.Id), names, cells, noData = L["heat.noData"] }, _self);
     }
 
     [JSInvokable]

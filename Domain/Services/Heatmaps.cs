@@ -7,33 +7,36 @@ public enum HeatmapKind { Net, StockLevel, Waste }
 /// <summary>熱力圖的一列：<see cref="Values"/> 是真正的數量（tooltip 用），<see cref="Colors"/> 是每格的顏色值（-1 紅到 +1 綠，依這一列自己的範圍換算，沒有資料是 null）。</summary>
 public sealed record HeatmapRow(string Id, string Name, double?[] Values, double?[] Colors);
 
-public sealed record HeatmapData(List<string> Labels, List<HeatmapRow> Rows);
+/// <summary><see cref="Daily"/>＝橫軸是天（庫存水位在 30 天範圍用日資料），否則是月。</summary>
+public sealed record HeatmapData(List<string> Labels, List<HeatmapRow> Rows, bool Daily = false);
 
 /// <summary>
 /// 儀表板的熱力圖：每列一個資源、每欄一個月，一眼看出哪個資源在哪個月出問題。
 /// 不同資源的數量差很多，所以顏色依「這一列自己」換算，實際數量看 tooltip。
 /// 淨增減：產出 − 消耗（完整月），綠＝增加、紅＝減少；庫存水位：月底存量在這一列最近一年的高低（含現在）；
 /// <c>limit</c> 只限制淨增減與庫存水位的列數（取最紅的前幾列，列很多時用）。
-/// 廢棄物：同樣是淨增減，但方向相反（累積＝紅）。history 要有 produced、consumed、quantity 三個月序列，count 是 <see cref="Months"/> + 1（最後一格是進行中的月份）。
+/// 廢棄物：同樣是淨增減，但方向相反（累積＝紅）。history 要有 produced、consumed、quantity 三個月序列，count 是範圍的月數 + 1（最後一格是進行中的月份，見 <see cref="HistoryRanges.MonthCount"/>）。
+/// 範圍跟著上面的折線圖（30 天到 10 年）；30 天時庫存水位改用 <c>daily</c>（日存量，30 天），其他圖仍是月資料。整段都塞進面板寬度，不橫向捲動。
 /// </summary>
 public static class Heatmaps
 {
-    public const int Months = 120;   // 十年；整段塞進面板寬度，不橫向捲動
     public const string Series = "produced,consumed,quantity";
 
-    public static HeatmapData Build(HeatmapKind kind, IEnumerable<ResourceRow> rows, HistoryResponse? history, int? limit = null)
+    public static HeatmapData Build(HeatmapKind kind, IEnumerable<ResourceRow> rows, HistoryResponse? history, int? limit = null, HistoryResponse? daily = null)
     {
         if (history is null)
             return new HeatmapData([], []);
 
+        var isDaily = kind == HeatmapKind.StockLevel && daily is not null;
+        var data = isDaily ? daily! : history;
         var source = kind == HeatmapKind.Waste ? WasteProducts.Select(rows) : rows.Where(r => r.IsUnlocked).ToList();
-        var length = history.Products.Values
+        var length = data.Products.Values
             .Select(s => s.Values.Select(v => v.Length).DefaultIfEmpty(0).Max()).DefaultIfEmpty(0).Max();
         if (length == 0)
             return new HeatmapData([], []);
 
         // 標籤：整段序列從 start 起算；流量不含最後一格（進行中的月份，還沒算完），存量含到現在
-        var allLabels = HistoryLabels.Months(history.Start, length);
+        var allLabels = isDaily ? HistoryLabels.Days(length) : HistoryLabels.Months(data.Start, length);
         var count = kind == HeatmapKind.StockLevel ? length : length - 1;
         if (count < 1)
             return new HeatmapData([], []);
@@ -42,7 +45,7 @@ public static class Heatmaps
         var result = new List<HeatmapRow>();
         foreach (var row in source)
         {
-            if (!history.Products.TryGetValue(row.Id, out var s))
+            if (!data.Products.TryGetValue(row.Id, out var s))
                 continue;
             var values = kind == HeatmapKind.StockLevel ? Stock(s, count) : Net(s, count);
             if (values is null)
@@ -58,7 +61,7 @@ public static class Heatmaps
             result = result.OrderBy(r => Recent(r.Colors)).ThenBy(r => r.Name, StringComparer.CurrentCulture).ToList();
         if (kind != HeatmapKind.Waste && limit is { } max)
             result = result.Take(max).ToList();
-        return new HeatmapData(labels, result);
+        return new HeatmapData(labels, result, isDaily);
     }
 
     private static double Recent(double?[] colors)

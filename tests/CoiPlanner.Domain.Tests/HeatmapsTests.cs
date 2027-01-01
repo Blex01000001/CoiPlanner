@@ -70,6 +70,33 @@ public class HeatmapsTests
     }
 
     [Fact]
+    public void Stock_WithDailyData_UsesTheDailyQuantitiesAndDayLabels()
+    {
+        var monthly = History(("a", [0, 0, 0, 0], [0, 0, 0, 0], [1, 2, 3, 4]));
+        var daily = new HistoryResponse("1851-3-1", 0, "day", "1851-2-1",
+            new() { ["a"] = new() { ["quantity"] = [10, 20, 10] } }, []);
+
+        var data = Heatmaps.Build(HeatmapKind.StockLevel, [Row("a")], monthly, null, daily);
+
+        Assert.True(data.Daily);
+        Assert.Equal(HistoryLabels.Days(3), data.Labels);
+        var row = Assert.Single(data.Rows);
+        Assert.Equal([10d, 20d, 10d], row.Values);
+        Assert.Equal([-1d, 1d, -1d], row.Colors);
+    }
+
+    [Fact]
+    public void Stock_WithoutDailyData_StaysMonthly()
+    {
+        var monthly = History(("a", [0, 0, 0, 0], [0, 0, 0, 0], [1, 2, 3, 4]));
+
+        var data = Heatmaps.Build(HeatmapKind.StockLevel, [Row("a")], monthly);
+
+        Assert.False(data.Daily);
+        Assert.Equal(4, data.Labels.Count);
+    }
+
+    [Fact]
     public void NoHistory_GivesAnEmptyMap()
     {
         Assert.Empty(Heatmaps.Build(HeatmapKind.Net, [Row("a")], null).Rows);

@@ -109,6 +109,13 @@ function tileLabel(tile, layout) {
     return elements;
 }
 
+function heatLabel(data) {
+    const label = { color: text, fontSize: 10, interval: 0 };
+    if (data.labelMode === "year") return { ...label, interval: (i, v) => String(v).endsWith("-1"), formatter: v => String(v).split("-")[0] };
+    if (data.labelMode === "sparse") return { ...label, interval: i => (data.labels.length - 1 - i) % 5 === 0 };
+    return label;
+}
+
 function create(el) {
     const chart = echarts.init(el);
     const observer = new ResizeObserver(() => chart.resize());
@@ -156,8 +163,8 @@ function create(el) {
                 ...b,
                 tooltip: { ...b.tooltip, confine: true, formatter: p => p.value ? data.names[p.value[1]] + "<br/>" + data.labels[p.value[0]] + "：<b>" + Number(p.value[3]).toLocaleString(undefined, { maximumFractionDigits: 1 }) + "</b>" : "" },
                 grid: { left: 150, right: 10, top: 22, bottom: 4 },
-                // 欄很多（十年＝120 個月）：只在每年 1 月標年份
-                xAxis: { type: "category", data: data.labels, position: "top", ...categoryAxis, axisLabel: { color: text, fontSize: 10, interval: (i, v) => String(v).endsWith("-1"), formatter: v => String(v).split("-")[0] }, axisTick: { show: false } },
+                // 橫軸標籤：labelMode all＝每欄都標、year＝欄很多（5、10 年）只在每年 1 月標年份、sparse＝日資料每 5 天標一個（加最後一天）
+                                xAxis: { type: "category", data: data.labels, position: "top", ...categoryAxis, axisLabel: heatLabel(data), axisTick: { show: false } },
                 yAxis: { type: "category", data: data.names, inverse: true, triggerEvent: true, ...categoryAxis, axisLabel: { color: text, fontSize: 10, interval: 0 }, axisTick: { show: false } },
                 visualMap: { show: false, min: -1, max: 1, dimension: 2, inRange: { color: ["#ef4444", "#1b2638", "#22c55e"] } },
                 graphic: data.ids.length === 0 ? { type: "text", left: "center", top: "middle", style: { text: data.noData, fill: text, fontSize: 13 } } : [],
